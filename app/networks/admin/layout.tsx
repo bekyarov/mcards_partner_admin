@@ -1,12 +1,15 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/get-session";
 import { canAccessPortal } from "@/lib/auth/portals";
+import { AUTH_ENABLED } from "@/lib/auth/config";
 
 export default async function PartnerAdminLayout({ children }: { children: React.ReactNode }) {
+  if (!AUTH_ENABLED) return children;
+
   const session = await getSession();
-  if (!session) redirect("/partner-admin");
+  if (!session) redirect("/?portal=partner");
   if (!canAccessPortal("partner", session.user.role)) {
-    redirect("/partner-admin?error=This+account+does+not+have+Partner+Admin+access.");
+    redirect("/?portal=partner&error=This+account+does+not+have+Partner+access.");
   }
 
   return children;

@@ -1,8 +1,7 @@
 export const routes = {
   home: "/",
-  userLogin: "/",
-  partnerLogin: "/partner-admin",
-  networkLogin: "/network-admin",
+  partnerLogin: "/?portal=partner",
+  distributorLogin: "/?portal=distributor",
   partnerAdmin: "/networks/admin",
   distributors: "/networks/admin/distributors",
   newDistributor: "/networks/admin/distributors/new",

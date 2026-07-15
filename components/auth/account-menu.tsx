@@ -5,13 +5,13 @@ import { LogOut, UserRound } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
 import { portalConfig, type Portal } from "@/lib/auth/portals";
 
-export function AccountMenu({ portal, compact = false }: { portal: Portal; compact?: boolean }) {
+export function AccountMenu({ portal, compact = false }: { portal: Portal | "cardholder"; compact?: boolean }) {
   const router = useRouter();
   const { data } = useSession();
 
   const handleSignOut = async () => {
     await signOut();
-    router.replace(portalConfig[portal].entryPath);
+    router.replace(portal === "cardholder" ? "/" : portalConfig[portal].entryPath);
     router.refresh();
   };
 

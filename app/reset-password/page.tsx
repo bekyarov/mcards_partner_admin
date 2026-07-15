@@ -7,7 +7,7 @@ export default async function ResetPasswordPage({
   searchParams: Promise<{ token?: string; portal?: string }>;
 }) {
   const params = await searchParams;
-  const portal: Portal = params.portal === "partner" || params.portal === "network" ? params.portal : "user";
+  const portal: Portal = params.portal === "distributor" ? "distributor" : "partner";
 
   return <ResetPasswordForm token={params.token} portal={portal} />;
 }

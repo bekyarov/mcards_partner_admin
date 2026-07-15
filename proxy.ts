@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { AUTH_ENABLED } from '@/lib/auth/config';
 
 // Allowed origins for CORS (mCards domains + own app)
 const ALLOWED_ORIGINS = [
@@ -40,21 +41,31 @@ function setCorsHeaders(response: NextResponse, origin: string) {
   response.headers.set('Access-Control-Allow-Credentials', 'true');
 }
 
-function portalForPath(pathname: string): 'user' | 'partner' | 'network' | null {
+function portalForPath(pathname: string): 'partner' | 'distributor' | null {
   if (pathname === '/networks/admin' || pathname.startsWith('/networks/admin/')) return 'partner';
-  if (/^\/networks\/[^/]+\/admin(?:\/|$)/.test(pathname)) return 'network';
-  if (/^\/networks\/[^/]+\/app(?:\/|$)/.test(pathname)) return 'user';
+  if (/^\/networks\/[^/]+\/admin(?:\/|$)/.test(pathname)) return 'distributor';
   return null;
 }
 
-function loginPathForPortal(portal: 'user' | 'partner' | 'network') {
-  if (portal === 'partner') return '/partner-admin';
-  if (portal === 'network') return '/network-admin';
-  return '/';
+function canonicalPathname(pathname: string) {
+  return pathname.replace(/^\/v\d+(?=\/)/, '');
+}
+
+function continueToCanonicalRoute(request: NextRequest, pathname: string) {
+  if (pathname === request.nextUrl.pathname) return NextResponse.next();
+
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  return NextResponse.rewrite(url);
+}
+
+function loginPathForPortal(portal: 'partner' | 'distributor') {
+  return `/?portal=${portal}`;
 }
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const canonicalPath = canonicalPathname(pathname);
 
   // --- CORS for API routes ---
   if (pathname.startsWith('/api/')) {
@@ -87,8 +98,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const portal = portalForPath(pathname);
+  const portal = portalForPath(canonicalPath);
   if (!portal) return NextResponse.next();
+  if (!AUTH_ENABLED) return continueToCanonicalRoute(request, canonicalPath);
 
   // --- mCards SSO for page routes ---
   const authHeader = request.headers.get('authorization');
@@ -124,7 +136,7 @@ export async function proxy(request: NextRequest) {
         });
 
         const setCookieHeaders = ssoResponse.headers.getSetCookie();
-        const response = NextResponse.next();
+        const response = continueToCanonicalRoute(request, canonicalPath);
 
         for (const cookie of setCookieHeaders) {
           response.headers.append('Set-Cookie', cookie);
@@ -150,7 +162,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  return continueToCanonicalRoute(request, canonicalPath);
 }
 
 export const config = {

@@ -242,7 +242,7 @@ export function AdminFrame({
                     ))}
               </div>
               <div className="mt-auto shrink-0">
-                <AccountMenu portal={isNetworkAdmin ? "network" : "partner"} />
+                <AccountMenu portal={isNetworkAdmin ? "distributor" : "partner"} />
                 {isNetworkAdmin ? <PoweredByMCards /> : null}
               </div>
             </div>

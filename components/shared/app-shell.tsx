@@ -47,7 +47,7 @@ export function AppShell({
                 {item.label}
               </Link>
             ))}
-            <AccountMenu portal="user" compact />
+            <AccountMenu portal="cardholder" compact />
           </nav>
         </div>
       </header>
