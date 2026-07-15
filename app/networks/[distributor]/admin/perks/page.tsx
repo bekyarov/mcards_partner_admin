@@ -3,6 +3,7 @@ import { BadgePercent, Gift, Plus, Sparkles, Store, Trophy, WalletCards } from "
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AdminFrame, AdminSection } from "@/components/admin/admin-frame";
+import { CustomCurrencyManager } from "@/components/distributor/custom-currency-manager";
 import { distributorAdminNav } from "@/lib/network-builder/admin-navigation";
 import { getDistributorVerticalProfile } from "@/lib/network-builder/distributor-profiles";
 import { getDistributorBySlug, getPrototypeStateForDistributor } from "@/lib/network-builder/service";
@@ -36,12 +37,6 @@ export default async function DistributorPerksPage({ params }: { params: Promise
   const state = getPrototypeStateForDistributor(distributor.id);
   if (!state) notFound();
 
-  const perks = [
-    { title: profile.type === "church" ? "General Tithe" : "Activation bonus", detail: profile.type === "church" ? "Primary giving designation for recurring and one-time gifts." : `Reward ${profile.memberPlural} after first card use.`, value: profile.type === "church" ? "$" : "$5" },
-    { title: profile.type === "church" ? "Building Fund" : `${capitalize(profile.memberSingular)}-only discount`, detail: profile.type === "church" ? "Dedicated fund for facilities, campaigns, or special giving goals." : `Show a reusable app perk for loyal ${profile.memberPlural}.`, value: profile.type === "church" ? "$" : "10%" },
-    { title: profile.type === "church" ? "Missions Fund" : "Local partner offer", detail: profile.type === "church" ? "Route campaign gifts to missions, outreach, and special causes." : `Promote a partner-funded benefit inside the ${profile.memberSingular} app.`, value: profile.type === "church" ? "$" : "2x" },
-  ];
-
   return (
     <AdminFrame
       scope={distributor.name}
@@ -49,37 +44,16 @@ export default async function DistributorPerksPage({ params }: { params: Promise
       navItems={distributorAdminNav(distributor.slug)}
       eyebrow={profile.engagementSectionLabel}
       title={profile.perksLabel}
-      description={
-        profile.type === "church"
-          ? "Configure giving funds, designations, and causes givers can select from the app experience."
-          : `Configure benefits ${profile.memberPlural} can discover and use through the app and public landing flow.`
-      }
-      actions={<Button><Plus className="size-4" />New perk</Button>}
+      description={`Configure benefits ${profile.memberPlural} can discover and use through the app and public landing flow.`}
+      actions={<Button><Plus className="size-4" />New benefit</Button>}
     >
       <section className="grid gap-4 md:grid-cols-3">
-        <Metric icon={Gift} label={profile.type === "church" ? "Published funds" : "Active campaigns"} value={profile.type === "church" ? "2" : "5"} />
+        <Metric icon={Gift} label="Active campaigns" value="5" />
         <Metric icon={WalletCards} label="Card product" value={state.card.name} />
-        <Metric icon={Store} label={profile.type === "church" ? "Partner slots" : "Eligible merchants"} value={profile.type === "church" ? "3" : "12"} />
+        <Metric icon={Store} label="Eligible merchants" value="12" />
       </section>
 
-      {profile.type === "church" ? (
-        <AdminSection title="Fund catalog" description="Funds are giver-facing designations presented during giving flows." className="mt-6">
-          <div className="grid gap-4 p-4 md:grid-cols-3">
-            {perks.map((perk) => (
-              <article key={perk.title} className="rounded-md border border-zinc-200 bg-zinc-50/60 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <Gift className="size-5 text-teal-700" />
-                  <span className="rounded-md bg-white px-3 py-1 text-sm font-semibold text-zinc-900">{perk.value}</span>
-                </div>
-                <h2 className="mt-5 font-semibold">{perk.title}</h2>
-                <p className="mt-2 text-sm leading-6 text-zinc-500">{perk.detail}</p>
-                <Button className="mt-5 w-full" variant="outline">Edit fund</Button>
-              </article>
-            ))}
-          </div>
-        </AdminSection>
-      ) : (
-        <div className="mt-6 space-y-5">
+      <div className="mt-6 space-y-5">
           {perkSections.map((section) => (
             <AdminSection
               key={section.title}
@@ -102,10 +76,14 @@ export default async function DistributorPerksPage({ params }: { params: Promise
                   </Button>
                 </article>
               </div>
+              {section.title === "Points" ? (
+                <div className="px-4 pb-4">
+                  <CustomCurrencyManager distributorId={distributor.id} initialName={state.card.name} />
+                </div>
+              ) : null}
             </AdminSection>
           ))}
-        </div>
-      )}
+      </div>
     </AdminFrame>
   );
 }
@@ -159,9 +137,9 @@ const perkSections: PerkSection[] = [
         ],
       },
       {
-        title: "Supporter anniversary perk",
+        title: "Supporter anniversary benefit",
         detail: "Celebrate membership milestones with a reusable partner benefit.",
-        reward: "1 perk",
+        reward: "1 benefit",
         status: "Draft",
         audience: "12-month supporters",
         merchants: [
@@ -202,10 +180,6 @@ const perkSections: PerkSection[] = [
     ],
   },
 ];
-
-function capitalize(value: string) {
-  return value.slice(0, 1).toUpperCase() + value.slice(1);
-}
 
 function Metric({ icon: Icon, label, value }: { icon: typeof Gift; label: string; value: string }) {
   return (

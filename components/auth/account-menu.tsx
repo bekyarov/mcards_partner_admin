@@ -2,12 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { LogOut, UserRound } from "lucide-react";
+import { usePrototypeRole } from "@/components/prototype/use-prototype-role";
 import { signOut, useSession } from "@/lib/auth-client";
 import { portalConfig, type Portal } from "@/lib/auth/portals";
+import { roleLabel } from "@/lib/network-builder/permissions";
+import type { Role } from "@/lib/network-builder/types";
 
-export function AccountMenu({ portal, compact = false }: { portal: Portal | "cardholder"; compact?: boolean }) {
+export function AccountMenu({ portal, role, compact = false }: { portal: Portal | "cardholder"; role: Role; compact?: boolean }) {
   const router = useRouter();
   const { data } = useSession();
+  const activeRole = usePrototypeRole(role);
 
   const handleSignOut = async () => {
     await signOut();
@@ -15,26 +19,18 @@ export function AccountMenu({ portal, compact = false }: { portal: Portal | "car
     router.refresh();
   };
 
-  return (
-    <div className={`flex items-center gap-2 ${compact ? "" : "border-t border-[var(--app-border)] p-3"}`}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-zinc-200 text-zinc-600">
-        <UserRound className="size-4" />
-      </span>
-      {!compact ? (
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-semibold text-[var(--app-sidebar-text)]">{data?.user.name || "Signed in"}</span>
-          <span className="block truncate text-[11px] text-[var(--app-muted)]">{data?.user.email}</span>
-        </span>
-      ) : null}
-      <button
-        className="grid size-9 shrink-0 place-items-center rounded-md text-zinc-500 hover:bg-white hover:text-zinc-950"
-        type="button"
-        onClick={handleSignOut}
-        aria-label="Sign out"
-        title="Sign out"
-      >
-        <LogOut className="size-4" />
-      </button>
+  if (compact) return <button aria-label="Sign out" className="grid size-9 place-items-center rounded-md text-zinc-500 hover:bg-white hover:text-zinc-950" onClick={handleSignOut} title="Sign out" type="button"><LogOut className="size-4" /></button>;
+
+  const name = data?.user.name || "Miroslav Cardholder";
+  const email = data?.user.email || "miroslav@mcards.com";
+  return <div className="hidden border-t border-[var(--app-border)] p-3 lg:block">
+    <div className="rounded-lg border border-zinc-200 bg-white p-3 shadow-sm">
+      <div className="flex items-start gap-2.5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-zinc-950 text-white"><UserRound className="size-4" /></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-zinc-950">{name}</span><span className="block truncate text-[11px] text-zinc-500">{email}</span></span>
+        <button aria-label="Sign out" className="grid size-8 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-950" onClick={handleSignOut} title="Sign out" type="button"><LogOut className="size-3.5" /></button>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-y border-zinc-100 py-2 text-[11px]"><span className="text-zinc-500">Role</span><span className="rounded-full bg-violet-50 px-2 py-1 font-medium text-violet-700">{roleLabel(activeRole)}</span></div>
     </div>
-  );
+  </div>;
 }

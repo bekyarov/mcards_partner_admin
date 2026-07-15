@@ -59,18 +59,21 @@ export default function GroupAnalyticsPage() {
             data={distributorGrowth}
             label="Distributor growth"
             summary={`${distributors.length} total`}
+            tone="violet"
             valueFormatter={(value) => String(value)}
           />
           <AnalyticsChart
             data={cardholderAcquisition}
             label="Cardholder acquisition"
             summary={`${activeCardholders.length} active issued cards`}
+            tone="blue"
             valueFormatter={(value) => String(value)}
           />
           <AnalyticsChart
             data={transactionVolumeSeries}
             label="Transaction volume"
             summary={formatCurrency(transactionVolume)}
+            tone="teal"
             valueFormatter={formatCurrency}
           />
         </div>
@@ -80,14 +83,14 @@ export default function GroupAnalyticsPage() {
         <AdminSection title="Distributor status mix" description="Operational stage by distributor.">
           <div className="grid gap-3 p-5 sm:grid-cols-2">
             {Object.entries(statusMix).map(([status, count]) => (
-              <div key={status} className="rounded-md border border-zinc-200 bg-white p-3">
+              <div key={status} className={`rounded-md border p-3 ${statusTone(status).surface}`}>
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-sm font-medium capitalize text-zinc-700">{status.replace("_", " ")}</p>
                   <p className="text-lg font-semibold text-zinc-950">{count}</p>
                 </div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-100">
                   <div
-                    className="h-full rounded-full bg-zinc-950"
+                    className={`h-full rounded-full ${statusTone(status).bar}`}
                     style={{ width: `${Math.max(8, (count / distributors.length) * 100)}%` }}
                   />
                 </div>
@@ -98,10 +101,10 @@ export default function GroupAnalyticsPage() {
 
         <AdminSection title="Top volume" description="Fixture transaction leaders.">
           <div className="divide-y divide-zinc-200">
-            {buildDistributorVolume(distributors, transactions).map((item) => (
+            {buildDistributorVolume(distributors, transactions).map((item, index) => (
               <div key={item.label} className="flex items-center justify-between gap-3 px-4 py-3">
-                <p className="min-w-0 truncate text-sm font-medium text-zinc-800">{item.label}</p>
-                <p className="text-sm font-semibold text-zinc-950">{formatCurrency(item.value)}</p>
+                <div className="flex min-w-0 items-center gap-3"><span className={`size-2.5 shrink-0 rounded-full ${volumeRankColors[index] ?? "bg-zinc-400"}`} /><p className="truncate text-sm font-medium text-zinc-800">{item.label}</p></div>
+                <p className="text-sm font-semibold text-teal-700">{formatCurrency(item.value)}</p>
               </div>
             ))}
           </div>
@@ -115,20 +118,23 @@ function AnalyticsChart({
   data,
   label,
   summary,
+  tone,
   valueFormatter,
 }: {
   data: ChartPoint[];
   label: string;
   summary: string;
+  tone: "violet" | "blue" | "teal";
   valueFormatter: (value: number) => string;
 }) {
   const max = Math.max(...data.map((point) => point.value), 1);
+  const colors = chartTones[tone];
 
   return (
-    <div className="rounded-md border border-zinc-200 bg-white p-4">
+    <div className={`rounded-md border p-4 ${colors.surface}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-zinc-950">{label}</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-zinc-950"><span className={`size-2 rounded-full ${colors.dot}`} />{label}</p>
           <p className="mt-1 text-xs text-zinc-500">{summary}</p>
         </div>
         <p className="text-xs font-medium text-zinc-500">{data.at(-1)?.detail ?? data.at(-1)?.label}</p>
@@ -138,7 +144,7 @@ function AnalyticsChart({
           <div key={point.label} className="group flex min-w-0 flex-1 flex-col items-center gap-2">
             <div className="relative flex h-28 w-full items-end">
               <div
-                className="w-full rounded-t-md bg-zinc-950 transition-colors group-hover:bg-teal-700"
+                className={`w-full rounded-t-md transition-all group-hover:brightness-90 ${colors.bar}`}
                 style={{ height: `${Math.max(6, (point.value / max) * 100)}%` }}
                 title={`${point.label}: ${valueFormatter(point.value)}`}
               />
@@ -153,6 +159,27 @@ function AnalyticsChart({
       </div>
     </div>
   );
+}
+
+const chartTones = {
+  violet: { surface: "border-zinc-200 bg-violet-50/30", bar: "bg-violet-600", dot: "bg-violet-600" },
+  blue: { surface: "border-zinc-200 bg-blue-50/30", bar: "bg-blue-600", dot: "bg-blue-600" },
+  teal: { surface: "border-zinc-200 bg-teal-50/30", bar: "bg-teal-600", dot: "bg-teal-600" },
+};
+
+const statusTones: Record<string, { surface: string; bar: string }> = {
+  active: { surface: "border-zinc-200 bg-emerald-50/40", bar: "bg-emerald-500" },
+  invited: { surface: "border-zinc-200 bg-blue-50/40", bar: "bg-blue-500" },
+  pending_review: { surface: "border-zinc-200 bg-amber-50/50", bar: "bg-amber-500" },
+  provisioned: { surface: "border-zinc-200 bg-violet-50/40", bar: "bg-violet-500" },
+  draft: { surface: "border-zinc-200 bg-zinc-50", bar: "bg-zinc-500" },
+  suspended: { surface: "border-zinc-200 bg-red-50/40", bar: "bg-red-500" },
+};
+
+const volumeRankColors = ["bg-teal-600", "bg-cyan-500", "bg-blue-500", "bg-violet-500", "bg-fuchsia-500"];
+
+function statusTone(status: string) {
+  return statusTones[status] ?? { surface: "border-zinc-200 bg-white", bar: "bg-zinc-600" };
 }
 
 function buildMonthlyCumulativeSeries(dates: string[]): ChartPoint[] {

@@ -10,13 +10,17 @@ import type { Cardholder, Distributor } from "@/lib/network-builder/types";
 export function CardholdersManager({
   distributor,
   initialCardholders,
+  memberSingular,
+  memberPlural,
 }: {
   distributor: Distributor;
   initialCardholders: Cardholder[];
+  memberSingular: string;
+  memberPlural: string;
 }) {
   const [query, setQuery] = useState("");
-  const [name, setName] = useState("New Supporter");
-  const [email, setEmail] = useState("new.supporter@example.com");
+  const [name, setName] = useState(`New ${capitalize(memberSingular)}`);
+  const [email, setEmail] = useState(`new.${memberSingular}@example.com`);
   const { items, setItems, reset } = useLocalList<Cardholder>(`mcards-cardholders:${distributor.id}`, initialCardholders);
 
   const filtered = useMemo(() => {
@@ -43,8 +47,8 @@ export function CardholdersManager({
       <section className="rounded-md border bg-white">
         <div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h2 className="font-semibold">Cardholders</h2>
-            <p className="text-sm text-zinc-500">Search, inspect, and create supporter records.</p>
+            <h2 className="font-semibold">{capitalize(memberPlural)}</h2>
+            <p className="text-sm text-zinc-500">Search, inspect, and create {memberSingular} records.</p>
           </div>
           <div className="flex gap-2">
             <div className="relative">
@@ -77,9 +81,13 @@ export function CardholdersManager({
         <div className="mt-4 grid gap-3">
           <label className="grid gap-2 text-sm font-medium">Name<Input value={name} onChange={(event) => setName(event.target.value)} /></label>
           <label className="grid gap-2 text-sm font-medium">Email<Input value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-          <Button onClick={addCardholder}><Plus className="size-4" />Add supporter</Button>
+          <Button onClick={addCardholder}><Plus className="size-4" />Add {memberSingular}</Button>
         </div>
       </aside>
     </div>
   );
+}
+
+function capitalize(value: string) {
+  return value.slice(0, 1).toUpperCase() + value.slice(1);
 }

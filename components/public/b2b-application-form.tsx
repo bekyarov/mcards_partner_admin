@@ -36,8 +36,8 @@ export function B2BApplicationForm({ initialApplications }: { initialApplication
       <div className="rounded-md border bg-white p-5">
         <CheckCircle2 className="size-8 text-emerald-700" />
         <h2 className="mt-3 text-xl font-semibold">Application submitted</h2>
-        <p className="mt-2 text-sm leading-6 text-zinc-600">It is now visible in the Partner Admin Applications queue.</p>
-        <Button asChild className="mt-4" variant="outline"><Link href={routes.applications}>Open admin queue</Link></Button>
+        <p className="mt-2 text-sm leading-6 text-zinc-600">It is now visible in the Partner Admin distributor pipeline.</p>
+        <Button asChild className="mt-4" variant="outline"><Link href={routes.distributors}>Open distributor pipeline</Link></Button>
       </div>
     );
   }

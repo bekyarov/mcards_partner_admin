@@ -20,7 +20,12 @@ export default async function DistributorCardholdersPage({ params }: { params: P
       title={capitalize(profile.memberPlural)}
       description={`Search ${profile.memberPlural}, inspect issue status, and add or invite ${profile.memberPlural}.`}
     >
-      <CardholdersManager distributor={distributor} initialCardholders={getCardholdersForDistributor(distributor.id)} />
+      <CardholdersManager
+        distributor={distributor}
+        initialCardholders={getCardholdersForDistributor(distributor.id)}
+        memberSingular={profile.memberSingular}
+        memberPlural={profile.memberPlural}
+      />
     </AdminFrame>
   );
 }

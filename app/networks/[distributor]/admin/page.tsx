@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { AdminFrame } from "@/components/admin/admin-frame";
 import { MetricTile } from "@/components/shared/metric-tile";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { DistributorLaunchOverview } from "@/components/distributor/distributor-launch-overview";
 import { distributorAdminNav } from "@/lib/network-builder/admin-navigation";
+import { getDistributorVerticalProfile } from "@/lib/network-builder/distributor-profiles";
 import { routes } from "@/lib/network-builder/routes";
 import {
   getCardholdersForDistributor,
@@ -19,6 +21,7 @@ export default async function DistributorAdminPage({ params }: { params: Promise
   const { distributor: slug } = await params;
   const distributor = getDistributorBySlug(slug);
   if (!distributor) notFound();
+  const profile = getDistributorVerticalProfile(distributor.type);
   const network = getNetwork();
   const prototypeState = getPrototypeStateForDistributor(distributor.id);
   if (!prototypeState) notFound();
@@ -47,54 +50,27 @@ export default async function DistributorAdminPage({ params }: { params: Promise
         </>
       )}
     >
-        <section className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          <MetricTile label="Cardholders" value={String(cardholders.length)} detail="Active fixture records" icon={UsersRound} tone="teal" />
-          <MetricTile label="Transactions" value={String(transactions.length)} detail="Recent activity rows" icon={Activity} tone="blue" />
-          <MetricTile label="Features" value={String(enabledFeatures)} detail="Enabled capabilities" icon={WalletCards} tone="amber" />
-          <MetricTile label="Card status" value={prototypeState.card.publishedAt ? "Live" : "Draft"} detail={prototypeState.card.name} icon={CreditCard} tone="slate" />
-        </section>
-
-        <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="rounded-lg border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
-            <div className="border-b border-zinc-200 bg-zinc-50/80 px-5 py-4">
-              <h2 className="font-semibold">Next actions</h2>
-              <p className="mt-1 text-sm text-zinc-500">Common setup and growth tasks.</p>
-            </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              <Link href={routes.distributorCard(distributor.slug)} className="mx-5 rounded-md border border-zinc-200 bg-zinc-50/50 p-4 hover:bg-white hover:shadow-sm md:mx-0 md:ml-5">
-                <p className="font-medium">Update card design</p>
-                <p className="mt-1 text-sm text-zinc-500">Edit card visuals and terms.</p>
-              </Link>
-              <Link href={routes.distributorLandingEditor(distributor.slug)} className="mx-5 rounded-md border border-zinc-200 bg-zinc-50/50 p-4 hover:bg-white hover:shadow-sm md:mx-0 md:mr-5">
-                <p className="font-medium">Configure landing</p>
-                <p className="mt-1 text-sm text-zinc-500">Tune public copy and app theme.</p>
-              </Link>
-              <Link href={routes.distributorCampaigns(distributor.slug)} className="mx-5 rounded-md border border-zinc-200 bg-zinc-50/50 p-4 hover:bg-white hover:shadow-sm md:mx-0 md:mb-5 md:ml-5">
-                <p className="font-medium">Create campaigns</p>
-                <p className="mt-1 text-sm text-zinc-500">Target and activate supporters.</p>
-              </Link>
-              <Link href={routes.distributorPromotionCampaigns(distributor.slug)} className="mx-5 mb-5 rounded-md border border-zinc-200 bg-zinc-50/50 p-4 hover:bg-white hover:shadow-sm md:mx-0 md:mr-5">
-                <p className="font-medium">Send a promotion</p>
-                <p className="mt-1 text-sm text-zinc-500">Launch email, SMS, and push campaigns.</p>
-              </Link>
-            </div>
-          </div>
-
-          <aside className="rounded-lg border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
-            <div className="border-b border-zinc-200 bg-zinc-50/80 px-5 py-4">
-              <h2 className="font-semibold">Recent transactions</h2>
-              <p className="mt-1 text-sm text-zinc-500">Latest activity from this distributor.</p>
-            </div>
-            <div className="space-y-3 p-5">
-              {transactions.map((transaction) => (
-                <div key={transaction.id} className="rounded-md border border-zinc-200 bg-zinc-50/60 p-3 text-sm">
-                  <p className="font-medium">{transaction.description}</p>
-                  <p className="mt-1 text-zinc-500">{transaction.currency} {transaction.amount.toFixed(2)} · {transaction.createdAt}</p>
-                </div>
-              ))}
-            </div>
-          </aside>
-        </section>
+        <DistributorLaunchOverview
+          distributor={distributor}
+          appConfig={prototypeState.appConfig}
+          card={prototypeState.card}
+          transactions={transactions}
+          stats={(
+            <>
+              <MetricTile label="Cardholders" value={String(cardholders.length)} detail="Active fixture records" icon={UsersRound} tone="teal" />
+              <MetricTile label="Transactions" value={String(transactions.length)} detail="Recent activity rows" icon={Activity} tone="blue" />
+              <MetricTile label="Features" value={String(enabledFeatures)} detail="Enabled capabilities" icon={WalletCards} tone="amber" />
+              <MetricTile label="Card status" value={prototypeState.card.publishedAt ? "Live" : "Draft"} detail={prototypeState.card.name} icon={CreditCard} tone="slate" />
+            </>
+          )}
+          tasks={[
+            { title: "Design and publish the card", description: "Review the card artwork, member-facing name, number treatment, and redemption terms.", href: routes.distributorCard(distributor.slug), action: "Review card", complete: Boolean(prototypeState.card.publishedAt), icon: "palette" },
+            { title: "Configure the public landing page", description: "Confirm the launch message, calls to action, theme, and the content customers see before signup.", href: routes.distributorLandingEditor(distributor.slug), action: "Edit landing", complete: Boolean(prototypeState.appConfig.publishedAt), icon: "layout" },
+            { title: `Prepare ${profile.memberPlural.toLowerCase()}`, description: "Review signup fields and make sure your audience is ready to receive invitations.", href: routes.distributorCardholders(distributor.slug), action: `View ${profile.memberPlural.toLowerCase()}`, complete: cardholders.length > 0, icon: "users" },
+            { title: "Set up the first campaign", description: "Create the welcome or launch campaign that introduces the program to your audience.", href: routes.distributorCampaigns(distributor.slug), action: "Create campaign", complete: false, icon: "campaign" },
+            { title: "Check app features and wallet", description: "Choose the modules customers can use and verify the wallet assets for launch.", href: routes.distributorFeatures(distributor.slug), action: "Review features", complete: enabledFeatures > 0, icon: "settings" },
+          ]}
+        />
     </AdminFrame>
   );
 }

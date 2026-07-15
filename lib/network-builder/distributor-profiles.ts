@@ -34,7 +34,7 @@ const defaultModules: DistributorEngagementModule[] = [
   },
   {
     key: "perks",
-    label: "Perks",
+    label: "Benefits",
     description: "Configure supporter-facing benefits and offers.",
     icon: "perks",
   },
@@ -58,19 +58,23 @@ const defaultProfile: DistributorVerticalProfile = {
   analyticsLabel: "Analytics",
   engagementSectionLabel: "Supporter engagement",
   campaignLabel: "Campaigns",
-  perksLabel: "Perks",
+  perksLabel: "Benefits",
   messagesLabel: "Messages",
   engagementModules: defaultModules,
 };
 
 export const distributorVerticalProfiles: Record<DistributorType, DistributorVerticalProfile> = {
-  retail: defaultProfile,
+  retail: {
+    ...defaultProfile,
+    memberSingular: "customer",
+    memberPlural: "customers",
+  },
   hospitality: {
     ...defaultProfile,
     type: "hospitality",
     label: "Hospitality",
     campaignLabel: "Campaigns",
-    perksLabel: "Perks",
+    perksLabel: "Benefits",
     messagesLabel: "Messages",
   },
   membership: {
@@ -87,22 +91,22 @@ export const distributorVerticalProfiles: Record<DistributorType, DistributorVer
     transactionSingular: "gift",
     transactionPlural: "gifts",
     campaignLabel: "Campaigns",
-    perksLabel: "Funds",
+    perksLabel: "Benefits",
   },
   celebrity: {
     ...defaultProfile,
     type: "celebrity",
     label: "Celebrity",
-    memberSingular: "supporter",
-    memberPlural: "supporters",
+    memberSingular: "follower",
+    memberPlural: "followers",
     transactionSingular: "purchase",
     transactionPlural: "purchases",
-    cardLabel: "Supporter Card",
-    landingLabel: "Supporter Page",
+    cardLabel: "Follower Card",
+    landingLabel: "Follower Page",
     analyticsLabel: "Reports",
-    engagementSectionLabel: "Supporter engagement",
+    engagementSectionLabel: "Follower engagement",
     campaignLabel: "Drops",
-    perksLabel: "Supporter Perks",
+    perksLabel: "Benefits",
     messagesLabel: "Messages",
   },
   church: {
@@ -118,7 +122,7 @@ export const distributorVerticalProfiles: Record<DistributorType, DistributorVer
     analyticsLabel: "Reports",
     engagementSectionLabel: "Giving engagement",
     campaignLabel: "Campaigns",
-    perksLabel: "Funds",
+    perksLabel: "Benefits",
     messagesLabel: "Messages",
     engagementModules: [
       {
@@ -129,8 +133,8 @@ export const distributorVerticalProfiles: Record<DistributorType, DistributorVer
       },
       {
         key: "perks",
-        label: "Funds",
-        description: "Manage giving funds, designations, and causes.",
+        label: "Benefits",
+        description: "Configure giver-facing benefits and offers.",
         icon: "perks",
       },
       {
@@ -152,7 +156,7 @@ export const distributorVerticalProfiles: Record<DistributorType, DistributorVer
     analyticsLabel: "Reports",
     engagementSectionLabel: "Supporter engagement",
     campaignLabel: "Campaigns",
-    perksLabel: "Campus Perks",
+    perksLabel: "Benefits",
     messagesLabel: "Messages",
   },
   sports_team: {
@@ -168,7 +172,7 @@ export const distributorVerticalProfiles: Record<DistributorType, DistributorVer
     analyticsLabel: "Reports",
     engagementSectionLabel: "Supporter engagement",
     campaignLabel: "Campaigns",
-    perksLabel: "Game-day Perks",
+    perksLabel: "Benefits",
     messagesLabel: "Messages",
   },
 };

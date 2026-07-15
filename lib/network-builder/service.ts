@@ -48,6 +48,10 @@ export function getApplications() {
   return applications;
 }
 
+export function getApplicationById(id: string) {
+  return applications.find((application) => application.id === id);
+}
+
 export function getCardholders() {
   return cardholders;
 }

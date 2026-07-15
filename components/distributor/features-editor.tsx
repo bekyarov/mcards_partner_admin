@@ -111,6 +111,20 @@ const marketplaceApps: MarketplaceApp[] = [
   },
 ];
 
+export function MarketplacePhonePreview({
+  appConfig,
+  card,
+  distributor,
+}: {
+  appConfig: PrototypeDistributorState["appConfig"];
+  card: CardProduct;
+  distributor: Distributor;
+}) {
+  const previewApps = marketplaceApps.filter((app) => ["home", "wallet", "qr-checkout"].includes(app.key));
+
+  return <MemberAppDevice appConfig={appConfig} apps={previewApps} card={card} distributor={distributor} />;
+}
+
 export function FeaturesEditor({
   distributor,
   slug,

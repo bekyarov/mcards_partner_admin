@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Columns3, List, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ export function DistributorPipeline({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm shadow-zinc-200/70">
+      <div>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative max-w-md flex-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
@@ -104,8 +105,10 @@ export function DistributorPipeline({
           <div className="inline-flex w-fit rounded-md border border-zinc-200 bg-white p-1">
             <button
               type="button"
-              onClick={() => setView("table")}
-              className={`inline-flex h-8 items-center gap-2 rounded px-3 text-sm font-medium ${view === "table" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}
+              onClick={() => {
+                setView("table");
+              }}
+              className={`inline-flex h-8 cursor-pointer items-center gap-2 rounded px-3 text-sm font-medium ${view === "table" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}
             >
               <List className="size-4" />
               Table
@@ -113,7 +116,7 @@ export function DistributorPipeline({
             <button
               type="button"
               onClick={() => setView("kanban")}
-              className={`inline-flex h-8 items-center gap-2 rounded px-3 text-sm font-medium ${view === "kanban" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}
+              className={`inline-flex h-8 cursor-pointer items-center gap-2 rounded px-3 text-sm font-medium ${view === "kanban" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}
             >
               <Columns3 className="size-4" />
               Kanban
@@ -122,7 +125,13 @@ export function DistributorPipeline({
         </div>
       </div>
 
-      {view === "table" ? <PipelineTable items={filteredItems} /> : <PipelineKanban items={filteredItems} />}
+      {view === "table" ? (
+        <PipelineTable items={filteredItems} />
+      ) : (
+        <>
+          <PipelineKanban items={filteredItems} />
+        </>
+      )}
     </div>
   );
 }
@@ -159,6 +168,8 @@ function readCreatedDistributorSnapshot() {
 }
 
 function PipelineTable({ items }: { items: PipelineItem[] }) {
+  const router = useRouter();
+
   return (
     <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
       <div className="overflow-x-auto">
@@ -176,7 +187,18 @@ function PipelineTable({ items }: { items: PipelineItem[] }) {
           </thead>
           <tbody className="divide-y">
             {items.map((item) => (
-              <tr key={`${item.source}-${item.id}`} className="hover:bg-zinc-50/80">
+              <tr
+                key={`${item.source}-${item.id}`}
+                className="cursor-pointer hover:bg-zinc-50/80"
+                onClick={() => router.push(item.slug ? routes.distributorDetail(item.slug) : routes.applicationDetail(item.id))}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    router.push(item.slug ? routes.distributorDetail(item.slug) : routes.applicationDetail(item.id));
+                  }
+                }}
+                tabIndex={0}
+              >
                 <td className="px-4 py-3 font-medium">{item.name}</td>
                 <td className="px-4 py-3 capitalize text-zinc-600">{item.source}</td>
                 <td className="px-4 py-3"><StageBadge stage={item.stage} /></td>
@@ -186,11 +208,11 @@ function PipelineTable({ items }: { items: PipelineItem[] }) {
                 <td className="px-4 py-3">
                   {item.slug ? (
                     <div className="flex gap-2">
-                      <Link className="text-zinc-900 underline-offset-4 hover:underline" href={routes.distributorDetail(item.slug)}>Manage</Link>
-                      <Link className="text-zinc-600 underline-offset-4 hover:underline" href={routes.distributorAdmin(item.slug)}>Admin</Link>
+                      <Link className="cursor-pointer text-zinc-900 underline-offset-4 hover:underline" href={routes.distributorDetail(item.slug)} onClick={(event) => event.stopPropagation()}>Manage</Link>
+                      <Link className="cursor-pointer text-zinc-600 underline-offset-4 hover:underline" href={routes.distributorAdmin(item.slug)} onClick={(event) => event.stopPropagation()}>Admin</Link>
                     </div>
                   ) : (
-                    <Button size="sm" variant="outline">Review</Button>
+                    <Button asChild size="sm" variant="outline"><Link href={routes.applicationDetail(item.id)} onClick={(event) => event.stopPropagation()}>Manage</Link></Button>
                   )}
                 </td>
               </tr>
@@ -203,6 +225,7 @@ function PipelineTable({ items }: { items: PipelineItem[] }) {
 }
 
 function PipelineKanban({ items }: { items: PipelineItem[] }) {
+  const router = useRouter();
   const boardMinWidth = `calc(${stages.length} * ${KANBAN_COLUMN_MIN_WIDTH_REM}rem + ${(stages.length - 1)} * 1rem)`;
 
   return (
@@ -230,20 +253,25 @@ function PipelineKanban({ items }: { items: PipelineItem[] }) {
               </div>
               <div className="theme-scrollbar grid max-h-[calc(100vh-19rem)] min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3">
                 {stageItems.length ? stageItems.map((item) => (
-                  <div key={`${item.source}-${item.id}`} className="min-w-0 rounded-md border border-zinc-200 bg-white p-3 shadow-sm">
+                  <div
+                    key={`${item.source}-${item.id}`}
+                    className="min-w-0 cursor-pointer rounded-md border border-zinc-200 bg-white p-3 shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50"
+                    onClick={() => router.push(item.slug ? routes.distributorDetail(item.slug) : routes.applicationDetail(item.id))}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        router.push(item.slug ? routes.distributorDetail(item.slug) : routes.applicationDetail(item.id));
+                      }
+                    }}
+                    tabIndex={0}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 text-wrap break-words font-medium leading-5">{item.name}</p>
-                      <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] capitalize leading-4 text-zinc-600">{item.source}</span>
+                      <StageBadge stage={item.stage} />
                     </div>
                     <p className="mt-2 text-xs capitalize text-zinc-500">{item.type}</p>
                     <p className="mt-1 break-all text-xs leading-5 text-zinc-500">{item.contact}</p>
-                    <div className="mt-3">
-                      {item.slug ? (
-                        <Link className="text-xs font-medium text-zinc-900 underline-offset-4 hover:underline" href={routes.distributorDetail(item.slug)}>Manage distributor</Link>
-                      ) : (
-                        <Button size="xs" variant="outline">Review application</Button>
-                      )}
-                    </div>
+                    <p className="mt-3 text-xs font-medium text-zinc-700">View profile</p>
                   </div>
                 )) : (
                   <div className="rounded-md border border-dashed border-zinc-300 bg-white/70 p-3 text-xs text-zinc-500">No items</div>

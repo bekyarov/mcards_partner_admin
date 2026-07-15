@@ -103,8 +103,8 @@ export default function PartnerAdminPage() {
                 ))}
               </div>
               <Button asChild className="mt-4 w-full" variant="outline">
-                <Link href={routes.applications}>
-                  Open applications
+                <Link href={routes.distributors}>
+                  Open distributor pipeline
                   <ExternalLink className="size-4" />
                 </Link>
               </Button>

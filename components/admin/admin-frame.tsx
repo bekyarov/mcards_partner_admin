@@ -13,7 +13,6 @@ import {
   Clock3,
   CreditCard,
   DollarSign,
-  FileText,
   Gift,
   GraduationCap,
   History,
@@ -50,7 +49,6 @@ import { AccountMenu } from "@/components/auth/account-menu";
 export type AdminIcon =
   | "activity"
   | "analytics"
-  | "applications"
   | "building"
   | "card"
   | "campaigns"
@@ -78,7 +76,6 @@ export type AdminNavItem = {
 const icons: Record<AdminIcon, LucideIcon> = {
   activity: Activity,
   analytics: BarChart3,
-  applications: FileText,
   building: Building2,
   card: CreditCard,
   campaigns: DollarSign,
@@ -157,6 +154,8 @@ export function AdminFrame({
   topContent,
   rightContent,
   rightContentWide = false,
+  breadcrumbs,
+  preferProvidedTitle = false,
 }: {
   children: React.ReactNode;
   navItems: AdminNavItem[];
@@ -171,6 +170,8 @@ export function AdminFrame({
   topContent?: React.ReactNode;
   rightContent?: React.ReactNode;
   rightContentWide?: boolean;
+  breadcrumbs?: React.ReactNode;
+  preferProvidedTitle?: boolean;
 }) {
   const pathname = usePathname();
   const groupedNavItems = navItems.reduce<{ section?: string; items: AdminNavItem[] }[]>((groups, item) => {
@@ -186,7 +187,7 @@ export function AdminFrame({
   const hasNavSections = navItems.some((item) => item.section);
   const isNetworkAdmin = role === "network_admin";
   const activeNavItem = navItems.find((item, index) => isNavItemActive(pathname, item.href, index));
-  const pageTitle = activeNavItem?.label ?? title;
+  const pageTitle = preferProvidedTitle ? title : activeNavItem?.label ?? title;
 
   return (
     <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">
@@ -245,7 +246,7 @@ export function AdminFrame({
                     ))}
               </div>
               <div className="mt-auto shrink-0">
-                <AccountMenu portal={isNetworkAdmin ? "distributor" : "partner"} />
+                <AccountMenu portal={isNetworkAdmin ? "distributor" : "partner"} role={role} />
                 {isNetworkAdmin ? <PoweredByMCards /> : null}
               </div>
             </div>
@@ -264,10 +265,11 @@ export function AdminFrame({
             topContent ? "p-4 lg:p-6" : "px-4 py-6 lg:px-8",
           )}
         >
-          <div className="w-full">
+          <div className={cn("mx-auto w-full", isNetworkAdmin && "max-w-[1440px]")}>
             {!hidePageHeader ? (
               <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div className="min-w-0">
+                  {breadcrumbs ? <div className="mb-2">{breadcrumbs}</div> : null}
                   <h1 className="text-3xl font-semibold tracking-normal text-[var(--app-text)]">{pageTitle}</h1>
                   {description ? <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--app-muted)]">{description}</p> : null}
                 </div>

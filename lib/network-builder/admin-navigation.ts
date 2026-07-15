@@ -5,15 +5,14 @@ import { routes } from "@/lib/network-builder/routes";
 
 export function partnerAdminNav(): AdminNavItem[] {
   return [
-    { label: "Dashboard", href: routes.partnerAdmin, icon: "dashboard" },
-    { label: "Distributors", href: routes.distributors, icon: "building" },
-    { label: "Landing Page", href: routes.networkLandingEditor, icon: "landing" },
-    { label: "Applications", href: routes.applications, icon: "applications" },
-    { label: "Moderation", href: routes.partnerModeration, icon: "moderation" },
-    { label: "Transactions", href: routes.partnerTransactions, icon: "transactions" },
-    { label: "Analytics", href: routes.partnerAnalytics, icon: "analytics" },
-    { label: "User Management", href: routes.partnerUsers, icon: "team" },
-    { label: "Settings", href: routes.partnerSettings, icon: "settings" },
+    { label: "Dashboard", href: routes.partnerAdmin, icon: "dashboard", section: "Operations" },
+    { label: "Distributors", href: routes.distributors, icon: "building", section: "Operations" },
+    { label: "Moderation", href: routes.partnerModeration, icon: "moderation", section: "Operations" },
+    { label: "Transactions", href: routes.partnerTransactions, icon: "transactions", section: "Operations" },
+    { label: "Analytics", href: routes.partnerAnalytics, icon: "analytics", section: "Operations" },
+    { label: "Landing Page", href: routes.networkLandingEditor, icon: "landing", section: "Tools" },
+    { label: "User Management", href: routes.partnerUsers, icon: "team", section: "Tools" },
+    { label: "Settings", href: routes.partnerSettings, icon: "settings", section: "Tools" },
   ];
 }
 
