@@ -29,6 +29,7 @@ import {
   Mail,
   MoreHorizontal,
   Palette,
+  Search,
   Send,
   Settings2,
   ShieldCheck,
@@ -45,6 +46,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CardPreview } from "@/components/shared/card-preview";
 import {
@@ -85,9 +93,9 @@ const steps: WizardStep[] = [
     icon: Settings2,
   },
   {
-    label: "Terms",
-    title: "Tune card benefits",
-    description: "Use quick benefit toggles and sliders to define the first perks package for this distributor card.",
+    label: "Benefits",
+    title: "Design cardholder benefits",
+    description: "Create a card currency and define how cardholders earn rewards and unlock perks.",
     icon: ShieldCheck,
   },
   {
@@ -269,6 +277,26 @@ const benefitModules = [
   icon: LucideIcon;
 }[];
 
+const currencyOfferCatalog = [
+  { key: "dining", eyebrow: "Dining · This week", title: "Dining", detail: "Earn more at participating restaurants.", multiplier: 3 },
+  { key: "groceries", eyebrow: "Groceries · Ongoing", title: "Groceries", detail: "Boosted earn at partner grocers.", multiplier: 2 },
+  { key: "fuel", eyebrow: "Travel · This month", title: "Fuel", detail: "Extra currency at participating stations.", multiplier: 4 },
+  { key: "local", eyebrow: "Local · Weekend", title: "Local favorites", detail: "Activate offers near you before paying.", multiplier: 5 },
+];
+
+const merchantCategories = ["Dining", "Groceries", "Fuel", "Travel", "Entertainment", "Local retail"];
+
+const merchantCatalog = [
+  { key: "atlas-cafe", name: "Atlas Coffee House", category: "Dining", location: "Downtown" },
+  { key: "harbor-market", name: "Harbor Market", category: "Groceries", location: "Riverside" },
+  { key: "northstar-fuel", name: "Northstar Fuel", category: "Fuel", location: "Multiple locations" },
+  { key: "juniper-kitchen", name: "Juniper Kitchen", category: "Dining", location: "Old Town" },
+  { key: "field-and-fork", name: "Field & Fork Grocers", category: "Groceries", location: "West End" },
+  { key: "local-thread", name: "Local Thread", category: "Local retail", location: "Market District" },
+];
+
+type MerchantEligibilityMode = "categories" | "merchants";
+
 export function DistributorWizard() {
   const [step, setStep] = useState(0);
   const [previewMode, setPreviewMode] = useState<"card" | "app">("card");
@@ -286,13 +314,30 @@ export function DistributorWizard() {
   const [cashbackRate, setCashbackRate] = useState(5);
   const [loyaltyVisits, setLoyaltyVisits] = useState(3);
   const [pointsMultiplier, setPointsMultiplier] = useState(2);
-  const [merchantSlots, setMerchantSlots] = useState(3);
+  const [currencyName, setCurrencyName] = useState("Atlas Points");
+  const [currencyUnit, setCurrencyUnit] = useState("pts");
+  const [currencyTab, setCurrencyTab] = useState<"setup" | "earning" | "offers">("setup");
+  const [everydayEarnRate, setEverydayEarnRate] = useState(1);
+  const [partnerEarnRate, setPartnerEarnRate] = useState(3);
+  const [welcomeBonus, setWelcomeBonus] = useState(500);
+  const [selectedCurrencyOffers, setSelectedCurrencyOffers] = useState(() => new Set(["dining", "groceries"]));
+  const [cashbackEligibilityMode, setCashbackEligibilityMode] = useState<MerchantEligibilityMode>("categories");
+  const [cashbackCategories, setCashbackCategories] = useState(() => new Set(["Dining", "Groceries"]));
+  const [cashbackMerchants, setCashbackMerchants] = useState(() => new Set(["atlas-cafe", "harbor-market"]));
+  const [loyaltyEligibilityMode, setLoyaltyEligibilityMode] = useState<MerchantEligibilityMode>("merchants");
+  const [loyaltyCategories, setLoyaltyCategories] = useState(() => new Set(["Dining"]));
+  const [loyaltyMerchants, setLoyaltyMerchants] = useState(() => new Set(["atlas-cafe", "juniper-kitchen"]));
   const [enabledModules, setEnabledModules] = useState(
     () => new Set(moduleCatalog.filter((module) => module.enabled).map((module) => module.key)),
   );
   const [selectedApps, setSelectedApps] = useState(
     () => new Set(["home", "rewards", "partners", "wallet"]),
   );
+  const [availableApps, setAvailableApps] = useState(
+    () => new Set(marketplaceApps.map((app) => app.key)),
+  );
+  const [appStoreDialogOpen, setAppStoreDialogOpen] = useState(false);
+  const [appSearch, setAppSearch] = useState("");
   const [provisionedSlug, setProvisionedSlug] = useState<string | null>(null);
 
   const activeStep = steps[step];
@@ -300,11 +345,22 @@ export function DistributorWizard() {
   const selectedType = distributorTypes.find((item) => item.value === type) ?? distributorTypes[0];
   const entitledModuleCount = moduleCatalog.filter((module) => module.entitled).length;
   const selectedMarketplaceApps = marketplaceApps.filter((app) => selectedApps.has(app.key));
+  const availableMarketplaceApps = marketplaceApps.filter((app) => availableApps.has(app.key));
+  const filteredMarketplaceApps = marketplaceApps.filter((app) => {
+    const query = appSearch.trim().toLowerCase();
+    return !query || `${app.label} ${app.description} ${app.category}`.toLowerCase().includes(query);
+  });
   const activeBenefitCount = [cashbackEnabled, loyaltyEnabled, pointsEnabled].filter(Boolean).length;
+  const cashbackEligibleMerchantCount = cashbackEligibilityMode === "categories"
+    ? merchantCatalog.filter((merchant) => cashbackCategories.has(merchant.category)).length
+    : cashbackMerchants.size;
+  const loyaltyEligibleMerchantCount = loyaltyEligibilityMode === "categories"
+    ? merchantCatalog.filter((merchant) => loyaltyCategories.has(merchant.category)).length
+    : loyaltyMerchants.size;
   const redemption = cashbackEnabled
-    ? `Earn ${cashbackRate}% back at up to ${merchantSlots} eligible merchants.`
+    ? `Earn ${cashbackRate}% back across the selected merchant eligibility group.`
     : pointsEnabled
-      ? `Earn ${pointsMultiplier}x points on eligible purchases.`
+      ? `Earn ${everydayEarnRate} ${currencyUnit || "units"} per $1 on eligible purchases.`
       : "Card benefits can be enabled before launch.";
   const expiry = loyaltyEnabled
     ? `Loyalty rewards unlock after ${loyaltyVisits} eligible visits and reset each campaign season.`
@@ -312,7 +368,7 @@ export function DistributorWizard() {
   const notes = [
     cashbackEnabled ? `${cashbackRate}% cashback campaign ready for launch.` : null,
     loyaltyEnabled ? `${loyaltyVisits}-visit loyalty reward enabled.` : null,
-    pointsEnabled ? `${pointsMultiplier}x points moments enabled.` : null,
+    pointsEnabled ? `${currencyName || "Card currency"} enabled with a ${welcomeBonus} ${currencyUnit || "unit"} welcome bonus.` : null,
   ].filter(Boolean).join(" ");
 
   const previewCard = useMemo<CardProduct>(() => ({
@@ -338,6 +394,8 @@ export function DistributorWizard() {
     setStep(boundedStep);
     if (boundedStep === 2) {
       setPreviewMode("app");
+    } else if (boundedStep === 3) {
+      setPreviewMode("card");
     }
   }
 
@@ -354,7 +412,7 @@ export function DistributorWizard() {
   }
 
   function toggleApp(key: string) {
-    if (key === "home") return;
+    if (key === "home" || !availableApps.has(key)) return;
 
     setSelectedApps((current) => {
       const next = new Set(current);
@@ -363,6 +421,34 @@ export function DistributorWizard() {
       } else {
         next.add(key);
       }
+      return next;
+    });
+  }
+
+  function toggleAvailableApp(key: string) {
+    if (key === "home") return;
+
+    setAvailableApps((current) => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        next.delete(key);
+        setSelectedApps((selected) => {
+          const nextSelected = new Set(selected);
+          nextSelected.delete(key);
+          return nextSelected;
+        });
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  function toggleCurrencyOffer(key: string) {
+    setSelectedCurrencyOffers((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   }
@@ -648,11 +734,31 @@ export function DistributorWizard() {
                 </section>
 
                 <section className="rounded-md border border-zinc-200 bg-white p-4">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h3 className="font-semibold text-zinc-950">App Store Availability</h3>
+                      <p className="mt-1 text-sm leading-6 text-zinc-500">
+                        Choose which apps cardholders can discover and install from the App Store.
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className="text-sm text-zinc-500">
+                        <strong className="text-xl font-semibold text-zinc-950">{availableMarketplaceApps.length}</strong>{" "}
+                        available
+                      </span>
+                      <Button variant="outline" onClick={() => setAppStoreDialogOpen(true)}>
+                        Manage apps
+                      </Button>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="rounded-md border border-zinc-200 bg-white p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-semibold text-zinc-950">App Marketplace</h3>
+                      <h3 className="font-semibold text-zinc-950">Pre-Installed Apps</h3>
                       <p className="mt-1 text-sm leading-6 text-zinc-500">
-                        Choose the apps that appear in the distributor cardholder experience.
+                        Choose the apps ready for cardholders when they first open the app.
                       </p>
                     </div>
                     <span className="rounded-md bg-zinc-100 px-2 py-1 text-xs font-semibold text-zinc-700">
@@ -660,7 +766,7 @@ export function DistributorWizard() {
                     </span>
                   </div>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {marketplaceApps.map((app) => (
+                    {availableMarketplaceApps.map((app) => (
                       <MarketplaceAppButton
                         app={app}
                         key={app.key}
@@ -671,6 +777,69 @@ export function DistributorWizard() {
                     ))}
                   </div>
                 </section>
+
+                <Dialog open={appStoreDialogOpen} onOpenChange={setAppStoreDialogOpen}>
+                  <DialogContent className="max-h-[85vh] overflow-hidden p-0 sm:max-w-2xl">
+                    <DialogHeader className="border-b border-zinc-200 px-6 pb-4 pt-6 pr-12">
+                      <DialogTitle>Manage App Store availability</DialogTitle>
+                      <DialogDescription>
+                        Select the apps cardholders can find and install. Home is always available.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="px-6">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
+                        <Input
+                          aria-label="Search apps"
+                          className="pl-9"
+                          placeholder="Search by app name, description, or category"
+                          value={appSearch}
+                          onChange={(event) => setAppSearch(event.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="min-h-0 overflow-y-auto px-6 pb-6">
+                      <div className="mb-3 flex items-center justify-between text-sm">
+                        <span className="text-zinc-500">{filteredMarketplaceApps.length} apps</span>
+                        <span className="font-medium text-zinc-950">{availableMarketplaceApps.length} available</span>
+                      </div>
+                      <div className="grid gap-2">
+                        {filteredMarketplaceApps.map((app) => {
+                          const Icon = app.icon;
+                          const isAvailable = availableApps.has(app.key);
+                          const isCore = app.key === "home";
+                          return (
+                            <button
+                              className={cn(
+                                "flex w-full items-center gap-3 rounded-md border p-3 text-left transition-colors",
+                                isAvailable ? "border-zinc-950 bg-zinc-50" : "border-zinc-200 hover:border-zinc-400",
+                                isCore && "cursor-not-allowed",
+                              )}
+                              disabled={isCore}
+                              key={app.key}
+                              onClick={() => toggleAvailableApp(app.key)}
+                              type="button"
+                            >
+                              <span className="grid size-10 shrink-0 place-items-center rounded-md text-white" style={{ backgroundColor: app.color }}>
+                                <Icon className="size-5" />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-semibold text-zinc-950">{app.label}</span>
+                                <span className="mt-0.5 block truncate text-sm text-zinc-500">{app.description}</span>
+                              </span>
+                              <span className={cn(
+                                "inline-flex min-w-20 justify-center rounded-md px-2 py-1 text-xs font-semibold",
+                                isCore ? "bg-zinc-200 text-zinc-600" : isAvailable ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-600",
+                              )}>
+                                {isCore ? "Required" : isAvailable ? "Available" : "Hidden"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </DialogContent>
+                </Dialog>
             </div>
           ) : null}
 
@@ -708,82 +877,220 @@ export function DistributorWizard() {
                           {isEnabled ? "On" : "Off"}
                         </span>
                       </span>
-                      <p className="mt-3 text-sm font-semibold text-zinc-950">{benefit.title}</p>
-                      <p className="mt-1 text-sm leading-5 text-zinc-500">{benefit.description}</p>
+                      <p className="mt-3 text-sm font-semibold text-zinc-950">
+                        {benefit.key === "points" ? "Your custom currency" : benefit.title}
+                      </p>
+                      <p className="mt-1 text-sm leading-5 text-zinc-500">
+                        {benefit.key === "points" ? "Create a branded currency and control how cardholders earn it." : benefit.description}
+                      </p>
                     </button>
                   );
                 })}
               </div>
 
-              <div className="rounded-md border border-zinc-200 bg-zinc-50 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-zinc-950">Launch benefits</p>
-                    <p className="mt-1 text-sm text-zinc-500">{activeBenefitCount} benefit families enabled for the first card package.</p>
+              {cashbackEnabled ? (
+                <section className="rounded-md border border-zinc-200 bg-white p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h3 className="font-semibold text-zinc-950">Cashback Settings</h3>
+                      <p className="mt-1 text-sm leading-6 text-zinc-500">Configure card spend rewards at eligible merchants.</p>
+                    </div>
+                    <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">Active</span>
                   </div>
-                  <span className="rounded-md bg-white px-3 py-1 text-sm font-semibold text-zinc-900 shadow-sm">
-                    {activeBenefitCount}/3 on
-                  </span>
+                  <div className="mt-4 grid gap-4">
+                    <SliderField label="Cashback rate" max={12} min={1} suffix="%" value={cashbackRate} onChange={setCashbackRate} />
+                    <MerchantEligibilitySelector
+                      categories={cashbackCategories}
+                      merchants={cashbackMerchants}
+                      mode={cashbackEligibilityMode}
+                      onCategoriesChange={setCashbackCategories}
+                      onMerchantsChange={setCashbackMerchants}
+                      onModeChange={setCashbackEligibilityMode}
+                    />
+                  </div>
+                </section>
+              ) : null}
+
+              {loyaltyEnabled ? (
+                <section className="rounded-md border border-zinc-200 bg-white p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h3 className="font-semibold text-zinc-950">Loyalty Settings</h3>
+                      <p className="mt-1 text-sm leading-6 text-zinc-500">Define when repeat visits unlock a cardholder reward.</p>
+                    </div>
+                    <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">Active</span>
+                  </div>
+                  <div className="mt-4 grid gap-4">
+                    <SliderField label="Visits to unlock loyalty reward" max={10} min={1} suffix=" visits" value={loyaltyVisits} onChange={setLoyaltyVisits} />
+                    <MerchantEligibilitySelector
+                      categories={loyaltyCategories}
+                      merchants={loyaltyMerchants}
+                      mode={loyaltyEligibilityMode}
+                      onCategoriesChange={setLoyaltyCategories}
+                      onMerchantsChange={setLoyaltyMerchants}
+                      onModeChange={setLoyaltyEligibilityMode}
+                    />
+                  </div>
+                </section>
+              ) : null}
+
+              {pointsEnabled ? (
+              <section className="rounded-md border border-zinc-200 bg-white p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="font-semibold text-zinc-950">Your custom currency</h3>
+                    <p className="mt-1 text-sm leading-6 text-zinc-500">
+                      Create a branded reward currency, configure earning rules, and choose launch offers.
+                    </p>
+                  </div>
+                  <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">Active</span>
                 </div>
-                <div className="mt-4 grid gap-4">
-                  <SliderField
-                    disabled={!cashbackEnabled}
-                    label="Cashback rate"
-                    max={12}
-                    min={1}
-                    suffix="%"
-                    value={cashbackRate}
-                    onChange={setCashbackRate}
-                  />
-                  <SliderField
-                    disabled={!loyaltyEnabled}
-                    label="Visits to unlock loyalty reward"
-                    max={10}
-                    min={1}
-                    suffix=" visits"
-                    value={loyaltyVisits}
-                    onChange={setLoyaltyVisits}
-                  />
-                  <SliderField
-                    disabled={!pointsEnabled}
-                    label="Promotional points multiplier"
-                    max={5}
-                    min={1}
-                    suffix="x"
-                    value={pointsMultiplier}
-                    onChange={setPointsMultiplier}
-                  />
-                  <SliderField
-                    label="Eligible merchant slots"
-                    max={12}
-                    min={1}
-                    suffix=" merchants"
-                    value={merchantSlots}
-                    onChange={setMerchantSlots}
-                  />
+
+                <div className="mt-4 grid grid-cols-3 rounded-md border border-zinc-200 bg-zinc-50 p-1">
+                  {([
+                    ["setup", "Setup"],
+                    ["earning", "Earning rules"],
+                    ["offers", `Offers (${selectedCurrencyOffers.size})`],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      className={cn(
+                        "h-9 rounded-md px-2 text-sm font-semibold transition-colors",
+                        currencyTab === value ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-950",
+                      )}
+                      key={value}
+                      onClick={() => setCurrencyTab(value)}
+                      type="button"
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
-              </div>
+
+                {currencyTab === "setup" ? (
+                  <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
+                    <Field label="Currency name">
+                      <Input value={currencyName} onChange={(event) => setCurrencyName(event.target.value)} placeholder="Atlas Points" />
+                    </Field>
+                    <Field label="Currency unit">
+                      <Input value={currencyUnit} onChange={(event) => setCurrencyUnit(event.target.value)} placeholder="pts" />
+                    </Field>
+                    <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3 sm:col-span-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Cardholder preview</p>
+                      <p className="mt-2 font-semibold text-zinc-950">{currencyName || "Your currency"}</p>
+                      <p className="mt-1 text-sm text-zinc-600">Balance: 2,480 {currencyUnit || "units"}</p>
+                    </div>
+                  </div>
+                ) : null}
+
+                {currencyTab === "earning" ? (
+                <div className="mt-4">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <p className="text-sm font-semibold text-zinc-950">Currency earning rules</p>
+                    <span className="rounded-md bg-zinc-100 px-2 py-1 text-xs font-semibold text-zinc-700">per $1 spent</span>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={`Everyday earn / $1 (${currencyUnit || "units"})`}>
+                    <Input min={0} type="number" value={everydayEarnRate} onChange={(event) => setEverydayEarnRate(Number(event.target.value))} />
+                  </Field>
+                  <Field label={`Partner earn / $1 (${currencyUnit || "units"})`}>
+                    <Input min={0} type="number" value={partnerEarnRate} onChange={(event) => setPartnerEarnRate(Number(event.target.value))} />
+                  </Field>
+                  <Field label={`Welcome bonus (${currencyUnit || "units"})`}>
+                    <Input min={0} type="number" value={welcomeBonus} onChange={(event) => setWelcomeBonus(Number(event.target.value))} />
+                  </Field>
+                  </div>
+                  <div className="mt-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Rate presets</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {[
+                      { label: "Classic · 1x / 3x", everyday: 1, partner: 3 },
+                      { label: "Strong · 2x / 5x", everyday: 2, partner: 5 },
+                      { label: "Partner-heavy · 1x / 10x", everyday: 1, partner: 10 },
+                      { label: "Everyday rich · 3x / 5x", everyday: 3, partner: 5 },
+                    ].map((preset) => (
+                      <button
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                          everydayEarnRate === preset.everyday && partnerEarnRate === preset.partner
+                            ? "border-zinc-950 bg-zinc-950 text-white"
+                            : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500",
+                        )}
+                        key={preset.label}
+                        onClick={() => { setEverydayEarnRate(preset.everyday); setPartnerEarnRate(preset.partner); }}
+                        type="button"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  </div>
+                  <div className="mt-4 rounded-md border border-zinc-200 bg-zinc-50 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Sample member math</p>
+                  <div className="mt-2 grid gap-1 text-sm text-zinc-700 sm:grid-cols-3">
+                    <p>$25 everyday spend → <strong className="text-emerald-700">+{25 * everydayEarnRate} {currencyUnit}</strong></p>
+                    <p>$80 partner spend → <strong className="text-emerald-700">+{80 * partnerEarnRate} {currencyUnit}</strong></p>
+                    <p>Welcome → <strong className="text-emerald-700">+{welcomeBonus} {currencyUnit}</strong></p>
+                  </div>
+                  </div>
+                  <div className="mt-4">
+                    <SliderField label={`Promotional ${currencyName || "currency"} multiplier`} max={5} min={1} suffix="x" value={pointsMultiplier} onChange={setPointsMultiplier} />
+                  </div>
+                </div>
+                ) : null}
+
+                {currencyTab === "offers" ? (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {currencyOfferCatalog.map((offer) => {
+                    const selected = selectedCurrencyOffers.has(offer.key);
+                    return (
+                      <button
+                        className={cn(
+                          "rounded-md border p-3 text-left transition-colors",
+                          selected ? "border-zinc-950 bg-zinc-50 shadow-sm" : "border-zinc-200 bg-white hover:border-zinc-400",
+                        )}
+                        key={offer.key}
+                        onClick={() => toggleCurrencyOffer(offer.key)}
+                        type="button"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold uppercase text-zinc-500">{offer.eyebrow}</p>
+                            <p className="mt-1 text-sm font-semibold text-zinc-950">{offer.title}</p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-zinc-950 px-2 py-1 text-xs font-semibold text-white">{offer.multiplier}x {currencyUnit}</span>
+                        </div>
+                        <p className="mt-1 text-sm text-zinc-600">{offer.detail}</p>
+                        <p className={cn("mt-3 text-xs font-semibold", selected ? "text-emerald-700" : "text-zinc-500")}>
+                          {selected ? "Included at launch" : "Select offer"}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+                ) : null}
+              </section>
+              ) : null}
 
               <div className="grid gap-3">
                 <BenefitSummary
                   icon={BadgePercent}
                   title="Cashback campaign"
                   value={cashbackEnabled ? `${cashbackRate}%` : "Off"}
-                  detail={`Reward card spend at selected merchants. ${merchantSlots} merchant slots reserved.`}
+                  detail={`Reward card spend across ${cashbackEligibilityMode === "categories" ? `${cashbackCategories.size} merchant categories` : `${cashbackMerchants.size} specific merchants`}.`}
                   muted={!cashbackEnabled}
                 />
                 <BenefitSummary
                   icon={Trophy}
                   title="Loyalty campaign"
                   value={loyaltyEnabled ? `${loyaltyVisits} visits` : "Off"}
-                  detail="Unlock a repeat-visit perk for active cardholders."
+                  detail={`Unlock a repeat-visit perk across ${loyaltyEligibilityMode === "categories" ? `${loyaltyCategories.size} merchant categories` : `${loyaltyMerchants.size} specific merchants`}.`}
                   muted={!loyaltyEnabled}
                 />
                 <BenefitSummary
                   icon={Sparkles}
-                  title="Points campaign"
+                  title={`${currencyName || "Card currency"} campaign`}
                   value={pointsEnabled ? `${pointsMultiplier}x` : "Off"}
-                  detail="Add promotional points moments for launch windows and merchant categories."
+                  detail={`Earn ${everydayEarnRate} ${currencyUnit || "units"} per $1 every day and ${partnerEarnRate} at partners.`}
                   muted={!pointsEnabled}
                 />
               </div>
@@ -800,7 +1107,7 @@ export function DistributorWizard() {
                 <ReviewItem label="Card" value={cardLabel} />
                 <ReviewItem label="Modules" value={`${enabledModules.size} enabled`} />
                 <ReviewItem label="Apps" value={`${selectedMarketplaceApps.length} selected`} />
-                <ReviewItem label="Benefits" value={`${activeBenefitCount} enabled · ${cashbackRate}% cashback · ${merchantSlots} merchants`} />
+                <ReviewItem label="Benefits" value={`${activeBenefitCount} enabled · ${currencyName || "Card currency"} · ${cashbackRate}% cashback`} />
               </div>
 
               <div className="rounded-md border border-zinc-200 bg-zinc-50 p-4">
@@ -809,7 +1116,7 @@ export function DistributorWizard() {
                   {[
                     "Create distributor workspace",
                     "Generate owner invitation",
-                    "Seed card, terms, and feature entitlements",
+                    "Seed card, benefits, and feature entitlements",
                     "Prepare promote flow for handoff",
                   ].map((item) => (
                     <div key={item} className="flex items-center gap-2 text-sm text-zinc-700">
@@ -882,8 +1189,49 @@ export function DistributorWizard() {
                 </div>
 
                 <div className="mt-3 rounded-md border border-zinc-200 bg-white p-3">
-                  <p className="text-xs font-semibold uppercase text-zinc-500">Terms snapshot</p>
-                  <p className="mt-2 text-sm leading-6 text-zinc-700">{redemption}</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs font-semibold uppercase text-zinc-500">Benefits snapshot</p>
+                    <span className="text-xs font-semibold text-zinc-950">{activeBenefitCount} active</span>
+                  </div>
+                  <div className="mt-3 grid gap-2">
+                    {cashbackEnabled ? (
+                      <div className="flex items-center gap-2.5 rounded-md bg-zinc-50 p-2.5">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-700"><BadgePercent className="size-4" /></span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-zinc-950">Cashback</p>
+                            <span className="text-sm font-semibold text-zinc-950">{cashbackRate}%</span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-zinc-500">{cashbackEligibleMerchantCount} eligible merchants</p>
+                        </div>
+                      </div>
+                    ) : null}
+                    {loyaltyEnabled ? (
+                      <div className="flex items-center gap-2.5 rounded-md bg-zinc-50 p-2.5">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-cyan-50 text-cyan-700"><Trophy className="size-4" /></span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-zinc-950">Loyalty</p>
+                            <span className="text-sm font-semibold text-zinc-950">{loyaltyVisits} visits</span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-zinc-500">{loyaltyEligibleMerchantCount} eligible merchants</p>
+                        </div>
+                      </div>
+                    ) : null}
+                    {pointsEnabled ? (
+                      <div className="flex items-center gap-2.5 rounded-md bg-zinc-50 p-2.5">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-violet-50 text-violet-700"><Sparkles className="size-4" /></span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-sm font-semibold text-zinc-950">{currencyName || "Custom currency"}</p>
+                            <span className="shrink-0 text-sm font-semibold text-zinc-950">{everydayEarnRate} {currencyUnit || "units"}/$1</span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-zinc-500">{welcomeBonus} {currencyUnit || "units"} welcome · {selectedCurrencyOffers.size} offers</p>
+                        </div>
+                      </div>
+                    ) : null}
+                    {activeBenefitCount === 0 ? <p className="text-sm text-zinc-500">No benefits enabled.</p> : null}
+                  </div>
                 </div>
               </>
             )}
@@ -1226,6 +1574,160 @@ function MarketplaceAppButton({
       <p className="mt-1 line-clamp-2 text-sm leading-5 text-zinc-500">{app.description}</p>
       <p className="mt-3 text-xs font-semibold uppercase text-zinc-400">{app.category}</p>
     </button>
+  );
+}
+
+function MerchantEligibilitySelector({
+  categories,
+  merchants,
+  mode,
+  onCategoriesChange,
+  onMerchantsChange,
+  onModeChange,
+}: {
+  categories: Set<string>;
+  merchants: Set<string>;
+  mode: MerchantEligibilityMode;
+  onCategoriesChange: (categories: Set<string>) => void;
+  onMerchantsChange: (merchants: Set<string>) => void;
+  onModeChange: (mode: MerchantEligibilityMode) => void;
+}) {
+  const [eligibilityOpen, setEligibilityOpen] = useState(false);
+  const [merchantSearch, setMerchantSearch] = useState("");
+  const filteredMerchants = merchantCatalog.filter((merchant) => {
+    const query = merchantSearch.trim().toLowerCase();
+    return !query || `${merchant.name} ${merchant.category} ${merchant.location}`.toLowerCase().includes(query);
+  });
+
+  function toggleCategory(category: string) {
+    const next = new Set(categories);
+    if (next.has(category)) next.delete(category);
+    else next.add(category);
+    onCategoriesChange(next);
+  }
+
+  function toggleMerchant(key: string) {
+    const next = new Set(merchants);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    onMerchantsChange(next);
+  }
+
+  const selectedLabels = mode === "categories"
+    ? merchantCategories.filter((category) => categories.has(category))
+    : merchantCatalog.filter((merchant) => merchants.has(merchant.key)).map((merchant) => merchant.name);
+  const selectionCount = mode === "categories" ? categories.size : merchants.size;
+  const eligibleMerchantCount = mode === "categories"
+    ? merchantCatalog.filter((merchant) => categories.has(merchant.category)).length
+    : merchants.size;
+
+  return (
+    <div className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-white text-zinc-600 shadow-sm">
+          <Store className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-xl font-semibold leading-none text-zinc-950">{eligibleMerchantCount}</span>
+            <p className="text-sm font-semibold text-zinc-950">eligible merchants</p>
+          </div>
+          <p className="mt-1 truncate text-xs text-zinc-500">
+            {selectionCount === 0
+              ? "No eligibility configured"
+              : mode === "categories"
+                ? `Across ${selectionCount} ${selectionCount === 1 ? "category" : "categories"}: ${selectedLabels.join(", ")}`
+                : `${selectionCount} specifically selected`}
+          </p>
+        </div>
+        <Button className="h-8 shrink-0 px-3" variant="outline" onClick={() => setEligibilityOpen(true)}>Configure</Button>
+      </div>
+
+      <Dialog open={eligibilityOpen} onOpenChange={setEligibilityOpen}>
+        <DialogContent className="max-h-[85vh] overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="border-b border-zinc-200 px-6 pb-4 pt-6 pr-12">
+            <DialogTitle>Configure eligible merchants</DialogTitle>
+            <DialogDescription>Choose categories or specific merchants where this benefit applies.</DialogDescription>
+          </DialogHeader>
+          <div className="grid min-h-0 gap-4 px-6 pb-6">
+            <div className="grid grid-cols-2 rounded-md border border-zinc-200 bg-zinc-50 p-1">
+              <button
+                className={cn("h-9 rounded-md px-3 text-sm font-semibold", mode === "categories" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500")}
+                onClick={() => onModeChange("categories")}
+                type="button"
+              >
+                Merchant categories
+              </button>
+              <button
+                className={cn("h-9 rounded-md px-3 text-sm font-semibold", mode === "merchants" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500")}
+                onClick={() => onModeChange("merchants")}
+                type="button"
+              >
+                Specific merchants
+              </button>
+            </div>
+
+            {mode === "categories" ? (
+              <div>
+                <p className="mb-3 text-sm text-zinc-500">Select every merchant category eligible for this benefit.</p>
+                <div className="flex flex-wrap gap-2">
+                  {merchantCategories.map((category) => {
+                    const selected = categories.has(category);
+                    return (
+                      <button
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-sm font-medium transition-colors",
+                          selected ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500",
+                        )}
+                        key={category}
+                        onClick={() => toggleCategory(category)}
+                        type="button"
+                      >
+                        {selected ? <Check className="size-3.5" /> : null}
+                        {category}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="min-h-0">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
+                  <Input aria-label="Search eligible merchants" className="pl-9" placeholder="Search merchants" value={merchantSearch} onChange={(event) => setMerchantSearch(event.target.value)} />
+                </div>
+                <div className="mt-3 grid max-h-[45vh] gap-2 overflow-y-auto sm:grid-cols-2">
+                  {filteredMerchants.map((merchant) => {
+                    const selected = merchants.has(merchant.key);
+                    return (
+                      <button
+                        className={cn("flex items-center justify-between gap-3 rounded-md border bg-white p-3 text-left transition-colors", selected ? "border-zinc-950 shadow-sm" : "border-zinc-200 hover:border-zinc-400")}
+                        key={merchant.key}
+                        onClick={() => toggleMerchant(merchant.key)}
+                        type="button"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-zinc-950">{merchant.name}</span>
+                          <span className="mt-0.5 block truncate text-xs text-zinc-500">{merchant.category} · {merchant.location}</span>
+                        </span>
+                        <span className={cn("grid size-6 shrink-0 place-items-center rounded-md border", selected ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-zinc-200 text-transparent")}>
+                          <Check className="size-4" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between border-t border-zinc-200 pt-4">
+              <p className="text-sm text-zinc-500">{selectionCount} selected</p>
+              <Button onClick={() => setEligibilityOpen(false)}>Done</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
