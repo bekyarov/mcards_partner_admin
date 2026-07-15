@@ -90,7 +90,7 @@
   --shadow-2xl: 0 1px 3px 0px oklch(0.00 0 0 / 0.25);
 }
 
-.v2-theme {
+.app-theme {
   color-scheme: light;
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --background: #ffffff;
@@ -120,16 +120,16 @@
   --sidebar-accent-foreground: #09090b;
   --sidebar-border: #e4e4e7;
   --sidebar-ring: #a1a1aa;
-  --v2-app-bg: #ffffff;
-  --v2-page-gradient-start: #ffffff;
-  --v2-sidebar-bg: #f8faf9;
-  --v2-card-bg: #ffffff;
-  --v2-border: #e4e4e7;
-  --v2-text: #09090b;
-  --v2-muted: #71717a;
-  --v2-sidebar-text: #18181b;
-  --v2-sidebar-hover: #ffffff;
-  --v2-shadow: 0 1px 2px rgb(24 24 27 / 0.06), 0 8px 24px rgb(24 24 27 / 0.04);
+  --app-bg: #ffffff;
+  --app-page-gradient-start: #ffffff;
+  --app-sidebar-bg: #f8faf9;
+  --app-card-bg: #ffffff;
+  --app-border: #e4e4e7;
+  --app-text: #09090b;
+  --app-muted: #71717a;
+  --app-sidebar-text: #18181b;
+  --app-sidebar-hover: #ffffff;
+  --app-shadow: 0 1px 2px rgb(24 24 27 / 0.06), 0 8px 24px rgb(24 24 27 / 0.04);
 }
 
 @theme inline {
@@ -201,22 +201,22 @@
     font-family: var(--font-mono);
   }
 
-  .v2-theme input:not([type="color"]),
-  .v2-theme textarea,
-  .v2-theme select,
-  .v2-theme [data-slot="select-trigger"] {
+  .app-theme input:not([type="color"]),
+  .app-theme textarea,
+  .app-theme select,
+  .app-theme [data-slot="select-trigger"] {
     background-color: var(--field) !important;
   }
 
-  .v2-theme input:-webkit-autofill,
-  .v2-theme input:-webkit-autofill:hover,
-  .v2-theme input:-webkit-autofill:focus,
-  .v2-theme textarea:-webkit-autofill,
-  .v2-theme textarea:-webkit-autofill:hover,
-  .v2-theme textarea:-webkit-autofill:focus {
+  .app-theme input:-webkit-autofill,
+  .app-theme input:-webkit-autofill:hover,
+  .app-theme input:-webkit-autofill:focus,
+  .app-theme textarea:-webkit-autofill,
+  .app-theme textarea:-webkit-autofill:hover,
+  .app-theme textarea:-webkit-autofill:focus {
     -webkit-box-shadow: 0 0 0 1000px var(--field) inset !important;
-    -webkit-text-fill-color: var(--v2-text) !important;
-    caret-color: var(--v2-text);
+    -webkit-text-fill-color: var(--app-text) !important;
+    caret-color: var(--app-text);
   }
 }
 

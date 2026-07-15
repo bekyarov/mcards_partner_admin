@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "mCards Network Builder",
-  description: "Prototype for configurable mCards card-network brand pages",
+  description: "Build, operate, and grow branded card networks with mCards.",
 };
 
 export default function RootLayout({
@@ -28,7 +28,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
-        <Providers>{children}</Providers>
+        <Providers>
+          <div className="app-theme min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">{children}</div>
+        </Providers>
       </body>
     </html>
   );

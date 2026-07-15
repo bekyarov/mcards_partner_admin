@@ -26,6 +26,35 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+    sendResetPassword: async ({ user, url }) => {
+      const webhookUrl = process.env.AUTH_EMAIL_WEBHOOK_URL;
+
+      if (!webhookUrl) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.info(`[auth] Password reset for ${user.email}: ${url}`);
+          return;
+        }
+        throw new Error('AUTH_EMAIL_WEBHOOK_URL is not configured');
+      }
+
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(process.env.AUTH_EMAIL_WEBHOOK_TOKEN
+            ? { Authorization: `Bearer ${process.env.AUTH_EMAIL_WEBHOOK_TOKEN}` }
+            : {}),
+        },
+        body: JSON.stringify({
+          template: 'password-reset',
+          to: user.email,
+          name: user.name,
+          resetUrl: url,
+        }),
+      });
+
+      if (!response.ok) throw new Error('Password reset email delivery failed');
+    },
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days

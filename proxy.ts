@@ -40,6 +40,19 @@ function setCorsHeaders(response: NextResponse, origin: string) {
   response.headers.set('Access-Control-Allow-Credentials', 'true');
 }
 
+function portalForPath(pathname: string): 'user' | 'partner' | 'network' | null {
+  if (pathname === '/networks/admin' || pathname.startsWith('/networks/admin/')) return 'partner';
+  if (/^\/networks\/[^/]+\/admin(?:\/|$)/.test(pathname)) return 'network';
+  if (/^\/networks\/[^/]+\/app(?:\/|$)/.test(pathname)) return 'user';
+  return null;
+}
+
+function loginPathForPortal(portal: 'user' | 'partner' | 'network') {
+  if (portal === 'partner') return '/partner-admin';
+  if (portal === 'network') return '/network-admin';
+  return '/';
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -66,29 +79,25 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  // --- Skip non-page routes ---
+  // --- Skip assets and public pages ---
   if (
     pathname.startsWith('/_next') ||
-    pathname === '/v1' ||
-    pathname.startsWith('/v1/login') ||
-    pathname.startsWith('/v1/register') ||
-    pathname.startsWith('/v1/editor') ||
-    pathname.startsWith('/v1/live') ||
-    pathname.startsWith('/v1/preview') ||
-    pathname.startsWith('/v2') ||
-    pathname.includes('.') ||
-    pathname === '/'
+    pathname.includes('.')
   ) {
     return NextResponse.next();
   }
+
+  const portal = portalForPath(pathname);
+  if (!portal) return NextResponse.next();
 
   // --- mCards SSO for page routes ---
   const authHeader = request.headers.get('authorization');
   const hasMCardsToken = authHeader?.startsWith('Bearer ');
 
   // Check if user already has a session
-  const sessionCookie = request.cookies.get('mcards_app.session_token');
-  const hasSession = !!sessionCookie?.value;
+  const sessionCookie = request.cookies.get('mcards_app.session_token')
+    ?? request.cookies.get('__Secure-mcards_app.session_token');
+  const hasSession = Boolean(sessionCookie?.value);
 
   // If mCards token is present and no session exists, trigger SSO
   if (hasMCardsToken && !hasSession) {
@@ -134,10 +143,10 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Auth check: redirect to v1 login if no session on protected v1 routes.
+  // Send each protected surface back to its matching full-screen auth flow.
   if (!hasSession) {
-    const loginUrl = new URL('/v1/login', request.nextUrl.origin);
-    loginUrl.searchParams.set('callbackUrl', pathname);
+    const loginUrl = new URL(loginPathForPortal(portal), request.nextUrl.origin);
+    loginUrl.searchParams.set('callbackUrl', `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(loginUrl);
   }
 

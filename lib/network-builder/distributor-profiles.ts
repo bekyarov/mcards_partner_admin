@@ -1,0 +1,178 @@
+import type { AdminIcon } from "@/components/admin/admin-frame";
+import type { DistributorType } from "@/lib/network-builder/types";
+
+export type DistributorEngagementModule = {
+  key: "campaigns" | "perks" | "messages";
+  label: string;
+  description: string;
+  icon: AdminIcon;
+};
+
+export type DistributorVerticalProfile = {
+  type: DistributorType;
+  label: string;
+  memberSingular: string;
+  memberPlural: string;
+  transactionSingular: string;
+  transactionPlural: string;
+  cardLabel: string;
+  landingLabel: string;
+  analyticsLabel: string;
+  engagementSectionLabel: string;
+  campaignLabel: string;
+  perksLabel: string;
+  messagesLabel: string;
+  engagementModules: DistributorEngagementModule[];
+};
+
+const defaultModules: DistributorEngagementModule[] = [
+  {
+    key: "campaigns",
+    label: "Campaigns",
+    description: "Target supporters with activation and growth campaigns.",
+    icon: "promote",
+  },
+  {
+    key: "perks",
+    label: "Perks",
+    description: "Configure supporter-facing benefits and offers.",
+    icon: "perks",
+  },
+  {
+    key: "messages",
+    label: "Messages",
+    description: "Send email, app, and push messages to supporters.",
+    icon: "messages",
+  },
+];
+
+const defaultProfile: DistributorVerticalProfile = {
+  type: "retail",
+  label: "Retail",
+  memberSingular: "supporter",
+  memberPlural: "supporters",
+  transactionSingular: "transaction",
+  transactionPlural: "transactions",
+  cardLabel: "Card",
+  landingLabel: "Landing Page",
+  analyticsLabel: "Analytics",
+  engagementSectionLabel: "Supporter engagement",
+  campaignLabel: "Campaigns",
+  perksLabel: "Perks",
+  messagesLabel: "Messages",
+  engagementModules: defaultModules,
+};
+
+export const distributorVerticalProfiles: Record<DistributorType, DistributorVerticalProfile> = {
+  retail: defaultProfile,
+  hospitality: {
+    ...defaultProfile,
+    type: "hospitality",
+    label: "Hospitality",
+    campaignLabel: "Campaigns",
+    perksLabel: "Perks",
+    messagesLabel: "Messages",
+  },
+  membership: {
+    ...defaultProfile,
+    type: "membership",
+    label: "Membership",
+  },
+  nonprofit: {
+    ...defaultProfile,
+    type: "nonprofit",
+    label: "Nonprofit",
+    memberSingular: "supporter",
+    memberPlural: "supporters",
+    transactionSingular: "gift",
+    transactionPlural: "gifts",
+    campaignLabel: "Campaigns",
+    perksLabel: "Funds",
+  },
+  celebrity: {
+    ...defaultProfile,
+    type: "celebrity",
+    label: "Celebrity",
+    memberSingular: "supporter",
+    memberPlural: "supporters",
+    transactionSingular: "purchase",
+    transactionPlural: "purchases",
+    cardLabel: "Supporter Card",
+    landingLabel: "Supporter Page",
+    analyticsLabel: "Reports",
+    engagementSectionLabel: "Supporter engagement",
+    campaignLabel: "Drops",
+    perksLabel: "Supporter Perks",
+    messagesLabel: "Messages",
+  },
+  church: {
+    ...defaultProfile,
+    type: "church",
+    label: "Church",
+    memberSingular: "giver",
+    memberPlural: "givers",
+    transactionSingular: "gift",
+    transactionPlural: "gifts",
+    cardLabel: "Cards",
+    landingLabel: "Branding",
+    analyticsLabel: "Reports",
+    engagementSectionLabel: "Giving engagement",
+    campaignLabel: "Campaigns",
+    perksLabel: "Funds",
+    messagesLabel: "Messages",
+    engagementModules: [
+      {
+        key: "campaigns",
+        label: "Campaigns",
+        description: "Run giving campaigns and seasonal appeals.",
+        icon: "promote",
+      },
+      {
+        key: "perks",
+        label: "Funds",
+        description: "Manage giving funds, designations, and causes.",
+        icon: "perks",
+      },
+      {
+        key: "messages",
+        label: "Messages",
+        description: "Send giver updates, receipts, and campaign reminders.",
+        icon: "messages",
+      },
+    ],
+  },
+  school: {
+    ...defaultProfile,
+    type: "school",
+    label: "School",
+    transactionSingular: "activity",
+    transactionPlural: "activity",
+    cardLabel: "Supporter Card",
+    landingLabel: "Enrollment Page",
+    analyticsLabel: "Reports",
+    engagementSectionLabel: "Supporter engagement",
+    campaignLabel: "Campaigns",
+    perksLabel: "Campus Perks",
+    messagesLabel: "Messages",
+  },
+  sports_team: {
+    ...defaultProfile,
+    type: "sports_team",
+    label: "Sports Team",
+    memberSingular: "supporter",
+    memberPlural: "supporters",
+    transactionSingular: "purchase",
+    transactionPlural: "purchases",
+    cardLabel: "Supporter Card",
+    landingLabel: "Supporter Page",
+    analyticsLabel: "Reports",
+    engagementSectionLabel: "Supporter engagement",
+    campaignLabel: "Campaigns",
+    perksLabel: "Game-day Perks",
+    messagesLabel: "Messages",
+  },
+};
+
+export function getDistributorVerticalProfile(type: DistributorType): DistributorVerticalProfile {
+  return distributorVerticalProfiles[type] ?? defaultProfile;
+}
