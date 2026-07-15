@@ -30,7 +30,7 @@ const defaultModules: DistributorEngagementModule[] = [
     key: "campaigns",
     label: "Campaigns",
     description: "Target supporters with activation and growth campaigns.",
-    icon: "promote",
+    icon: "campaigns",
   },
   {
     key: "perks",
@@ -125,7 +125,7 @@ export const distributorVerticalProfiles: Record<DistributorType, DistributorVer
         key: "campaigns",
         label: "Campaigns",
         description: "Run giving campaigns and seasonal appeals.",
-        icon: "promote",
+        icon: "campaigns",
       },
       {
         key: "perks",

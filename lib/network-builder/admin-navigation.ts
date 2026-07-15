@@ -24,7 +24,7 @@ export function distributorAdminNav(slug: string): AdminNavItem[] {
   return [
     { label: "Overview", href: routes.distributorAdmin(slug), icon: "dashboard", section: "Operations" },
     { label: capitalize(profile.memberPlural), href: routes.distributorCardholders(slug), icon: "team", section: "Operations" },
-    { label: "Messages", href: routes.distributorMessages(slug), icon: "messages", section: "Operations" },
+    { label: "Promote", href: routes.distributorPromote(slug), icon: "promote", section: "Operations" },
     ...profile.engagementModules
       .filter((module) => module.key !== "messages")
       .map((module) => ({

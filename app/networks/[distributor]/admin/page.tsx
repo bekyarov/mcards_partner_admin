@@ -73,9 +73,9 @@ export default async function DistributorAdminPage({ params }: { params: Promise
                 <p className="font-medium">Create campaigns</p>
                 <p className="mt-1 text-sm text-zinc-500">Target and activate supporters.</p>
               </Link>
-              <Link href={routes.distributorMessages(distributor.slug)} className="mx-5 mb-5 rounded-md border border-zinc-200 bg-zinc-50/50 p-4 hover:bg-white hover:shadow-sm md:mx-0 md:mr-5">
-                <p className="font-medium">Message supporters</p>
-                <p className="mt-1 text-sm text-zinc-500">Send app, email, and push updates.</p>
+              <Link href={routes.distributorPromotionCampaigns(distributor.slug)} className="mx-5 mb-5 rounded-md border border-zinc-200 bg-zinc-50/50 p-4 hover:bg-white hover:shadow-sm md:mx-0 md:mr-5">
+                <p className="font-medium">Send a promotion</p>
+                <p className="mt-1 text-sm text-zinc-500">Launch email, SMS, and push campaigns.</p>
               </Link>
             </div>
           </div>

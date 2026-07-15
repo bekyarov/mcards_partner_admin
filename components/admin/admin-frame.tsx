@@ -12,6 +12,7 @@ import {
   Church,
   Clock3,
   CreditCard,
+  DollarSign,
   FileText,
   Gift,
   GraduationCap,
@@ -52,6 +53,7 @@ export type AdminIcon =
   | "applications"
   | "building"
   | "card"
+  | "campaigns"
   | "dashboard"
   | "features"
   | "history"
@@ -79,6 +81,7 @@ const icons: Record<AdminIcon, LucideIcon> = {
   applications: FileText,
   building: Building2,
   card: CreditCard,
+  campaigns: DollarSign,
   dashboard: LayoutDashboard,
   features: SlidersHorizontal,
   history: History,
