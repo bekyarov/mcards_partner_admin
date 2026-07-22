@@ -1,0 +1,5 @@
+ALTER TABLE "app"."invitations" DROP CONSTRAINT "invitations_accepted_state_check";--> statement-breakpoint
+ALTER TABLE "app"."invitations" ADD CONSTRAINT "invitations_accepted_membership_state_check" CHECK (("app"."invitations"."status" = 'accepted') = ("app"."invitations"."accepted_membership_id" is not null));--> statement-breakpoint
+ALTER TABLE "app"."invitations" ADD CONSTRAINT "invitations_expiry_after_creation_check" CHECK ("app"."invitations"."expires_at" > "app"."invitations"."created_at");--> statement-breakpoint
+ALTER TABLE "app"."invitations" ADD CONSTRAINT "invitations_superseded_distinct_check" CHECK ("app"."invitations"."superseded_invitation_id" is null or "app"."invitations"."superseded_invitation_id" <> "app"."invitations"."id");--> statement-breakpoint
+ALTER TABLE "app"."invitations" ADD CONSTRAINT "invitations_accepted_state_check" CHECK (("app"."invitations"."status" = 'accepted') = ("app"."invitations"."accepted_at" is not null));

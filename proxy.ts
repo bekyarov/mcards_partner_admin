@@ -129,12 +129,6 @@ export async function proxy(request: NextRequest) {
       });
 
       if (ssoResponse.ok) {
-        const data = await ssoResponse.json();
-        console.log('[mCards SSO] Success:', {
-          userId: data.user?.id,
-          email: data.user?.email,
-        });
-
         const setCookieHeaders = ssoResponse.headers.getSetCookie();
         const response = continueToCanonicalRoute(request, canonicalPath);
 
@@ -144,10 +138,8 @@ export async function proxy(request: NextRequest) {
 
         return response;
       } else {
-        const errorText = await ssoResponse.text();
         console.error('[mCards SSO] Failed:', {
           status: ssoResponse.status,
-          error: errorText,
         });
       }
     } catch (error) {

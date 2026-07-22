@@ -7,18 +7,6 @@ import { pgTable, uuid, varchar, text, boolean, timestamp } from 'drizzle-orm/pg
 export const userRoleEnum = ['user', 'partner_admin', 'network_admin', 'admin'] as const;
 export type UserRole = (typeof userRoleEnum)[number];
 
-export function isUserRole(role: unknown): role is UserRole {
-  return typeof role === 'string' && userRoleEnum.includes(role as UserRole);
-}
-
-export function toUserRole(role: unknown, defaultRole: UserRole = 'user'): UserRole {
-  return isUserRole(role) ? role : defaultRole;
-}
-
-export function isAdmin(user: { role?: unknown } | null | undefined): boolean {
-  return user?.role === 'admin' || user?.role === 'partner_admin' || user?.role === 'network_admin';
-}
-
 // ============================================
 // Users Table
 // ============================================

@@ -77,8 +77,7 @@ export async function fetchAuth0Token(): Promise<Auth0TokenResponse> {
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Auth0 token fetch failed: ${response.status} - ${errorText}`);
+    throw new Error(`Auth0 token fetch failed with status ${response.status}`);
   }
 
   const data: Auth0TokenResponse = await response.json();

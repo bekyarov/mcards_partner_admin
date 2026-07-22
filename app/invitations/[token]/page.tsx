@@ -1,15 +1,29 @@
-import { notFound } from "next/navigation";
-import { InvitationClaimFlow } from "@/components/admin/invitation-claim-flow";
-import { getCardForDistributor, getDistributors, getInvitationByToken } from "@/lib/network-builder/service";
+import { notFound } from 'next/navigation';
+import { InvitationClaimFlow } from '@/components/admin/invitation-claim-flow';
+import { getSession } from '@/lib/auth/get-session';
+import { db } from '@/lib/db';
+import { loadInvitationClaim } from '@/modules/identity-access/application/invitations/load-invitation-claim';
 
-export default async function InvitationPage({ params }: { params: Promise<{ token: string }> }) {
+export const dynamic = 'force-dynamic';
+
+export default async function InvitationPage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
   const { token } = await params;
-  const invitation = getInvitationByToken(token);
+  const session = await getSession();
+  const invitation = await loadInvitationClaim(db, {
+    token,
+    currentUserId: session?.user.id,
+  });
   if (!invitation) notFound();
-  const distributor = getDistributors().find((item) => item.id === invitation.distributorId);
-  if (!distributor) notFound();
-  const card = getCardForDistributor(distributor.id);
-  if (!card) notFound();
 
-  return <InvitationClaimFlow invitation={invitation} distributor={distributor} card={card} />;
+  return (
+    <InvitationClaimFlow
+      invitation={invitation}
+      signedInEmail={session?.user.email ?? null}
+      token={token}
+    />
+  );
 }

@@ -66,39 +66,9 @@ export const auth = betterAuth({
   },
   user: {
     additionalFields: {
-      role: {
-        type: 'string',
-        required: false,
-        defaultValue: 'user',
-      },
       phone: {
         type: 'string',
         required: false,
-      },
-      mcardCardholderId: {
-        type: 'string',
-        required: false,
-        fieldName: 'mcard_cardholder_id',
-      },
-      mcardAccessToken: {
-        type: 'string',
-        required: false,
-        fieldName: 'mcard_access_token',
-      },
-      mcardRefreshToken: {
-        type: 'string',
-        required: false,
-        fieldName: 'mcard_refresh_token',
-      },
-      mcardTokenExpiry: {
-        type: 'date',
-        required: false,
-        fieldName: 'mcard_token_expiry',
-      },
-      mcardCardholderCardId: {
-        type: 'string',
-        required: false,
-        fieldName: 'mcard_cardholder_card_id',
       },
     },
   },

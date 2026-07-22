@@ -1,4 +1,3 @@
-import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 const getBaseURL = () => {
@@ -13,16 +12,6 @@ const getBaseURL = () => {
 
 export const authClient = createAuthClient({
   baseURL: getBaseURL(),
-  plugins: [
-    inferAdditionalFields({
-      user: {
-        role: {
-          type: "string",
-          required: false,
-        },
-      },
-    }),
-  ],
 });
 
 export const { signIn, signUp, signOut, useSession } = authClient;

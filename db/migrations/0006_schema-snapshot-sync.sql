@@ -1,0 +1,2 @@
+-- Snapshot-only migration. The indexes represented by this generated snapshot
+-- were applied in reviewed custom migrations 0004 and 0005.

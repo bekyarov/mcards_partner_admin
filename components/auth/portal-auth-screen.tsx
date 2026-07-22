@@ -1,11 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { portalConfig, safeCallbackUrl, type Portal } from "@/lib/auth/portals";
 import { MCardsLogo } from "@/components/shared/mcards-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { signIn } from "@/lib/auth-client";
 
 export function PortalAuthScreen({
   portal,
@@ -18,8 +22,31 @@ export function PortalAuthScreen({
 }) {
   const router = useRouter();
   const config = portalConfig[portal];
-  const enterPortal = () => {
-    router.push(safeCallbackUrl(callbackUrl) ?? config.homePath);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState(initialError ?? "");
+  const [submitting, setSubmitting] = useState(false);
+  const destination = safeCallbackUrl(callbackUrl) ?? `/?portal=${portal}`;
+
+  const enterPortal = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    const result = await signIn.email({
+      email: email.trim(),
+      password,
+      callbackURL: destination,
+    });
+    setSubmitting(false);
+
+    if (result.error) {
+      setError("The email or password is incorrect.");
+      return;
+    }
+
+    router.replace(destination);
+    router.refresh();
   };
 
   return (
@@ -32,13 +59,44 @@ export function PortalAuthScreen({
         <Card>
           <CardHeader className="text-center">
             <PortalSwitcher activePortal={portal} />
-            <CardTitle className="mt-4 text-2xl">Open portal</CardTitle>
-            <CardDescription>Continue to the {config.label} workspace.</CardDescription>
+            <CardTitle className="mt-4 text-2xl">Sign in</CardTitle>
+            <CardDescription>Use your account to open an accessible {config.label} workspace.</CardDescription>
           </CardHeader>
 
           <CardContent>
-            {initialError ? <p role="alert" className="mb-4 text-sm text-destructive">{initialError}</p> : null}
-            <Button className="w-full" onClick={enterPortal}>Continue as {config.label}</Button>
+            <form className="grid gap-4" onSubmit={enterPortal}>
+              {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+              <div className="grid gap-2">
+                <Label htmlFor="portal-email">Email</Label>
+                <Input
+                  id="portal-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <div className="flex items-center justify-between gap-3">
+                  <Label htmlFor="portal-password">Password</Label>
+                  <Link className="text-xs font-medium text-zinc-600 hover:text-zinc-950" href="/reset-password">
+                    Forgot password?
+                  </Link>
+                </div>
+                <Input
+                  id="portal-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </div>
+              <Button className="w-full" disabled={submitting} type="submit">
+                {submitting ? "Signing in…" : `Continue to ${config.label}`}
+              </Button>
+            </form>
           </CardContent>
         </Card>
       </div>

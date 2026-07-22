@@ -1,35 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useTransition } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   BarChart3,
   Building2,
   ChevronDown,
-  Church,
   Clock3,
   CreditCard,
   DollarSign,
   Gift,
-  GraduationCap,
   History,
-  Hotel,
   Home,
   LayoutDashboard,
   Megaphone,
   MessageSquare,
-  HeartHandshake,
   Settings,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
-  Star,
-  Store,
-  Trophy,
   UsersRound,
 } from "lucide-react";
 import {
@@ -40,9 +33,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { DebugScenarioPanel } from "@/components/prototype/debug-scenario-panel";
 import { MCardsLogo } from "@/components/shared/mcards-logo";
-import { distributors, network } from "@/lib/network-builder/fixtures";
+import { useWorkspace } from "@/components/auth/workspace-provider";
 import { routes } from "@/lib/network-builder/routes";
-import type { DistributorType, Role } from "@/lib/network-builder/types";
+import type { Role } from "@/lib/network-builder/types";
+import type { PermissionKey } from "@/modules/identity-access/domain/catalog";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "@/components/auth/account-menu";
 
@@ -71,6 +65,8 @@ export type AdminNavItem = {
   href: string;
   icon: AdminIcon;
   section?: string;
+  requiredPermission?: PermissionKey;
+  prototypeOnly?: boolean;
 };
 
 const icons: Record<AdminIcon, LucideIcon> = {
@@ -93,53 +89,6 @@ const icons: Record<AdminIcon, LucideIcon> = {
   transactions: Clock3,
   app: Smartphone,
 };
-
-const distributorTypeIcons: Record<DistributorType, LucideIcon> = {
-  celebrity: Star,
-  church: Church,
-  hospitality: Hotel,
-  membership: UsersRound,
-  nonprofit: HeartHandshake,
-  retail: Store,
-  school: GraduationCap,
-  sports_team: Trophy,
-};
-
-const partnerOrganizations = [
-  {
-    id: network.id,
-    name: network.name,
-    descriptor: "Partner network",
-    logo: "mcards",
-    color: network.brand.primary,
-  },
-  {
-    id: "partner-signal-north",
-    name: "Signal North Agency",
-    descriptor: "Channel marketing agency",
-    color: "#2563eb",
-  },
-  {
-    id: "partner-launchlane",
-    name: "LaunchLane Studio",
-    descriptor: "Growth campaign partner",
-    color: "#7c3aed",
-  },
-  {
-    id: "partner-copperfield",
-    name: "Copperfield Media",
-    descriptor: "Performance marketing agency",
-    color: "#b45309",
-  },
-] satisfies {
-  id: string;
-  name: string;
-  descriptor: string;
-  logo?: "mcards";
-  color: string;
-}[];
-
-const partnerSelectionStorageKey = "mcards-selected-partner";
 
 export function AdminFrame({
   children,
@@ -174,7 +123,17 @@ export function AdminFrame({
   preferProvidedTitle?: boolean;
 }) {
   const pathname = usePathname();
-  const groupedNavItems = navItems.reduce<{ section?: string; items: AdminNavItem[] }[]>((groups, item) => {
+  const workspaceContext = useWorkspace();
+  const visibleNavItems = workspaceContext
+    ? navItems.filter(
+        ({ requiredPermission }) =>
+          !requiredPermission ||
+          workspaceContext.selectedWorkspace.permissionKeys.includes(
+            requiredPermission
+          )
+      ).filter(({ prototypeOnly }) => !prototypeOnly)
+    : navItems;
+  const groupedNavItems = visibleNavItems.reduce<{ section?: string; items: AdminNavItem[] }[]>((groups, item) => {
     const section = item.section;
     const group = groups.find((current) => current.section === section);
     if (group) {
@@ -184,9 +143,22 @@ export function AdminFrame({
 
     return [...groups, { section, items: [item] }];
   }, []);
-  const hasNavSections = navItems.some((item) => item.section);
+  const hasNavSections = visibleNavItems.some((item) => item.section);
   const isNetworkAdmin = role === "network_admin";
-  const activeNavItem = navItems.find((item, index) => isNavItemActive(pathname, item.href, index));
+  const requestedNavItem = navItems.find((item, index) =>
+    isNavItemActive(pathname, item.href, index)
+  );
+  const activeNavItem = visibleNavItems.find((item) => item === requestedNavItem);
+  const pageForbidden = Boolean(
+    workspaceContext &&
+      requestedNavItem?.requiredPermission &&
+      !workspaceContext.selectedWorkspace.permissionKeys.includes(
+        requestedNavItem.requiredPermission
+      )
+  );
+  const pageUnavailable = Boolean(
+    workspaceContext && requestedNavItem?.prototypeOnly
+  );
   const pageTitle = preferProvidedTitle ? title : activeNavItem?.label ?? title;
 
   return (
@@ -219,7 +191,7 @@ export function AdminFrame({
                 </Link>
               ) : null}
               <div className="flex gap-1 overflow-x-auto p-2 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:p-3">
-                {isNetworkAdmin ? <DistributorSidebarIdentity scope={scope} /> : <PartnerSidebarIdentity />}
+                {isNetworkAdmin ? <DistributorSidebarIdentity scope={scope} /> : <PartnerSidebarIdentity scope={scope} />}
                 {hasNavSections
                   ? groupedNavItems.map((group) => (
                       <div className="flex shrink-0 gap-1 lg:flex-col" key={group.section ?? "primary"}>
@@ -237,11 +209,11 @@ export function AdminFrame({
                         ))}
                       </div>
                     ))
-                  : navItems.map((item, index) => (
+                  : visibleNavItems.map((item) => (
                       <SidebarLink
                         key={item.href}
                         item={item}
-                        active={isNavItemActive(pathname, item.href, index)}
+                        active={isNavItemActive(pathname, item.href, navItems.indexOf(item))}
                       />
                     ))}
               </div>
@@ -273,10 +245,26 @@ export function AdminFrame({
                   <h1 className="text-3xl font-semibold tracking-normal text-[var(--app-text)]">{pageTitle}</h1>
                   {description ? <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--app-muted)]">{description}</p> : null}
                 </div>
-                {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+                {!pageForbidden && !pageUnavailable && actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
               </div>
             ) : null}
-            {children}
+            {pageUnavailable ? (
+              <section className="rounded-lg border border-zinc-200 bg-white p-6">
+                <h2 className="font-semibold text-zinc-950">Module not connected yet</h2>
+                <p className="mt-2 text-sm leading-6 text-zinc-600">
+                  This product module remains outside the production baseline
+                  until its persisted vertical slice is implemented.
+                </p>
+              </section>
+            ) : pageForbidden ? (
+              <section className="rounded-lg border border-amber-200 bg-amber-50 p-6">
+                <h2 className="font-semibold text-amber-950">Access not granted</h2>
+                <p className="mt-2 text-sm leading-6 text-amber-800">
+                  Your active organization role does not include permission to
+                  view this area.
+                </p>
+              </section>
+            ) : children}
           </div>
         </main>
 
@@ -286,49 +274,57 @@ export function AdminFrame({
           </aside>
         ) : null}
       </div>
-      <DebugScenarioPanel fallbackRole={role} />
+      {!workspaceContext ? <DebugScenarioPanel fallbackRole={role} /> : null}
     </div>
   );
 }
 
-function PartnerSidebarIdentity() {
-  const [selectedPartnerId, setSelectedPartnerId] = useState(() => {
-    if (typeof window === "undefined") return partnerOrganizations[0].id;
+function PartnerSidebarIdentity({ scope }: { scope: string }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const workspaceContext = useWorkspace();
+  const currentPartner =
+    workspaceContext?.selectedWorkspace.type === "partner"
+      ? workspaceContext.selectedWorkspace
+      : null;
+  const partnerOrganizations =
+    workspaceContext?.workspaces.filter(({ type }) => type === "partner") ?? [];
 
-    const storedPartnerId = window.localStorage.getItem(partnerSelectionStorageKey);
-
-    return storedPartnerId && partnerOrganizations.some((partner) => partner.id === storedPartnerId)
-      ? storedPartnerId
-      : partnerOrganizations[0].id;
-  });
-  const currentPartner = partnerOrganizations.find((partner) => partner.id === selectedPartnerId) ?? partnerOrganizations[0];
-
-  const handlePartnerSelect = (partnerId: string) => {
-    setSelectedPartnerId(partnerId);
-    window.localStorage.setItem(partnerSelectionStorageKey, partnerId);
+  const handlePartnerSelect = (organizationId: string) => {
+    if (organizationId === currentPartner?.organizationId) return;
+    startTransition(async () => {
+      const response = await fetch("/api/v1/session/organization", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ organizationId, organizationType: "partner" }),
+      });
+      if (!response.ok) return;
+      const result = (await response.json()) as { redirectTo: string };
+      router.push(result.redirectTo);
+      router.refresh();
+    });
   };
+
+  if (!currentPartner) {
+    return (
+      <div className="mb-3 hidden items-center gap-3 rounded-md border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 py-2 lg:flex">
+        <span className="grid size-9 place-items-center rounded-md bg-zinc-950 text-white"><Building2 className="size-4" /></span>
+        <span className="min-w-0"><span className="block truncate text-sm font-semibold">{scope}</span><span className="block text-xs text-[var(--app-muted)]">Partner workspace</span></span>
+      </div>
+    );
+  }
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="mb-3 hidden w-full items-center gap-3 rounded-md border border-[var(--app-border)] bg-[var(--app-card-bg)] px-2.5 py-2 text-left shadow-sm outline-none hover:bg-[var(--app-sidebar-hover)] lg:flex">
         <div
-          className="grid size-9 shrink-0 place-items-center rounded-md border border-[var(--app-border)]"
-          style={{ backgroundColor: currentPartner.color }}
+          className="grid size-9 shrink-0 place-items-center rounded-md border border-[var(--app-border)] bg-zinc-950 text-white"
         >
-          {currentPartner.logo === "mcards" ? (
-            <MCardsLogo className="h-4 w-7" color="#ffffff" />
-          ) : (
-            <span
-              className="grid size-full place-items-center rounded-md text-white"
-              style={{ backgroundColor: currentPartner.color }}
-            >
-              <Building2 className="size-4" />
-            </span>
-          )}
+          <Building2 className="size-4" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-[var(--app-sidebar-text)]">{currentPartner.name}</p>
-          <p className="truncate text-xs text-[var(--app-muted)]">{currentPartner.descriptor}</p>
+          <p className="truncate text-xs text-[var(--app-muted)]">{formatRoleSummary(currentPartner.roleTemplateKeys)}</p>
         </div>
         <ChevronDown className="size-4 shrink-0 text-[var(--app-muted)]" />
       </DropdownMenuTrigger>
@@ -336,29 +332,20 @@ function PartnerSidebarIdentity() {
         {partnerOrganizations.map((partner) => (
           <DropdownMenuItem
             className="cursor-pointer"
-            key={partner.id}
-            onSelect={() => handlePartnerSelect(partner.id)}
+            disabled={isPending}
+            key={partner.organizationId}
+            onSelect={() => handlePartnerSelect(partner.organizationId)}
           >
             <span
-              className="grid size-8 shrink-0 place-items-center rounded-md border border-zinc-200"
-              style={{ backgroundColor: partner.color }}
+              className="grid size-8 shrink-0 place-items-center rounded-md border border-zinc-200 bg-zinc-950 text-white"
             >
-              {partner.logo === "mcards" ? (
-                <MCardsLogo className="h-3.5 w-6" color="#ffffff" />
-              ) : (
-                <span
-                  className="grid size-full place-items-center rounded-md text-white"
-                  style={{ backgroundColor: partner.color }}
-                >
-                  <Building2 className="size-3.5" />
-                </span>
-              )}
+              <Building2 className="size-3.5" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{partner.name}</span>
-              <span className="block truncate text-xs text-zinc-500">{partner.descriptor}</span>
+              <span className="block truncate text-xs text-zinc-500">{formatRoleSummary(partner.roleTemplateKeys)}</span>
             </span>
-            {partner.id === currentPartner.id ? (
+            {partner.organizationId === currentPartner.organizationId ? (
               <span className="size-2 rounded-full bg-zinc-950" aria-hidden="true" />
             ) : null}
           </DropdownMenuItem>
@@ -369,42 +356,53 @@ function PartnerSidebarIdentity() {
 }
 
 function DistributorSidebarIdentity({ scope }: { scope: string }) {
-  const currentDistributor = distributors.find((distributor) => distributor.name === scope);
-  const CurrentDistributorIcon = currentDistributor ? distributorTypeIcons[currentDistributor.type] : Building2;
+  const workspaceContext = useWorkspace();
+  const currentDistributor =
+    workspaceContext?.selectedWorkspace.type === "distributor"
+      ? workspaceContext.selectedWorkspace
+      : null;
+  const distributors =
+    workspaceContext?.workspaces.filter(({ type }) => type === "distributor") ?? [];
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="hidden w-full items-center gap-3 rounded-md px-2.5 pb-4 pt-2 text-left outline-none hover:bg-[var(--app-sidebar-hover)] lg:flex">
         <div
-          className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold text-white"
-          style={{ backgroundColor: currentDistributor?.brand.primary ?? "#db2777" }}
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-pink-600 text-sm font-bold text-white"
         >
-          <CurrentDistributorIcon className="size-4" />
+          <Building2 className="size-4" />
         </div>
-        <p className="min-w-0 flex-1 truncate text-lg font-semibold text-[var(--app-sidebar-text)]">{scope}</p>
+        <p className="min-w-0 flex-1 truncate text-lg font-semibold text-[var(--app-sidebar-text)]">{currentDistributor?.name ?? scope}</p>
         <ChevronDown className="size-4 shrink-0 text-[var(--app-muted)]" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
-        {distributors.map((distributor) => {
-          const DistributorIcon = distributorTypeIcons[distributor.type];
-
-          return (
-            <DropdownMenuItem asChild key={distributor.id}>
-              <Link href={routes.distributorAdmin(distributor.slug)} className="flex items-center gap-3">
+        {distributors.map((distributor) => (
+            <DropdownMenuItem asChild key={distributor.organizationId}>
+              <Link href={routes.distributorAdmin(distributor.organizationId)} className="flex items-center gap-3">
                 <span
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold text-white"
-                  style={{ backgroundColor: distributor.brand.primary }}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-pink-600 text-xs font-bold text-white"
                 >
-                  <DistributorIcon className="size-3.5" />
+                  <Building2 className="size-3.5" />
                 </span>
                 <span className="min-w-0 truncate font-medium">{distributor.name}</span>
               </Link>
             </DropdownMenuItem>
-          );
-        })}
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+function formatRoleSummary(roleTemplateKeys: readonly string[]) {
+  if (roleTemplateKeys.length === 0) return "No active role";
+  return roleTemplateKeys
+    .map((role) =>
+      role
+        .split("_")
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(" ")
+    )
+    .join(", ");
 }
 
 function PoweredByMCards() {

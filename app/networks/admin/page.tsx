@@ -7,8 +7,63 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { partnerAdminNav } from "@/lib/network-builder/admin-navigation";
 import { routes } from "@/lib/network-builder/routes";
 import { getApplications, getDistributors, getNetwork } from "@/lib/network-builder/service";
+import { AUTH_ENABLED } from "@/lib/auth/config";
+import { requirePortalWorkspace } from "@/lib/auth/workspaces";
+import { db } from "@/lib/db";
+import { loadPartnerOrganizationManagement } from "@/modules/organizations";
 
-export default function PartnerAdminPage() {
+export default async function PartnerAdminPage() {
+  if (AUTH_ENABLED) {
+    const { session, selectedWorkspace } = await requirePortalWorkspace("partner");
+    if (!selectedWorkspace) return null;
+    const model = await loadPartnerOrganizationManagement(db, {
+      userId: session.user.id,
+      partnerOrganizationId: selectedWorkspace.organizationId,
+      requestId: crypto.randomUUID(),
+    });
+    const active = model.distributors.filter(({ status }) => status === "active");
+    const suspended = model.distributors.filter(({ status }) => status === "suspended");
+    return (
+      <AdminFrame
+        scope={model.partner.name}
+        role="partner_admin"
+        navItems={partnerAdminNav()}
+        title="Dashboard"
+        description="Live organization and governance status for this Partner workspace."
+        actions={model.permissions.canProvision ? (
+          <Button asChild><Link href={routes.newDistributor}><Plus className="size-4" />New Distributor</Link></Button>
+        ) : null}
+      >
+        <section className="grid gap-3 md:grid-cols-3">
+          <MetricTile label="Governed Distributors" value={String(model.distributors.length)} detail="Current governance relationships" icon={Building2} tone="teal" />
+          <MetricTile label="Active" value={String(active.length)} detail="Available workspaces" icon={Activity} tone="blue" />
+          <MetricTile label="Suspended" value={String(suspended.length)} detail="Access and operations paused" icon={Clock} tone="amber" />
+        </section>
+        <AdminSection className="mt-6" title="Distributor organizations" description="Current durable organization records.">
+          <div className="divide-y">
+            {model.distributors.slice(0, 8).map((distributor) => (
+              <div className="flex items-center justify-between gap-4 px-4 py-3" key={distributor.id}>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{distributor.name}</p>
+                  <p className="text-xs text-zinc-500">{distributor.vertical || "Unspecified vertical"} · {distributor.defaultCurrency}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium capitalize text-zinc-700">
+                    {distributor.status}
+                  </span>
+                  {distributor.status === "active" ? (
+                    <Button asChild size="sm" variant="outline"><Link href={routes.distributorAdmin(distributor.id)}>Open</Link></Button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+            {model.distributors.length === 0 ? <p className="p-8 text-center text-sm text-zinc-500">No governed Distributors yet.</p> : null}
+          </div>
+        </AdminSection>
+      </AdminFrame>
+    );
+  }
+
   const network = getNetwork();
   const distributors = getDistributors();
   const applications = getApplications();

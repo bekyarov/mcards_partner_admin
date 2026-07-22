@@ -6,6 +6,10 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { users, accounts } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
+import {
+  getMCardsJwtVerificationConfig,
+  shouldSkipMCardsVerification,
+} from './mcards-verification-config';
 
 // mCards JWT payload structure
 export interface MCardsJWTPayload {
@@ -13,7 +17,7 @@ export interface MCardsJWTPayload {
   exp: number;
   iss: string;
   iat: number;
-  aud: string;
+  aud: string | string[];
   sub?: string;
 
   // mCards specific claims (names may vary)
@@ -55,55 +59,38 @@ export interface MCardsJWTPayload {
   [key: string]: unknown;
 }
 
-// Remote JWKS - fetches public keys from mCards endpoint
-export function getMCardsJWKS() {
-  const jwksUrl = process.env.MCARDS_JWKS_URL;
-  if (!jwksUrl) {
-    throw new Error('Missing MCARDS_JWKS_URL environment variable');
-  }
-  return jose.createRemoteJWKSet(new URL(jwksUrl));
-}
+let cachedJwks: {
+  url: string;
+  keySet: ReturnType<typeof jose.createRemoteJWKSet>;
+} | null = null;
 
-// Known mCards issuers
-export const MCARDS_KNOWN_ISSUERS = [
-  // Production
-  'https://fm.mcards.com/api/features_marketplace/',
-  'https://fm.mcards.com/api/features_marketplace',
-  'https://fm.mcards.com/',
-  'https://fm.mcards.com',
-  // UAT
-  'https://fm-uat.mcards.com/api/features_marketplace/',
-  'https://fm-uat.mcards.com/api/features_marketplace',
-  'https://fm-uat.mcards.com/',
-  'https://fm-uat.mcards.com',
-  // Generic
-  'https://mcards.com/',
-  'https://mcards.com',
-  'mcards',
-];
+function getMCardsJWKS(jwksUrl: URL) {
+  const url = jwksUrl.toString();
+  if (!cachedJwks || cachedJwks.url !== url) {
+    cachedJwks = {
+      url,
+      keySet: jose.createRemoteJWKSet(jwksUrl),
+    };
+  }
+  return cachedJwks.keySet;
+}
 
 /**
  * Verify the mCards JWT token using the remote JWKS endpoint.
  */
 export async function verifyMCardsToken(token: string): Promise<MCardsJWTPayload | null> {
   try {
-    const unverifiedClaims = jose.decodeJwt(token) as unknown as MCardsJWTPayload;
-    console.log('[mCards JWT] ALL claims for debugging:', JSON.stringify(unverifiedClaims, null, 2));
-
-    const JWKS = getMCardsJWKS();
-    const { payload } = await jose.jwtVerify(token, JWKS, {
+    const config = getMCardsJwtVerificationConfig();
+    const { payload } = await jose.jwtVerify(token, getMCardsJWKS(config.jwksUrl), {
       algorithms: ['RS256'],
+      issuer: config.issuers,
+      audience: config.audiences,
     });
 
-    const actualIssuer = payload.iss;
-    if (actualIssuer && !MCARDS_KNOWN_ISSUERS.includes(actualIssuer)) {
-      console.warn(`[mCards JWT] Unknown issuer: "${actualIssuer}". You may need to add it to MCARDS_KNOWN_ISSUERS.`);
-    }
-
-    console.log('[mCards JWT] Signature verified successfully');
     return payload as unknown as MCardsJWTPayload;
   } catch (error) {
-    console.error('Failed to verify mCards JWT:', error);
+    const code = error instanceof jose.errors.JOSEError ? error.code : 'JWT_VERIFICATION_FAILED';
+    console.warn('[mCards JWT] Verification rejected', { code });
     return null;
   }
 }
@@ -157,13 +144,11 @@ export const mCardsSSOPlugin = () => {
             });
           }
 
-          console.log('[mCards SSO Plugin] Processing token...');
-          const claims = process.env.NODE_ENV === 'development' && process.env.MCARDS_SKIP_VERIFICATION === 'true'
+          const claims = shouldSkipMCardsVerification()
             ? decodeMCardsToken(token)
             : await verifyMCardsToken(token);
 
           if (!claims) {
-            console.log('[mCards SSO Plugin] Invalid token');
             throw ctx.error(401, {
               message: 'Invalid mCards token',
               code: 'MCARDS_TOKEN_INVALID',
@@ -181,16 +166,7 @@ export const mCardsSSOPlugin = () => {
             email = `${consumerId}@mcards.user`;
           }
 
-          console.log('[mCards SSO Plugin] Extracted claims:', {
-            consumerId,
-            email,
-            fullName,
-            phoneNumber,
-            exp: claims.exp ? new Date(claims.exp * 1000).toISOString() : 'unknown',
-          });
-
           if (claims.exp && claims.exp * 1000 < Date.now()) {
-            console.log('[mCards SSO Plugin] Token expired');
             throw ctx.error(401, {
               message: 'mCards token expired',
               code: 'MCARDS_TOKEN_EXPIRED',
@@ -198,7 +174,6 @@ export const mCardsSSOPlugin = () => {
           }
 
           if (!consumerId) {
-            console.log('[mCards SSO Plugin] No consumer_id in token');
             throw ctx.error(400, {
               message: 'mCards token missing required claim (consumer_id)',
               code: 'MCARDS_MISSING_CLAIMS',
@@ -220,7 +195,6 @@ export const mCardsSSOPlugin = () => {
           }
 
           if (user) {
-            console.log('[mCards SSO Plugin] Found existing user:', user.id);
             if (!user.mcardCardholderId || user.mcardCardholderId !== consumerId || (cardholderCardUuid && !user.mcardCardholderCardId)) {
               const [updatedUser] = await db.update(users)
                 .set({
@@ -233,11 +207,8 @@ export const mCardsSSOPlugin = () => {
                 .where(eq(users.id, user.id))
                 .returning();
               user = updatedUser;
-              console.log('[mCards SSO Plugin] Updated user with mCards data');
             }
           } else {
-            console.log('[mCards SSO Plugin] Creating new user for consumer:', consumerId);
-
             const [newUser] = await db.insert(users)
               .values({
                 email: userEmail,
@@ -255,8 +226,6 @@ export const mCardsSSOPlugin = () => {
               accountId: consumerId,
               providerId: 'mcards',
             });
-
-            console.log('[mCards SSO Plugin] Created new user:', user.id);
           }
 
           const session = await internalAdapter.createSession(user.id, false);
@@ -294,17 +263,12 @@ export const mCardsSSOPlugin = () => {
           }
 
           const token = authHeader.slice(7);
-          const claims = process.env.NODE_ENV === 'development' && process.env.MCARDS_SKIP_VERIFICATION === 'true'
+          const claims = shouldSkipMCardsVerification()
             ? decodeMCardsToken(token)
             : await verifyMCardsToken(token);
 
           return ctx.json({
             hasMCardsToken: !!claims,
-            claims: claims ? {
-              customer_id: claims.customer_id,
-              email: claims.email,
-              full_name: claims.full_name,
-            } : null,
           });
         }
       ),

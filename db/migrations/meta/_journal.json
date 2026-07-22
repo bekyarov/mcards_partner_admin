@@ -1,0 +1,83 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1784648291093,
+      "tag": "0000_organization-foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1784648642369,
+      "tag": "0001_identity-access-foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1784656524444,
+      "tag": "0002_invitations-audit-outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1784656851017,
+      "tag": "0003_invitation-state-hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1784732400000,
+      "tag": "0004_tenant-rls-runtime",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1784739600000,
+      "tag": "0005_platform-membership-hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1784743200000,
+      "tag": "0006_schema-snapshot-sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1784746800000,
+      "tag": "0007_governance-transfers",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1784750400000,
+      "tag": "0008_membership-lifecycle-hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1784754000000,
+      "tag": "0009_support-elevation",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1784757600000,
+      "tag": "0010_platform-transfer-override",
+      "breakpoints": true
+    }
+  ]
+}
