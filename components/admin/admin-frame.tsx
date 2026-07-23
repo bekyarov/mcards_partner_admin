@@ -22,6 +22,7 @@ import {
   Megaphone,
   MessageSquare,
   HeartHandshake,
+  Network,
   Settings,
   Settings2,
   ShieldCheck,
@@ -59,6 +60,7 @@ export type AdminIcon =
   | "landing"
   | "messages"
   | "moderation"
+  | "paygraph"
   | "perks"
   | "promote"
   | "settings"
@@ -86,6 +88,7 @@ const icons: Record<AdminIcon, LucideIcon> = {
   landing: Settings2,
   messages: MessageSquare,
   moderation: ShieldCheck,
+  paygraph: Network,
   perks: Gift,
   promote: Megaphone,
   settings: Settings,

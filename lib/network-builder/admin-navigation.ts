@@ -9,6 +9,7 @@ export function partnerAdminNav(): AdminNavItem[] {
     { label: "Distributors", href: routes.distributors, icon: "building", section: "Operations" },
     { label: "Moderation", href: routes.partnerModeration, icon: "moderation", section: "Operations" },
     { label: "Transactions", href: routes.partnerTransactions, icon: "transactions", section: "Operations" },
+    { label: "Paygraph", href: routes.partnerPaygraph, icon: "paygraph", section: "Operations" },
     { label: "Analytics", href: routes.partnerAnalytics, icon: "analytics", section: "Operations" },
     { label: "Landing Page", href: routes.networkLandingEditor, icon: "landing", section: "Tools" },
     { label: "User Management", href: routes.partnerUsers, icon: "team", section: "Tools" },
