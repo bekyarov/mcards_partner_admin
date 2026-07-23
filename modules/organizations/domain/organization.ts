@@ -81,6 +81,29 @@ export const transferPreflightStatuses = [
 export type TransferPreflightStatus =
   (typeof transferPreflightStatuses)[number];
 
+export const transferReconciliationComponents = [
+  'entitlements',
+  'mappings',
+  'marketer_relationships',
+  'webhooks',
+  'provider_credentials',
+  'published_configuration',
+  'jobs',
+  'launch_state',
+] as const;
+export type TransferReconciliationComponent =
+  (typeof transferReconciliationComponents)[number];
+
+export const transferReconciliationStatuses = [
+  'not_started',
+  'pending',
+  'resolved',
+  'action_required',
+  'failed',
+] as const;
+export type TransferReconciliationStatus =
+  (typeof transferReconciliationStatuses)[number];
+
 const allowedDistributorTransferTransitions: Record<
   DistributorTransferStatus,
   readonly DistributorTransferStatus[]

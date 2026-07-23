@@ -9,7 +9,7 @@ import {
   rejectInvalidOrigin,
 } from '../../route-support';
 
-const updateSchema = z.object({ status: z.enum(['draft', 'active', 'disabled']) });
+const updateSchema = z.object({ status: z.enum(['active', 'disabled']) });
 
 export async function PATCH(
   request: Request,

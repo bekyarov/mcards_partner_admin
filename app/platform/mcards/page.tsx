@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { PlatformMCardsManagement } from '@/components/admin/platform-mcards-management';
+import { PlatformProviderTopology } from '@/components/admin/platform-provider-topology';
+import { PlatformSyncConsole } from '@/components/admin/platform-sync-console';
 import { MCardsLogo } from '@/components/shared/mcards-logo';
 import { Button } from '@/components/ui/button';
 import { getSession } from '@/lib/auth/get-session';
@@ -33,6 +35,8 @@ export default async function PlatformMCardsPage() {
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">Configure server-only connections, map manually provisioned resources, validate them, and enable local Distributor access.</p>
         </div>
         <PlatformMCardsManagement model={model} />
+        <PlatformProviderTopology model={model} />
+        <PlatformSyncConsole model={model} />
       </div>
     </main>
   );

@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import { users } from '@/lib/db/schema/auth';
 import {
@@ -20,6 +20,8 @@ import {
 } from '../infrastructure/db/invitation-schema';
 import {
   membershipAccessScopes,
+  accessReviewItems,
+  accessReviews,
   membershipRoles,
   membershipScopeDistributors,
   organizationMemberships,
@@ -91,6 +93,15 @@ export type OrganizationUserManagementModel = {
       severity: 'info' | 'warning' | 'critical';
       count: number;
       detail: string;
+    }>;
+    cycles: Array<{
+      id: string;
+      status: string;
+      openedAt: string;
+      dueAt: string;
+      completedAt: string | null;
+      pendingCount: number;
+      changeCount: number;
     }>;
   };
   permissions: {
@@ -378,6 +389,46 @@ export async function loadOrganizationUserManagement(
         .limit(10);
 
       const managedMemberships = [...membershipMap.values()];
+      const reviewRows = await transaction
+        .select({
+          id: accessReviews.id,
+          status: accessReviews.status,
+          openedAt: accessReviews.openedAt,
+          dueAt: accessReviews.dueAt,
+          completedAt: accessReviews.completedAt,
+          itemDecision: accessReviewItems.decision,
+        })
+        .from(accessReviews)
+        .leftJoin(
+          accessReviewItems,
+          eq(accessReviewItems.reviewId, accessReviews.id)
+        )
+        .where(eq(accessReviews.organizationId, input.organizationId))
+        .orderBy(desc(accessReviews.openedAt))
+        .limit(200);
+      const reviewCycles = new Map<
+        string,
+        OrganizationUserManagementModel['accessReview']['cycles'][number]
+      >();
+      for (const review of reviewRows) {
+        const cycle = reviewCycles.get(review.id) ?? {
+          id: review.id,
+          status: review.status,
+          openedAt: review.openedAt.toISOString(),
+          dueAt: review.dueAt.toISOString(),
+          completedAt: review.completedAt?.toISOString() ?? null,
+          pendingCount: 0,
+          changeCount: 0,
+        };
+        if (review.itemDecision === 'pending') cycle.pendingCount += 1;
+        if (
+          review.itemDecision === 'revoke_requested'
+          || review.itemDecision === 'change_requested'
+        ) {
+          cycle.changeCount += 1;
+        }
+        reviewCycles.set(review.id, cycle);
+      }
       const counts = Object.fromEntries(
         ['scheduled', 'active', 'suspended', 'expired', 'ended'].map((status) => [
           status,
@@ -455,6 +506,7 @@ export async function loadOrganizationUserManagement(
           counts,
           activeOwnerCount,
           findings,
+          cycles: [...reviewCycles.values()].slice(0, 10),
         },
         permissions: { canInvite, canManage, canAssignOwner },
       };

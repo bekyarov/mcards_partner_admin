@@ -25,6 +25,7 @@ type ValidationTarget = {
   resources: {
     resourceType: MCardsProbeResult['resourceType'];
     externalId: string;
+    isPrimary: boolean;
   }[];
 };
 
@@ -59,7 +60,10 @@ async function beginValidation(
         .limit(1)
         .for('update');
       const mappingSet = rows[0];
-      if (!mappingSet || !['draft', 'invalid', 'valid'].includes(mappingSet.status)) {
+      if (
+        !mappingSet ||
+        !['draft', 'invalid', 'valid', 'degraded'].includes(mappingSet.status)
+      ) {
         throw new MCardsIntegrationInvariantError(
           'Mapping set is not available for validation'
         );
@@ -73,6 +77,7 @@ async function beginValidation(
         .select({
           resourceType: externalMappings.resourceType,
           externalId: externalMappings.externalId,
+          isPrimary: externalMappings.isPrimary,
         })
         .from(externalMappings)
         .where(eq(externalMappings.mappingSetId, input.mappingSetId));
@@ -90,6 +95,7 @@ async function beginValidation(
         .update(mCardsMappingSets)
         .set({
           status: 'validating',
+          lastValidationAttemptAt: startedAt,
           updatedAt: startedAt,
           updatedByUserId: input.userId,
         })
@@ -135,6 +141,8 @@ async function finishValidation(
       statusCode: result.statusCode,
       requestId: result.requestId,
       errorCode: result.errorCode,
+      errorCategory: result.errorCategory,
+      operatorGuidance: result.operatorGuidance,
     })),
   };
   return withAuthorizedPlatformRequest(
@@ -166,14 +174,27 @@ async function finishValidation(
           'Mapping set validation state changed concurrently'
         );
       }
-      const firstError = input.results.find(({ ok }) => !ok)?.errorCode ?? null;
+      const firstFailure = input.results.find(({ ok }) => !ok) ?? null;
+      const firstError = firstFailure?.errorCode ?? null;
+      const errorCategory = firstFailure?.errorCategory ?? null;
+      const operatorGuidance = firstFailure?.operatorGuidance ?? null;
+      await transaction
+        .update(mCardsMappingSets)
+        .set({
+          lastValidationSuccessAt: succeeded ? completedAt : undefined,
+          validationErrorCategory: errorCategory,
+          operatorGuidance,
+        })
+        .where(eq(mCardsMappingSets.id, input.target.mappingSetId));
       await transaction
         .update(mappingValidationRuns)
         .set({
           status: succeeded ? 'succeeded' : 'failed',
           safeEvidence: evidence,
           errorCode: firstError,
+          errorCategory,
           errorDetail: firstError ? 'One or more safe mapping probes failed' : null,
+          operatorGuidance,
           completedAt,
         })
         .where(
@@ -187,6 +208,7 @@ async function finishValidation(
         .set({
           healthStatus: connectionHealthy ? 'healthy' : 'unavailable',
           lastHealthCheckedAt: completedAt,
+          lastHealthSuccessAt: connectionHealthy ? completedAt : undefined,
           lastHealthErrorCode: connectionHealthy ? null : firstError,
           updatedAt: completedAt,
           updatedByUserId: input.userId,
@@ -242,6 +264,7 @@ export async function validateMCardsMappingSet(
         credentialReference: target.credentialReference,
         environment: target.environment,
         ...resource,
+        resources: target.resources,
       }));
     } catch {
       results.push({
@@ -250,6 +273,9 @@ export async function validateMCardsMappingSet(
         statusCode: null,
         requestId: null,
         errorCode: 'probe_exception',
+        errorCategory: 'unexpected',
+        operatorGuidance:
+          'Inspect safe validation evidence and retry only after the cause is understood.',
       });
     }
   }

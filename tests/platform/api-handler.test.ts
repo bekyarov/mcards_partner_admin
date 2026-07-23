@@ -1,0 +1,93 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiHandler,
+  requestIdFor,
+} from '../../lib/api/handler';
+
+describe('API handler contract', () => {
+  it('accepts a safe caller request ID and replaces an invalid one', () => {
+    expect(
+      requestIdFor(
+        new Request('https://app.example.test', {
+          headers: { 'x-request-id': 'request_01.H7:worker' },
+        })
+      )
+    ).toBe('request_01.H7:worker');
+    expect(
+      requestIdFor(
+        new Request('https://app.example.test', {
+          headers: { 'x-request-id': 'unsafe request id' },
+        })
+      )
+    ).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('adds the correlation ID to successful responses', async () => {
+    const handler = apiHandler(async () => NextResponse.json({ ok: true }));
+    const response = await handler(
+      new NextRequest('https://app.example.test/api/test', {
+        headers: { 'x-request-id': 'request-123' },
+      }),
+      { params: Promise.resolve({}) }
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-request-id')).toBe('request-123');
+  });
+
+  it('returns structured field-level validation errors', async () => {
+    const error = new ApiError(
+      'invalid_request',
+      'The request contains invalid fields',
+      400,
+      { fields: [{ path: 'name', code: 'too_small' }] }
+    );
+    const response = apiErrorResponse(error, 'request-456');
+    expect(response.status).toBe(400);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: 'invalid_request',
+        message: 'The request contains invalid fields',
+        requestId: 'request-456',
+        details: { fields: [{ path: 'name', code: 'too_small' }] },
+      },
+    });
+  });
+
+  it('does not expose unexpected error details', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = apiErrorResponse(
+      new Error('database password leaked here'),
+      'request-789'
+    );
+    expect(response.status).toBe(500);
+    const payload = await response.json();
+    expect(payload).toEqual({
+      error: {
+        code: 'internal_error',
+        message: 'An unexpected error occurred',
+        requestId: 'request-789',
+      },
+    });
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('password');
+    consoleError.mockRestore();
+  });
+
+  it.each([
+    [ApiError.unauthorized(), 401, 'unauthorized'],
+    [ApiError.forbidden(), 403, 'forbidden'],
+    [ApiError.notFound(), 404, 'not_found'],
+    [ApiError.conflict('version_conflict', 'Conflict'), 409, 'version_conflict'],
+    [ApiError.rateLimited(2.2), 429, 'rate_limited'],
+  ])('maps expected failures to stable envelopes', async (error, status, code) => {
+    const response = apiErrorResponse(error, 'request-matrix');
+    expect(response.status).toBe(status);
+    expect((await response.json()).error.code).toBe(code);
+    if (status === 429) {
+      expect(response.headers.get('retry-after')).toBe('3');
+    }
+  });
+});

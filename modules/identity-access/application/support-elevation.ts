@@ -10,6 +10,7 @@ import { claimIdempotencyKey, completeIdempotencyKey } from '@/platform/idempote
 import { enqueueOutboxJob } from '@/platform/jobs';
 import {
   supportElevationGrant,
+  supportElevationProfiles,
   type SupportElevationProfile,
 } from '../domain/access';
 import {
@@ -153,6 +154,7 @@ export async function requestSupportElevation(
 ) {
   const reason = input.reason.trim();
   if (
+    !supportElevationProfiles.includes(input.profile) ||
     !reason ||
     reason.length > 2_000 ||
     !Number.isInteger(input.durationMinutes) ||

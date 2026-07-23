@@ -9,3 +9,4 @@ export type {
   AuditActorType,
   AuditMetadata,
 } from './domain/audit';
+export { loadOrganizationAuditHistory } from './application/query-audit-events';

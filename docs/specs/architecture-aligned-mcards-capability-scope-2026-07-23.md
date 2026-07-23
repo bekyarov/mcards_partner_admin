@@ -7,6 +7,7 @@
 - Product: Partner Admin
 - Purpose: Maximize delivery of the documented architecture using the currently published mCards contracts wherever they are applicable
 - API contract reference: [mCards API Contract Reference](../mcards-api-reference-2026-07-23.md)
+- Implementation phase breakdown: [Architecture-Aligned mCards Implementation Phases](architecture-aligned-mcards-implementation-phases-2026-07-23.md)
 - Previous roadmap: [Partner Admin Product Scope, Roadmap, and mCards API Requirements](mcards-api-and-data-requirements-2026-07-22.md)
 - Previous limited scope: [V1 Limited Scope — Partner Admin with Distributor Admin and mCards Operations](v1-limited-scope.md)
 - Previous API-feasible scope: [Distributor Admin — Version 1 API-Feasible Product Scope](distributor-admin-api-feasible-scope-2026-07-22.md)

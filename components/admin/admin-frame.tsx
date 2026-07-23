@@ -31,7 +31,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { DebugScenarioPanel } from "@/components/prototype/debug-scenario-panel";
 import { MCardsLogo } from "@/components/shared/mcards-logo";
 import { useWorkspace } from "@/components/auth/workspace-provider";
 import { routes } from "@/lib/network-builder/routes";
@@ -159,6 +158,12 @@ export function AdminFrame({
   const pageUnavailable = Boolean(
     workspaceContext && requestedNavItem?.prototypeOnly
   );
+  const supportElevated = Boolean(
+    workspaceContext?.selectedWorkspace.accessPaths.includes("platform") &&
+      workspaceContext.selectedWorkspace.roleTemplateKeys.includes(
+        "platform_support"
+      )
+  );
   const pageTitle = preferProvidedTitle ? title : activeNavItem?.label ?? title;
 
   return (
@@ -238,6 +243,16 @@ export function AdminFrame({
           )}
         >
           <div className={cn("mx-auto w-full", isNetworkAdmin && "max-w-[1440px]")}>
+            {supportElevated ? (
+              <div
+                aria-live="polite"
+                className="mb-6 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900"
+                role="status"
+              >
+                Support-elevated session. Access is time-limited,
+                permission-bounded, rechecked on every request, and audited.
+              </div>
+            ) : null}
             {!hidePageHeader ? (
               <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div className="min-w-0">
@@ -274,7 +289,6 @@ export function AdminFrame({
           </aside>
         ) : null}
       </div>
-      {!workspaceContext ? <DebugScenarioPanel fallbackRole={role} /> : null}
     </div>
   );
 }

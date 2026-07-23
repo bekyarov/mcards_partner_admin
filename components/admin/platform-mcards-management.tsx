@@ -24,13 +24,27 @@ async function command(url: string, body: unknown, idempotent = false) {
   return response.json();
 }
 
+async function patch(url: string, body: unknown) {
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Request-ID': crypto.randomUUID(),
+      'Idempotency-Key': crypto.randomUUID(),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error((await response.json().catch(() => null))?.error);
+  return response.json();
+}
+
 export function PlatformMCardsManagement({ model }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [connectionForm, setConnectionForm] = useState({
     environment: 'uat' as 'uat' | 'production',
     name: 'mCards UAT',
-    apiBaseUrl: 'https://uat-us.mcards.com',
+    apiBaseUrl: 'https://staging-us.mcards.com',
     credentialReference: 'env:MCARDS_UAT_API_KEY',
   });
   const activeConnections = model.connections.filter(
@@ -41,8 +55,22 @@ export function PlatformMCardsManagement({ model }: Props) {
     connectionId: activeConnections[0]?.id ?? '',
     distributorUuid: '',
     primaryCardUuid: '',
+    marketerUuid: '',
     currencyUuids: '',
+    currencyProviderUuid: '',
+    gatewayUuid: '',
     associationConfirmed: false,
+  });
+  const [rotationForm, setRotationForm] = useState({
+    connectionId: model.connections.find(({ status }) => status !== 'retired')?.id ?? '',
+    credentialReference: 'env:MCARDS_UAT_API_KEY_NEXT',
+  });
+  const [workForm, setWorkForm] = useState({
+    distributorOrganizationId: model.distributors[0]?.id ?? '',
+    connectionId: activeConnections[0]?.id ?? '',
+    resourceType: 'distributor' as 'distributor' | 'distributor_card' | 'currency',
+    requestedLabel: '',
+    safeInstructions: '',
   });
   const selectedDistributor = useMemo(
     () =>
@@ -97,10 +125,28 @@ export function PlatformMCardsManagement({ model }: Props) {
               externalId: mappingForm.primaryCardUuid,
               isPrimary: true,
             },
+            ...(mappingForm.marketerUuid
+              ? [{
+                  resourceType: 'marketer',
+                  externalId: mappingForm.marketerUuid,
+                }]
+              : []),
             ...currencies.map((externalId) => ({
               resourceType: 'currency',
               externalId,
             })),
+            ...(mappingForm.currencyProviderUuid
+              ? [{
+                  resourceType: 'currency_provider',
+                  externalId: mappingForm.currencyProviderUuid,
+                }]
+              : []),
+            ...(mappingForm.gatewayUuid
+              ? [{
+                  resourceType: 'gateway',
+                  externalId: mappingForm.gatewayUuid,
+                }]
+              : []),
           ],
         },
         true
@@ -128,33 +174,30 @@ export function PlatformMCardsManagement({ model }: Props) {
                   <p className="mt-1 text-xs text-zinc-500">
                     {connection.environment.toUpperCase()} · {connection.apiBaseUrl} · {connection.status} · health {connection.healthStatus}
                   </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Credential version {connection.credentialVersion} · last healthy {connection.lastHealthSuccessAt ? new Date(connection.lastHealthSuccessAt).toLocaleString() : 'never'}
+                  </p>
                 </div>
-                {connection.status !== 'active' ? (
+                <div className="flex flex-wrap gap-2">
                   <Button
                     disabled={pending}
-                    onClick={() =>
-                      run('Connection activated', async () => {
-                        const response = await fetch(
-                          `/api/v1/platform/mcards/connections/${connection.id}`,
-                          {
-                            method: 'PATCH',
-                            headers: {
-                              'Content-Type': 'application/json',
-                              'Idempotency-Key': crypto.randomUUID(),
-                              'X-Request-ID': crypto.randomUUID(),
-                            },
-                            body: JSON.stringify({ status: 'active' }),
-                          }
-                        );
-                        if (!response.ok) throw new Error('activation_failed');
-                      })
-                    }
+                    onClick={() => run('Connection health checked', () => command(`/api/v1/platform/mcards/connections/${connection.id}/health`, {}, true))}
                     size="sm"
                     variant="outline"
                   >
-                    Activate
+                    Check health
                   </Button>
-                ) : null}
+                  {connection.status !== 'retired' ? (
+                    <Button
+                      disabled={pending || (connection.status !== 'active' && connection.healthStatus !== 'healthy')}
+                      onClick={() => run(connection.status === 'active' ? 'Connection disabled' : 'Connection activated', () => patch(`/api/v1/platform/mcards/connections/${connection.id}`, { status: connection.status === 'active' ? 'disabled' : 'active' }))}
+                      size="sm"
+                      variant="outline"
+                    >
+                      {connection.status === 'active' ? 'Disable' : 'Activate'}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             ))
           ) : (
@@ -179,6 +222,29 @@ export function PlatformMCardsManagement({ model }: Props) {
           </Field>
           <Button className="md:col-span-2 md:w-fit" disabled={pending} type="submit">Create connection draft</Button>
         </form>
+        <form
+          className="mt-6 grid gap-4 border-t pt-6 md:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            run('Credential reference rotated; connection disabled', () =>
+              command(
+                `/api/v1/platform/mcards/connections/${rotationForm.connectionId}/credential-rotation`,
+                { credentialReference: rotationForm.credentialReference },
+                true
+              )
+            );
+          }}
+        >
+          <Field label="Connection to rotate">
+            <select className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm" value={rotationForm.connectionId} onChange={(event) => setRotationForm((value) => ({ ...value, connectionId: event.target.value }))}>
+              {model.connections.filter(({ status }) => status !== 'retired').map((connection) => <option key={connection.id} value={connection.id}>{connection.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Replacement credential reference">
+            <Input value={rotationForm.credentialReference} onChange={(event) => setRotationForm((value) => ({ ...value, credentialReference: event.target.value }))} pattern="env:MCARDS_[A-Z0-9_]+" required />
+          </Field>
+          <Button className="md:col-span-2 md:w-fit" disabled={pending || !rotationForm.connectionId} type="submit" variant="outline">Rotate reference</Button>
+        </form>
       </section>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
@@ -199,7 +265,10 @@ export function PlatformMCardsManagement({ model }: Props) {
           </Field>
           <Field label="mCards Distributor UUID"><Input value={mappingForm.distributorUuid} onChange={(event) => setMappingForm((value) => ({ ...value, distributorUuid: event.target.value }))} required /></Field>
           <Field label="Primary distributor-card UUID"><Input value={mappingForm.primaryCardUuid} onChange={(event) => setMappingForm((value) => ({ ...value, primaryCardUuid: event.target.value }))} required /></Field>
+          <Field label="Marketer UUID (optional)"><Input value={mappingForm.marketerUuid} onChange={(event) => setMappingForm((value) => ({ ...value, marketerUuid: event.target.value }))} /></Field>
           <Field label="Currency UUIDs (comma separated)"><Input value={mappingForm.currencyUuids} onChange={(event) => setMappingForm((value) => ({ ...value, currencyUuids: event.target.value }))} /></Field>
+          <Field label="Currency provider UUID (optional)"><Input value={mappingForm.currencyProviderUuid} onChange={(event) => setMappingForm((value) => ({ ...value, currencyProviderUuid: event.target.value }))} /></Field>
+          <Field label="Payment gateway UUID (optional)"><Input value={mappingForm.gatewayUuid} onChange={(event) => setMappingForm((value) => ({ ...value, gatewayUuid: event.target.value }))} /></Field>
           <label className="flex items-center gap-2 self-end rounded-md border p-3 text-sm text-zinc-700">
             <input checked={mappingForm.associationConfirmed} onChange={(event) => setMappingForm((value) => ({ ...value, associationConfirmed: event.target.checked }))} required type="checkbox" />
             I confirmed these mCards resources belong to this local Distributor.
@@ -213,6 +282,11 @@ export function PlatformMCardsManagement({ model }: Props) {
               <div>
                 <p className="font-medium text-zinc-950">{selectedDistributor.name}</p>
                 <p className="mt-1 text-xs text-zinc-500">Launch {selectedDistributor.launchState} · readiness {selectedDistributor.readinessStatus} · mapping {selectedDistributor.latestMapping ? `v${selectedDistributor.latestMapping.version} ${selectedDistributor.latestMapping.status}` : 'missing'}</p>
+                {selectedDistributor.latestMapping?.operatorGuidance ? (
+                  <p className="mt-2 max-w-2xl text-xs text-amber-700">
+                    {selectedDistributor.latestMapping.validationErrorCategory}: {selectedDistributor.latestMapping.operatorGuidance}
+                  </p>
+                ) : null}
               </div>
               {selectedDistributor.latestMapping ? (
                 <div className="flex flex-wrap gap-2">
@@ -224,6 +298,61 @@ export function PlatformMCardsManagement({ model }: Props) {
             </div>
           </div>
         ) : null}
+      </section>
+
+      <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-zinc-950">Manual provider work</h2>
+        <p className="mt-1 text-sm text-zinc-600">
+          Resource creation is performed in mCards by an operator and linked here with evidence; this application never calls an undocumented create endpoint.
+        </p>
+        <form
+          className="mt-6 grid gap-4 md:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            run('Provider work item created', () =>
+              command('/api/v1/platform/mcards/provider-work-items', workForm, true)
+            );
+          }}
+        >
+          <Field label="Local Distributor">
+            <select className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm" value={workForm.distributorOrganizationId} onChange={(event) => setWorkForm((value) => ({ ...value, distributorOrganizationId: event.target.value }))}>
+              {model.distributors.map((distributor) => <option key={distributor.id} value={distributor.id}>{distributor.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Connection">
+            <select className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm" value={workForm.connectionId} onChange={(event) => setWorkForm((value) => ({ ...value, connectionId: event.target.value }))}>
+              {activeConnections.map((connection) => <option key={connection.id} value={connection.id}>{connection.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Resource type">
+            <select className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm" value={workForm.resourceType} onChange={(event) => setWorkForm((value) => ({ ...value, resourceType: event.target.value as typeof workForm.resourceType }))}>
+              <option value="distributor">Distributor</option>
+              <option value="distributor_card">Distributor card</option>
+              <option value="currency">Currency</option>
+            </select>
+          </Field>
+          <Field label="Requested provider label">
+            <Input value={workForm.requestedLabel} onChange={(event) => setWorkForm((value) => ({ ...value, requestedLabel: event.target.value }))} required />
+          </Field>
+          <Field label="Safe operator instructions">
+            <Input value={workForm.safeInstructions} onChange={(event) => setWorkForm((value) => ({ ...value, safeInstructions: event.target.value }))} />
+          </Field>
+          <Button className="self-end md:w-fit" disabled={pending || !activeConnections.length} type="submit">Create work item</Button>
+        </form>
+        <div className="mt-6 grid gap-2">
+          {model.providerWorkItems.map((item) => (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm" key={item.id}>
+              <div>
+                <p className="font-medium text-zinc-900">{item.requestedLabel}</p>
+                <p className="text-xs text-zinc-500">{item.resourceType} · {item.status} · {new Date(item.updatedAt).toLocaleString()}</p>
+              </div>
+              {['requested', 'blocked'].includes(item.status) ? (
+                <Button disabled={pending} onClick={() => run('Provider work started', () => patch(`/api/v1/platform/mcards/provider-work-items/${item.id}`, { status: 'in_progress' }))} size="sm" variant="outline">Start</Button>
+              ) : null}
+            </div>
+          ))}
+          {!model.providerWorkItems.length ? <p className="rounded-lg border border-dashed p-4 text-sm text-zinc-500">No manual provider work is open or recorded.</p> : null}
+        </div>
       </section>
     </div>
   );

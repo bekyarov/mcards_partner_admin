@@ -37,6 +37,12 @@ export function PlatformTransferManager({
   } | null>(null);
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [reconciliation, setReconciliation] = useState<{
+    transferId: string;
+    component: string;
+    distributorName: string;
+  } | null>(null);
+  const [evidenceReference, setEvidenceReference] = useState('');
 
   async function applyOverride() {
     if (!selection) return;
@@ -58,6 +64,33 @@ export function PlatformTransferManager({
     setSelection(null);
     setReason('');
     toast.success(`Transfer ${selection.action} override applied`);
+    router.refresh();
+  }
+
+  async function resolveReconciliation() {
+    if (!reconciliation) return;
+    setSubmitting(true);
+    const response = await fetch(
+      `/api/v1/platform/transfers/${reconciliation.transferId}/reconciliation/${reconciliation.component}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+          'X-Request-ID': crypto.randomUUID(),
+        },
+        body: JSON.stringify({ reason, evidenceReference }),
+      }
+    );
+    setSubmitting(false);
+    if (!response.ok) {
+      toast.error('The reconciliation evidence could not be recorded.');
+      return;
+    }
+    setReconciliation(null);
+    setReason('');
+    setEvidenceReference('');
+    toast.success('Transfer reconciliation item resolved');
     router.refresh();
   }
 
@@ -84,6 +117,11 @@ export function PlatformTransferManager({
                   {transfer.sourcePartnerName}<ArrowRight className="size-3" />{transfer.targetPartnerName}
                 </p>
                 {transfer.failureCode ? <p className="mt-1 text-xs text-red-600">Failure: {transfer.failureCode}</p> : null}
+                {transfer.providerWritesBlocked ? (
+                  <p className="mt-1 text-xs font-medium text-red-700">
+                    Provider writes blocked pending reconciliation
+                  </p>
+                ) : null}
               </div>
               <div>
                 <StatusPill status={transfer.status} />
@@ -96,22 +134,54 @@ export function PlatformTransferManager({
                 <p className="mt-1">Target: {transfer.targetDecision ?? 'pending'}</p>
               </div>
               <div className="flex justify-end gap-1">
-                {canExecute(transfer.status) ? (
+                {model.canOverride && canExecute(transfer.status) ? (
                   <Button onClick={() => setSelection({ id: transfer.id, action: 'execute', distributorName: transfer.distributorName })} size="sm">
                     <ShieldAlert className="size-4" />Execute override
                   </Button>
                 ) : null}
-                {transfer.status === 'failed' ? (
+                {model.canOverride && transfer.status === 'failed' ? (
                   <Button onClick={() => setSelection({ id: transfer.id, action: 'retry', distributorName: transfer.distributorName })} size="sm" variant="outline">
                     <RotateCcw className="size-4" />Retry
                   </Button>
                 ) : null}
-                {canCancel(transfer.status) ? (
+                {model.canOverride && canCancel(transfer.status) ? (
                   <Button aria-label="Cancel transfer" onClick={() => setSelection({ id: transfer.id, action: 'cancel', distributorName: transfer.distributorName })} size="icon-sm" title="Cancel transfer" variant="ghost">
                     <X className="size-4" />
                   </Button>
                 ) : null}
               </div>
+              {transfer.reconciliationItems.length > 0 ? (
+                <div className="grid gap-2 border-t border-zinc-100 pt-3 lg:col-span-4 lg:grid-cols-2">
+                  {transfer.reconciliationItems.map((item) => (
+                    <div className="flex items-center justify-between gap-3 rounded-md bg-zinc-50 px-3 py-2" key={item.component}>
+                      <div>
+                        <p className="text-xs font-medium capitalize">
+                          {item.component.replaceAll('_', ' ')}
+                        </p>
+                        <p className="mt-0.5 text-xs text-zinc-500">
+                          {item.status.replaceAll('_', ' ')}
+                          {item.blocksProviderWrites ? ' · blocks writes' : ''}
+                        </p>
+                      </div>
+                      {model.canOverride && item.status !== 'resolved' ? (
+                        <Button
+                          onClick={() =>
+                            setReconciliation({
+                              transferId: transfer.id,
+                              component: item.component,
+                              distributorName: transfer.distributorName,
+                            })
+                          }
+                          size="sm"
+                          variant="outline"
+                        >
+                          Record recovery
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ))}
           {model.transfers.length === 0 ? (
@@ -136,6 +206,57 @@ export function PlatformTransferManager({
             <Button onClick={() => setSelection(null)} variant="outline">Cancel</Button>
             <Button disabled={!reason.trim() || submitting} onClick={() => void applyOverride()} variant={selection?.action === 'cancel' ? 'destructive' : 'default'}>
               {submitting ? 'Applying…' : 'Apply override'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={reconciliation !== null}
+        onOpenChange={(open) => !open && setReconciliation(null)}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Resolve transfer reconciliation</DialogTitle>
+            <DialogDescription>
+              Record independently verified recovery evidence for{' '}
+              {reconciliation?.component.replaceAll('_', ' ')} on{' '}
+              {reconciliation?.distributorName}. This does not perform a
+              provider mutation.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-3">
+            <div className="grid gap-2">
+              <Label htmlFor="reconciliation-evidence">Evidence reference</Label>
+              <Input
+                id="reconciliation-evidence"
+                maxLength={500}
+                onChange={(event) => setEvidenceReference(event.target.value)}
+                placeholder="Validation run, incident, or approved change ID"
+                value={evidenceReference}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="reconciliation-reason">Resolution note</Label>
+              <Input
+                id="reconciliation-reason"
+                maxLength={2000}
+                onChange={(event) => setReason(event.target.value)}
+                value={reason}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setReconciliation(null)} variant="outline">
+              Cancel
+            </Button>
+            <Button
+              disabled={
+                !reason.trim() || !evidenceReference.trim() || submitting
+              }
+              onClick={() => void resolveReconciliation()}
+            >
+              {submitting ? 'Recording…' : 'Record resolution'}
             </Button>
           </DialogFooter>
         </DialogContent>

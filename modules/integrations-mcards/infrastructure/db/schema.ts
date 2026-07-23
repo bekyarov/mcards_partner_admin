@@ -24,6 +24,10 @@ import type {
   MCardsEnvironment,
   MCardsMappingSetStatus,
   MCardsResourceType,
+  ManualProviderResourceType,
+  MappingValidationErrorCategory,
+  ProviderWorkItemStatus,
+  ProviderResourceNamespace,
   ReadinessCheckStatus,
   ReadinessStatus,
   ValidationRunStatus,
@@ -46,12 +50,23 @@ export const externalConnections = internalSchema.table(
       .default('draft'),
     apiBaseUrl: text('api_base_url').notNull(),
     credentialReference: varchar('credential_reference', { length: 160 }).notNull(),
+    credentialVersion: integer('credential_version').notNull().default(1),
+    credentialRotatedAt: timestamp('credential_rotated_at', {
+      withTimezone: true,
+    }),
+    credentialRotatedByUserId: uuid('credential_rotated_by_user_id').references(
+      () => users.id,
+      { onDelete: 'restrict' }
+    ),
     capabilities: jsonb('capabilities').$type<string[]>().notNull().default([]),
     healthStatus: varchar('health_status', { length: 24 })
       .$type<ConnectionHealthStatus>()
       .notNull()
       .default('unknown'),
     lastHealthCheckedAt: timestamp('last_health_checked_at', {
+      withTimezone: true,
+    }),
+    lastHealthSuccessAt: timestamp('last_health_success_at', {
       withTimezone: true,
     }),
     lastHealthErrorCode: varchar('last_health_error_code', { length: 100 }),
@@ -79,6 +94,10 @@ export const externalConnections = internalSchema.table(
     check(
       'external_connections_credential_reference_check',
       sql`${table.credentialReference} ~ '^env:MCARDS_[A-Z0-9_]+$'`
+    ),
+    check(
+      'external_connections_credential_version_check',
+      sql`${table.credentialVersion} > 0`
     ),
     check(
       'external_connections_retired_state_check',
@@ -121,6 +140,16 @@ export const mCardsMappingSets = internalSchema.table(
     }),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     lastValidatedAt: timestamp('last_validated_at', { withTimezone: true }),
+    lastValidationAttemptAt: timestamp('last_validation_attempt_at', {
+      withTimezone: true,
+    }),
+    lastValidationSuccessAt: timestamp('last_validation_success_at', {
+      withTimezone: true,
+    }),
+    validationErrorCategory: varchar('validation_error_category', {
+      length: 40,
+    }).$type<MappingValidationErrorCategory>(),
+    operatorGuidance: text('operator_guidance'),
     validationSummary: jsonb('validation_summary').$type<SafeJson>(),
     activatedByUserId: uuid('activated_by_user_id').references(() => users.id, {
       onDelete: 'restrict',
@@ -149,6 +178,10 @@ export const mCardsMappingSets = internalSchema.table(
     check(
       'mcards_mapping_sets_retired_check',
       sql`(${table.status} = 'retired') = (${table.retiredByUserId} is not null and ${table.retiredAt} is not null)`
+    ),
+    check(
+      'mcards_mapping_sets_validation_error_category_check',
+      sql`${table.validationErrorCategory} is null or ${table.validationErrorCategory} in ('configuration', 'authentication', 'authorization', 'not_found', 'relationship_mismatch', 'provider_error', 'timeout', 'unavailable', 'malformed_response', 'unexpected')`
     ),
     unique('mcards_mapping_sets_version_unique').on(
       table.distributorOrganizationId,
@@ -184,7 +217,7 @@ export const externalMappings = internalSchema.table(
   (table) => [
     check(
       'external_mappings_resource_type_check',
-      sql`${table.resourceType} in ('distributor', 'distributor_card', 'currency')`
+      sql`${table.resourceType} in ('distributor', 'marketer', 'distributor_card', 'currency', 'currency_provider', 'gateway')`
     ),
     check(
       'external_mappings_primary_type_check',
@@ -208,6 +241,126 @@ export const externalMappings = internalSchema.table(
   ]
 );
 
+/**
+ * Durable provider identifiers discovered below an explicitly mapped root.
+ * The namespace is part of identity: Cards and Payment UUIDs are never
+ * interchangeable even when their textual value happens to match.
+ */
+export const providerResourceLinks = internalSchema.table(
+  'provider_resource_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    mappingSetId: uuid('mapping_set_id')
+      .notNull()
+      .references(() => mCardsMappingSets.id, { onDelete: 'restrict' }),
+    namespace: varchar('namespace', { length: 64 })
+      .$type<ProviderResourceNamespace>()
+      .notNull(),
+    externalId: varchar('external_id', { length: 180 }).notNull(),
+    parentNamespace: varchar('parent_namespace', { length: 64 })
+      .$type<ProviderResourceNamespace>(),
+    parentExternalId: varchar('parent_external_id', { length: 180 }),
+    firstObservedAt: timestamp('first_observed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastObservedAt: timestamp('last_observed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    ...auditColumns(),
+  },
+  (table) => [
+    check(
+      'provider_resource_links_namespace_check',
+      sql`${table.namespace} in ('cards.distributor_card', 'cards.cardholder_card', 'cards.payment_account', 'cards.card_transaction', 'cards.payment_account_transaction', 'cards.linked_bank_transaction', 'payment.gateway', 'payment.account')`
+    ),
+    check(
+      'provider_resource_links_parent_pair_check',
+      sql`(${table.parentNamespace} is null) = (${table.parentExternalId} is null)`
+    ),
+    unique('provider_resource_links_identity_unique').on(
+      table.connectionId,
+      table.namespace,
+      table.externalId
+    ),
+    index('provider_resource_links_tenant_namespace_idx').on(
+      table.distributorOrganizationId,
+      table.namespace,
+      table.lastObservedAt
+    ),
+    index('provider_resource_links_parent_idx').on(
+      table.connectionId,
+      table.parentNamespace,
+      table.parentExternalId
+    ),
+  ]
+);
+
+export const agencyMarketerMappings = internalSchema.table(
+  'agency_marketer_mappings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    partnerOrganizationId: uuid('partner_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    version: integer('version').notNull(),
+    marketerExternalId: uuid('marketer_external_id').notNull(),
+    status: varchar('status', { length: 24 }).notNull().default('active'),
+    associationConfirmed: boolean('association_confirmed').notNull(),
+    confirmedByUserId: uuid('confirmed_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    reviewNote: text('review_note'),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+    retiredByUserId: uuid('retired_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    ...auditColumns(),
+  },
+  (table) => [
+    check('agency_marketer_mappings_version_check', sql`${table.version} > 0`),
+    check(
+      'agency_marketer_mappings_status_check',
+      sql`${table.status} in ('active', 'retired')`
+    ),
+    check(
+      'agency_marketer_mappings_confirmation_check',
+      sql`${table.associationConfirmed} = true`
+    ),
+    check(
+      'agency_marketer_mappings_retired_check',
+      sql`(${table.status} = 'retired') = (${table.retiredAt} is not null and ${table.retiredByUserId} is not null)`
+    ),
+    unique('agency_marketer_mappings_version_unique').on(
+      table.partnerOrganizationId,
+      table.connectionId,
+      table.version
+    ),
+    uniqueIndex('agency_marketer_mappings_active_partner_unique')
+      .on(table.partnerOrganizationId, table.connectionId)
+      .where(sql`${table.status} = 'active'`),
+    uniqueIndex('agency_marketer_mappings_active_provider_unique')
+      .on(table.connectionId, table.marketerExternalId)
+      .where(sql`${table.status} = 'active'`),
+    index('agency_marketer_mappings_partner_status_idx').on(
+      table.partnerOrganizationId,
+      table.status,
+      table.version
+    ),
+  ]
+);
+
 export const mappingValidationRuns = internalSchema.table(
   'mapping_validation_runs',
   {
@@ -222,10 +375,14 @@ export const mappingValidationRuns = internalSchema.table(
     requestedByUserId: uuid('requested_by_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
-    requestId: uuid('request_id').notNull(),
+    requestId: varchar('request_id', { length: 128 }).notNull(),
     safeEvidence: jsonb('safe_evidence').$type<SafeJson>().notNull().default({}),
     errorCode: varchar('error_code', { length: 100 }),
+    errorCategory: varchar('error_category', {
+      length: 40,
+    }).$type<MappingValidationErrorCategory>(),
     errorDetail: text('error_detail'),
+    operatorGuidance: text('operator_guidance'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -241,9 +398,73 @@ export const mappingValidationRuns = internalSchema.table(
         or (${table.status} = 'running' and ${table.startedAt} is not null and ${table.completedAt} is null)
         or (${table.status} in ('succeeded', 'failed') and ${table.startedAt} is not null and ${table.completedAt} is not null)`
     ),
+    check(
+      'mapping_validation_runs_error_category_check',
+      sql`${table.errorCategory} is null or ${table.errorCategory} in ('configuration', 'authentication', 'authorization', 'not_found', 'relationship_mismatch', 'provider_error', 'timeout', 'unavailable', 'malformed_response', 'unexpected')`
+    ),
     index('mapping_validation_runs_set_created_idx').on(
       table.mappingSetId,
       table.createdAt
+    ),
+  ]
+);
+
+export const providerWorkItems = internalSchema.table(
+  'provider_work_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    resourceType: varchar('resource_type', { length: 40 })
+      .$type<ManualProviderResourceType>()
+      .notNull(),
+    status: varchar('status', { length: 24 })
+      .$type<ProviderWorkItemStatus>()
+      .notNull()
+      .default('requested'),
+    requestedLabel: varchar('requested_label', { length: 160 }).notNull(),
+    safeInstructions: text('safe_instructions'),
+    providerExternalId: uuid('provider_external_id'),
+    evidenceReference: varchar('evidence_reference', { length: 500 }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    completedByUserId: uuid('completed_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledByUserId: uuid('cancelled_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    ...auditColumns(),
+  },
+  (table) => [
+    check(
+      'provider_work_items_resource_type_check',
+      sql`${table.resourceType} in ('distributor', 'distributor_card', 'currency')`
+    ),
+    check(
+      'provider_work_items_status_check',
+      sql`${table.status} in ('requested', 'in_progress', 'blocked', 'completed', 'cancelled')`
+    ),
+    check(
+      'provider_work_items_completed_check',
+      sql`(${table.status} = 'completed') = (${table.completedAt} is not null and ${table.completedByUserId} is not null and ${table.providerExternalId} is not null and ${table.evidenceReference} is not null)`
+    ),
+    check(
+      'provider_work_items_cancelled_check',
+      sql`(${table.status} = 'cancelled') = (${table.cancelledAt} is not null and ${table.cancelledByUserId} is not null)`
+    ),
+    index('provider_work_items_distributor_status_idx').on(
+      table.distributorOrganizationId,
+      table.status,
+      table.createdAt
+    ),
+    index('provider_work_items_connection_status_idx').on(
+      table.connectionId,
+      table.status
     ),
   ]
 );
@@ -372,7 +593,7 @@ export const distributorLaunchEvents = appSchema.table(
     actorUserId: uuid('actor_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
-    requestId: uuid('request_id').notNull(),
+    requestId: varchar('request_id', { length: 128 }).notNull(),
     reason: text('reason'),
     metadata: jsonb('metadata').$type<SafeJson>().notNull().default({}),
     occurredAt: timestamp('occurred_at', { withTimezone: true })

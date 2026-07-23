@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database, DatabaseTransaction } from '@/lib/db';
 import { appendAuditEvent } from '@/modules/governance-audit';
 import { authorizePlatformPermission, withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
@@ -10,7 +10,9 @@ import {
 import {
   organizationRelationships,
   organizations,
+  distributorTransfers,
 } from '@/modules/organizations/infrastructure/db/schema';
+import { effectiveEntitlements } from '@/modules/program-config/infrastructure/db/schema';
 import { claimIdempotencyKey, completeIdempotencyKey } from '@/platform/idempotency';
 import {
   MCardsIntegrationInvariantError,
@@ -24,6 +26,7 @@ import {
   externalMappings,
   launchReadinessChecks,
   mCardsMappingSets,
+  providerWorkItems,
 } from '../infrastructure/db/schema';
 
 type ReadinessCheck = {
@@ -55,7 +58,16 @@ async function evaluateReadinessInTransaction(
 ) {
   const now = new Date();
   const validationFreshAfter = new Date(now.getTime() - 15 * 60 * 1000);
-  const [organizationRows, governanceRows, ownerRows, mappingRows, resourceRows] =
+  const [
+    organizationRows,
+    governanceRows,
+    ownerRows,
+    mappingRows,
+    resourceRows,
+    transferRows,
+    pendingEntitlementRows,
+    openProviderWorkRows,
+  ] =
     await Promise.all([
       transaction
         .select({ type: organizations.type, status: organizations.status })
@@ -141,6 +153,49 @@ async function evaluateReadinessInTransaction(
         })
         .from(externalMappings)
         .where(eq(externalMappings.mappingSetId, input.mappingSetId)),
+      transaction
+        .select({ id: distributorTransfers.id })
+        .from(distributorTransfers)
+        .where(
+          and(
+            eq(
+              distributorTransfers.distributorOrganizationId,
+              input.distributorOrganizationId
+            ),
+            eq(distributorTransfers.providerWritesBlocked, true)
+          )
+        )
+        .limit(1),
+      transaction
+        .select({ featureKey: effectiveEntitlements.featureKey })
+        .from(effectiveEntitlements)
+        .where(
+          and(
+            eq(
+              effectiveEntitlements.subjectOrganizationId,
+              input.distributorOrganizationId
+            ),
+            eq(effectiveEntitlements.status, 'pending_review')
+          )
+        )
+        .limit(1),
+      transaction
+        .select({ id: providerWorkItems.id })
+        .from(providerWorkItems)
+        .where(
+          and(
+            eq(
+              providerWorkItems.distributorOrganizationId,
+              input.distributorOrganizationId
+            ),
+            inArray(providerWorkItems.status, [
+              'requested',
+              'in_progress',
+              'blocked',
+            ])
+          )
+        )
+        .limit(1),
     ]);
 
   const organization = organizationRows[0];
@@ -176,7 +231,7 @@ async function evaluateReadinessInTransaction(
     {
       key: 'mapping_validation_current',
       passed:
-        Boolean(mapping && ['valid', 'active', 'degraded'].includes(mapping.status)) &&
+        Boolean(mapping && ['valid', 'active'].includes(mapping.status)) &&
         Boolean(
           mapping.lastValidatedAt && mapping.lastValidatedAt >= validationFreshAfter
         ),
@@ -207,6 +262,23 @@ async function evaluateReadinessInTransaction(
         cardCount: cardMappings.length,
         primaryCardCount: primaryCards.length,
       },
+    },
+    {
+      key: 'transfer_reconciliation_clear',
+      passed: transferRows.length === 0,
+      details: { blockedTransferCount: transferRows.length },
+    },
+    {
+      key: 'entitlement_review_clear',
+      passed: pendingEntitlementRows.length === 0,
+      details: {
+        pendingEntitlementCount: pendingEntitlementRows.length,
+      },
+    },
+    {
+      key: 'provider_work_complete',
+      passed: openProviderWorkRows.length === 0,
+      details: { openBlockingWorkCount: openProviderWorkRows.length },
     },
   ];
   return { checks, ready: checks.every(({ passed }) => passed), mapping };
@@ -437,6 +509,7 @@ export async function goLiveDistributor(
               input.distributorOrganizationId
             ),
             eq(mCardsMappingSets.connectionId, readiness.mapping.connectionId),
+            ne(mCardsMappingSets.id, input.mappingSetId),
             or(
               eq(mCardsMappingSets.status, 'active'),
               eq(mCardsMappingSets.status, 'degraded')
@@ -449,6 +522,8 @@ export async function goLiveDistributor(
           status: 'active',
           activatedAt,
           activatedByUserId: input.userId,
+          retiredAt: null,
+          retiredByUserId: null,
           updatedAt: activatedAt,
           updatedByUserId: input.userId,
         })

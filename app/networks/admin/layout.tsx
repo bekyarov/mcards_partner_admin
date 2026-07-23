@@ -1,11 +1,8 @@
 import { redirect } from "next/navigation";
 import { WorkspaceProvider } from "@/components/auth/workspace-provider";
-import { AUTH_ENABLED } from "@/lib/auth/config";
 import { requirePortalWorkspace } from "@/lib/auth/workspaces";
 
 export default async function PartnerAdminLayout({ children }: { children: React.ReactNode }) {
-  if (!AUTH_ENABLED) return children;
-
   const { session, selectedWorkspace, workspaces } =
     await requirePortalWorkspace("partner");
   if (!selectedWorkspace) {

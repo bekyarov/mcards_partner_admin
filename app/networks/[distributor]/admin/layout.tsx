@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { WorkspaceProvider } from "@/components/auth/workspace-provider";
-import { AUTH_ENABLED } from "@/lib/auth/config";
 import { requirePortalWorkspace } from "@/lib/auth/workspaces";
 
 export default async function NetworkAdminLayout({
@@ -10,8 +9,6 @@ export default async function NetworkAdminLayout({
   children: React.ReactNode;
   params: Promise<{ distributor: string }>;
 }) {
-  if (!AUTH_ENABLED) return children;
-
   const { distributor: organizationId } = await params;
   const { session, selectedWorkspace, workspaces } =
     await requirePortalWorkspace("distributor", organizationId);

@@ -1,0 +1,601 @@
+---
+openapi: 3.0.1
+info:
+  title: Payment API
+  version: v2
+  description: Description for Payment API
+components:
+  securitySchemes:
+    Authorization:
+      type: apiKey
+      name: Authorization
+      in: header
+  schemas:
+    payment_gateway:
+      type: object
+      properties:
+        payment_gateway_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the payment gateway.
+        payment_gateway_name:
+          type: string
+          description: Human-readable name of the payment gateway.
+        payment_gateway_category:
+          type: string
+          description: Category of the payment gateway.
+          nullable: true
+        payment_gateway_status:
+          type: string
+          description: Status of the payment gateway.
+          enum:
+          - active
+          - inactive
+        payment_gateway_onboarding_url:
+          type: string
+          format: uri
+          description: URL for the payment gateway onboarding.
+          nullable: true
+        payment_gateway_icon:
+          type: string
+          format: uri
+          description: URL for the payment gateway icon.
+          nullable: true
+        payment_gateway_syndicated_distributor_cards:
+          type: array
+          items:
+            "$ref": "#/components/schemas/distributor_card"
+          description: List of syndicated distributor cards.
+        payment_gateway_operations_account:
+          type: object
+          properties:
+            account_status:
+              type: string
+              description: Status of the account.
+            available_balance:
+              type: integer
+              description: Available balance amount.
+            current_balance:
+              type: integer
+              description: Current balance amount.
+          nullable: true
+      required:
+      - payment_gateway_uuid
+      - payment_gateway_name
+      - payment_gateway_status
+      - payment_gateway_syndicated_distributor_cards
+    distributor_card:
+      type: object
+      properties:
+        distributor_card_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the distributor card.
+        distributor_card_image_url:
+          type: string
+          format: uri
+          description: Image URL representing the distributor card.
+          nullable: true
+        distributor_card_title:
+          type: string
+          description: Display name of the distributor card.
+      required:
+      - distributor_card_title
+      - distributor_card_uuid
+    payment_account:
+      type: object
+      properties:
+        payment_account_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the payment account.
+        payment_account_title:
+          type: string
+          description: Title of the payment account.
+        payment_account_subtitle:
+          type: string
+          description: Subtitle of the payment account.
+        payment_account_status:
+          type: string
+          description: Status of the payment account.
+        payment_account_icon:
+          type: string
+          format: uri
+          description: URL for the payment account icon.
+          nullable: true
+        payment_account_webhooks:
+          type: object
+          properties:
+            capture_funds_webhook_uuid:
+              type: string
+              format: uuid
+            get_balance_webhook_uuid:
+              type: string
+              format: uuid
+            hold_and_capture_funds_webhook_uuid:
+              type: string
+              format: uuid
+            hold_funds_webhook_uuid:
+              type: string
+              format: uuid
+            release_funds_webhook_uuid:
+              type: string
+              format: uuid
+        cardholder:
+          type: object
+          nullable: true
+          description: The cardholder (user) who owns this payment account.
+          properties:
+            cardholder_uuid:
+              type: string
+              format: uuid
+            first_name:
+              type: string
+            last_name:
+              type: string
+            email:
+              type: string
+              format: email
+        created_via_cardholder_card:
+          type: object
+          nullable: true
+          description: The cardholder card used when this payment account was created.
+            Null for accounts created before this field was tracked.
+          properties:
+            cardholder_card_uuid:
+              type: string
+              format: uuid
+            cardholder_card_status:
+              type: string
+            distributor_card:
+              type: object
+              nullable: true
+              properties:
+                distributor_card_uuid:
+                  type: string
+                  format: uuid
+                distributor_card_title:
+                  type: string
+                distributor_card_art_image_url:
+                  type: string
+                  format: uri
+                  nullable: true
+        available_on_cardholder_cards:
+          type: array
+          description: All cardholder cards that can use this payment account.
+          items:
+            type: object
+            properties:
+              cardholder_card_uuid:
+                type: string
+                format: uuid
+              cardholder_card_status:
+                type: string
+              distributor_card:
+                type: object
+                nullable: true
+                properties:
+                  distributor_card_uuid:
+                    type: string
+                    format: uuid
+                  distributor_card_title:
+                    type: string
+                  distributor_card_art_image_url:
+                    type: string
+                    format: uri
+                    nullable: true
+      required:
+      - payment_account_uuid
+      - payment_account_title
+      - payment_account_status
+    pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: Number of items in this page.
+        page:
+          type: integer
+          description: 1-based page index returned.
+        per_page:
+          type: integer
+          description: Page size limit.
+        total_count:
+          type: integer
+          description: Total number of items across all pages.
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+servers:
+- url: https://uat-us.mcards.com
+  variables:
+    defaultHost:
+      default: https://uat-us.mcards.com
+paths:
+  "/api/payments/cardholder_cards/{cardholder_card_uuid}/payment_accounts":
+    post:
+      summary: Create payment account
+      description: Creates a new payment account.
+      tags:
+      - Payment Accounts
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: payment account created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment_account:
+                    "$ref": "#/components/schemas/payment_account"
+        '404':
+          description: not found
+        '400':
+          description: bad request
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - payment_gateway_uuid
+              properties:
+                payment_gateway_uuid:
+                  type: string
+                payment_account_title:
+                  type: string
+                payment_account_subtitle:
+                  type: string
+                payment_account_status:
+                  type: string
+                payment_account_icon:
+                  type: string
+                payment_account_webhooks:
+                  type: object
+                  properties:
+                    capture_funds_webhook_uuid:
+                      type: string
+                    get_balance_webhook_uuid:
+                      type: string
+                    hold_and_capture_funds_webhook_uuid:
+                      type: string
+                    hold_funds_webhook_uuid:
+                      type: string
+                    release_funds_webhook_uuid:
+                      type: string
+  "/api/payments/payment_accounts":
+    get:
+      summary: Get payment accounts
+      description: Returns all payment accounts.
+      tags:
+      - Payment Accounts
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Returns payment accounts
+          content:
+            application/json:
+              examples:
+                payment_accounts:
+                  value:
+                    payment_accounts:
+                    - payment_account_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      payment_account_icon: https://www.paymentaccount.com/icon.png
+                      payment_account_title: Payment Account Title
+                      payment_account_subtitle: Payment Account Subtitle
+                      payment_account_status: active
+                      payment_account_webhooks:
+                        capture_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                        get_balance_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                        hold_and_capture_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                        hold_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                        release_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      cardholder:
+                        cardholder_uuid: a1b2c3d4-5e6f-7890-aaaa-111122223333
+                        first_name: Jane
+                        last_name: Doe
+                        email: jane@example.com
+                      created_via_cardholder_card:
+                        cardholder_card_uuid: d4e5f6a7-8b9c-0d1e-aaaa-444455556666
+                        cardholder_card_status: active
+                        distributor_card:
+                          distributor_card_uuid: f7a8b9c0-1d2e-3f4a-aaaa-777788889999
+                          distributor_card_title: Crypto Rewards Card
+                          distributor_card_art_image_url: https://www.distributorcard.com/image.png
+                      available_on_cardholder_cards:
+                      - cardholder_card_uuid: d4e5f6a7-8b9c-0d1e-aaaa-444455556666
+                        cardholder_card_status: active
+                        distributor_card:
+                          distributor_card_uuid: f7a8b9c0-1d2e-3f4a-aaaa-777788889999
+                          distributor_card_title: Crypto Rewards Card
+                          distributor_card_art_image_url: https://www.distributorcard.com/image.png
+                    pagination:
+                      count: 1
+                      page: 1
+                      per_page: 20
+                      total_count: 1
+              schema:
+                type: object
+                properties:
+                  payment_accounts:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/payment_account"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - payment_accounts
+                - pagination
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/payments/payment_accounts/{payment_account_uuid}":
+    get:
+      summary: Get payment account details
+      description: Returns the details for the specified payment account.
+      tags:
+      - Payment Accounts
+      security:
+      - Authorization: []
+      parameters:
+      - name: payment_account_uuid
+        in: path
+        required: true
+        description: UUID of the payment account
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A payment account
+          content:
+            application/json:
+              examples:
+                payment_accounts:
+                  value:
+                    payment_account_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                    payment_account_icon: https://www.paymentaccount.com/icon.png
+                    payment_account_title: Payment Account Title
+                    payment_account_subtitle: Payment Account Subtitle
+                    payment_account_status: active
+                    payment_account_webhooks:
+                      capture_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      get_balance_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      hold_and_capture_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      hold_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      release_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                    cardholder:
+                      cardholder_uuid: a1b2c3d4-5e6f-7890-aaaa-111122223333
+                      first_name: Jane
+                      last_name: Doe
+                      email: jane@example.com
+                    created_via_cardholder_card:
+                    available_on_cardholder_cards: []
+              schema:
+                type: object
+                properties:
+                  payment_account:
+                    "$ref": "#/components/schemas/payment_account"
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    put:
+      summary: Update payment account
+      description: Updates the details for the specified payment account.
+      tags:
+      - Payment Accounts
+      security:
+      - Authorization: []
+      parameters:
+      - name: payment_account_uuid
+        in: path
+        required: true
+        description: UUID of the payment account
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A payment account
+          content:
+            application/json:
+              examples:
+                payment_account:
+                  value:
+                    payment_account_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                    payment_account_icon: https://example.com/icon.png
+                    payment_account_title: New Title
+                    payment_account_subtitle: New Subtitle
+                    payment_account_status: inactive
+                    payment_account_webhooks:
+                      capture_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      get_balance_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      hold_and_capture_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      hold_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      release_funds_webhook_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                    cardholder:
+                      cardholder_uuid: a1b2c3d4-5e6f-7890-aaaa-111122223333
+                      first_name: Jane
+                      last_name: Doe
+                      email: jane@example.com
+                    created_via_cardholder_card:
+                    available_on_cardholder_cards: []
+              schema:
+                type: object
+                properties:
+                  payment_account:
+                    "$ref": "#/components/schemas/payment_account"
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payment_account_title:
+                  type: string
+                payment_account_subtitle:
+                  type: string
+                payment_account_status:
+                  type: string
+                payment_account_icon:
+                  type: string
+  "/api/payments/payment_gateways":
+    get:
+      summary: Get currency providers
+      description: Returns all payment gateways.
+      tags:
+      - Payment Gateways
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Returns payment gateways
+          content:
+            application/json:
+              examples:
+                currency_providers:
+                  value:
+                    payment_gateways:
+                    - payment_gateway_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      payment_gateway_name: Payment Gateway Name
+                      payment_gateway_category: bank
+                      payment_gateway_status: active
+                      payment_gateway_onboarding_url: https://www.paymentgateway.com
+                      payment_gateway_icon: https://www.paymentgateway.com/icon.png
+                      payment_gateway_syndicated_distributor_cards:
+                      - distributor_card_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                        distributor_card_title: Distributor Card Title
+                        distributor_card_image_url: https://www.distributorcard.com/image.png
+                      payment_gateway_operations_account:
+                        account_status: active
+                        available_balance: 10
+                        current_balance: 0
+                    pagination:
+                      count: 1
+                      page: 1
+                      per_page: 20
+                      total_count: 1
+              schema:
+                type: object
+                properties:
+                  payment_gateways:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/payment_gateway"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - payment_gateways
+                - pagination
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/payments/payment_gateways/{payment_gateway_uuid}":
+    get:
+      summary: Get payment gateway details
+      description: Returns the details for the specified payment gateway.
+      tags:
+      - Payment Gateways
+      security:
+      - Authorization: []
+      parameters:
+      - name: payment_gateway_uuid
+        in: path
+        required: true
+        description: UUID of the payment gateway
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A payment gateway
+          content:
+            application/json:
+              examples:
+                payment_gateway:
+                  value:
+                    payment_gateway_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                    payment_gateway_name: Payment Gateway Name
+                    payment_gateway_category: bank
+                    payment_gateway_status: active
+                    payment_gateway_onboarding_url: https://www.paymentgateway.com
+                    payment_gateway_icon: https://www.paymentgateway.com/icon.png
+                    payment_gateway_syndicated_distributor_cards:
+                    - distributor_card_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      distributor_card_title: Distributor Card Title
+                      distributor_card_image_url: https://www.distributorcard.com/image.png
+                    payment_gateway_operations_account:
+                      account_status: active
+                      available_balance: 10
+                      current_balance: 0
+              schema:
+                type: object
+                properties:
+                  payment_gateway:
+                    "$ref": "#/components/schemas/payment_gateway"
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request

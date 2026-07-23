@@ -10,6 +10,9 @@ export type { ClaimedOutboxJob } from './application/worker';
 export {
   jobAttemptOutcomes,
   OutboxIdempotencyConflictError,
+  OutboxLeaseLostError,
+  NonRetryableJobError,
   outboxJobStatuses,
+  outboxRetryDelaySeconds,
 } from './domain/job';
 export type { JobAttemptOutcome, OutboxJobStatus } from './domain/job';

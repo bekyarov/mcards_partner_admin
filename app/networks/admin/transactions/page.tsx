@@ -1,24 +1,32 @@
-import { AdminFrame } from "@/components/admin/admin-frame";
-import { TransactionsManager } from "@/components/admin/transactions-manager";
-import { partnerAdminNav } from "@/lib/network-builder/admin-navigation";
-import { getCardholders, getDistributors, getNetwork, getTransactions } from "@/lib/network-builder/service";
+import { notFound } from 'next/navigation';
+import { AdminFrame } from '@/components/admin/admin-frame';
+import { PartnerPortfolioConsole } from '@/components/admin/partner-portfolio-console';
+import { requirePortalWorkspace } from '@/lib/auth/workspaces';
+import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
 
-export default function GroupTransactionsPage() {
-  const network = getNetwork();
-  const distributors = getDistributors();
-  const transactions = getTransactions();
-  const cardholders = getCardholders();
-
+export default async function PartnerTransactionsPage() {
+  const { selectedWorkspace } = await requirePortalWorkspace('partner');
+  if (
+    !selectedWorkspace ||
+    !selectedWorkspace.permissionKeys.includes('partner.analytics.read')
+  ) {
+    notFound();
+  }
   return (
     <AdminFrame
-      scope={network.name}
-      role="partner_admin"
+      description="Recent transaction activity constrained by current governance and explicit transfer-history policy."
       navItems={partnerAdminNav()}
-      eyebrow="Transactions"
-      title="Network ledger"
-      description="Search and inspect transaction activity across every distributor in the network."
+      preferProvidedTitle
+      role="partner_admin"
+      scope={selectedWorkspace.name}
+      title="Transactions"
     >
-      <TransactionsManager transactions={transactions} distributors={distributors} cardholders={cardholders} />
+      <PartnerPortfolioConsole
+        canExport={selectedWorkspace.permissionKeys.includes(
+          'partner.analytics.export'
+        )}
+        organizationId={selectedWorkspace.organizationId}
+      />
     </AdminFrame>
   );
 }

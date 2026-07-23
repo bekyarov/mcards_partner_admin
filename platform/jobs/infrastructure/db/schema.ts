@@ -44,6 +44,10 @@ export const outboxJobs = internalSchema.table(
     leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
     attemptCount: integer('attempt_count').notNull().default(0),
     maxAttempts: integer('max_attempts').notNull().default(10),
+    manualRetryCount: integer('manual_retry_count').notNull().default(0),
+    lastManualRetryAt: timestamp('last_manual_retry_at', {
+      withTimezone: true,
+    }),
     lastErrorCode: varchar('last_error_code', { length: 100 }),
     lastErrorDetail: varchar('last_error_detail', { length: 500 }),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -71,6 +75,10 @@ export const outboxJobs = internalSchema.table(
     check(
       'outbox_jobs_attempts_check',
       sql`${table.attemptCount} >= 0 and ${table.maxAttempts} > 0 and ${table.attemptCount} <= ${table.maxAttempts}`
+    ),
+    check(
+      'outbox_jobs_manual_retry_count_check',
+      sql`${table.manualRetryCount} >= 0`
     ),
     check(
       'outbox_jobs_lease_check',
@@ -118,7 +126,7 @@ export const jobAttempts = internalSchema.table(
     check('job_attempts_number_check', sql`${table.attemptNumber} > 0`),
     check(
       'job_attempts_outcome_check',
-      sql`${table.outcome} is null or ${table.outcome} in ('succeeded', 'retry_scheduled', 'dead_letter')`
+      sql`${table.outcome} is null or ${table.outcome} in ('succeeded', 'cancelled', 'retry_scheduled', 'dead_letter')`
     ),
     check(
       'job_attempts_completion_check',

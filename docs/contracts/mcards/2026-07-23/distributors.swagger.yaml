@@ -1,0 +1,5520 @@
+---
+openapi: 3.0.1
+info:
+  title: Distributors API
+  version: v1
+  description: Description for Distributors API
+components:
+  securitySchemes:
+    Authorization:
+      type: apiKey
+      name: Authorization
+      in: header
+  schemas:
+    distributor:
+      type: object
+      required:
+      - distributor_uuid
+      - distributor_name
+      - distributor_operations_account
+      - marketer
+      properties:
+        distributor_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the distributor
+        distributor_name:
+          type: string
+          description: Name of the distributor
+        distributor_operations_account:
+          "$ref": "#/components/schemas/operations_account"
+        marketer:
+          "$ref": "#/components/schemas/marketer_summary"
+    marketer:
+      type: object
+      required:
+      - marketer_uuid
+      - name
+      properties:
+        marketer_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the marketer
+        name:
+          type: string
+          nullable: true
+          description: Display name of the marketer (derived from the billing entity)
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    marketer_summary:
+      type: object
+      nullable: true
+      required:
+      - marketer_uuid
+      - name
+      properties:
+        marketer_uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+    distributor_summary:
+      type: object
+      required:
+      - distributor_uuid
+      - distributor_name
+      properties:
+        distributor_uuid:
+          type: string
+          format: uuid
+        distributor_name:
+          type: string
+        marketer:
+          "$ref": "#/components/schemas/marketer_summary"
+    distributor_card_summary:
+      type: object
+      description: Slim reference to a distributor card; embedded wherever a card
+        is referenced.
+      required:
+      - distributor_card_uuid
+      - distributor_card_title
+      properties:
+        distributor_card_uuid:
+          type: string
+          format: uuid
+        distributor_card_title:
+          type: string
+        distributor_card_image_url:
+          type: string
+          format: uri
+          nullable: true
+        distributor:
+          "$ref": "#/components/schemas/distributor_summary"
+    location_summary:
+      type: object
+      description: Slim location reference for the Distributor API. Same shape as
+        the +location+ block embedded in +transaction_response+.
+      required:
+      - location_uuid
+      properties:
+        location_uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        full_address:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          format: float
+          nullable: true
+        longitude:
+          type: number
+          format: float
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        website:
+          type: string
+          format: uri
+          nullable: true
+        google_place_id:
+          type: string
+          nullable: true
+        rating:
+          type: number
+          format: float
+          nullable: true
+    cardholder_card:
+      type: object
+      description: A specific card instance held by a cardholder.
+      required:
+      - cardholder_card_uuid
+      - status
+      - distributor_card
+      properties:
+        cardholder_card_uuid:
+          type: string
+          format: uuid
+        last_four:
+          type: string
+          nullable: true
+          example: '4242'
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+          - disabled
+        activated_at:
+          type: string
+          format: date-time
+          nullable: true
+        distributor_card:
+          "$ref": "#/components/schemas/distributor_card_summary"
+    cardholder:
+      type: object
+      description: A cardholder (end user) who may hold one or more cards across one
+        or more distributor card programs the caller can access.
+      required:
+      - cardholder_uuid
+      - first_name
+      - last_name
+      - cardholder_cards
+      properties:
+        cardholder_uuid:
+          type: string
+          format: uuid
+        first_name:
+          type: string
+          nullable: true
+        last_name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        joined_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp the cardholder first received a card under this caller's
+            accessible set.
+        status:
+          type: string
+          nullable: true
+          description: Overall cardholder status; semantics under review.
+        cardholder_cards:
+          type: array
+          description: All cards this cardholder holds that are visible to the caller.
+          items:
+            "$ref": "#/components/schemas/cardholder_card"
+        stats:
+          allOf:
+          - "$ref": "#/components/schemas/cardholder_stats"
+          description: Optional per-row stats block. Returned only when ?include_stats=true
+            on /cardholders.
+          nullable: true
+    cardholder_stats:
+      type: object
+      description: Lightweight per-row stats block for a cardholder (opt-in via ?include_stats=true).
+      properties:
+        total_spend:
+          type: number
+          format: float
+        total_transactions:
+          type: integer
+        active_cards_count:
+          type: integer
+        last_transaction_at:
+          type: string
+          format: date-time
+          nullable: true
+    cardholder_overview:
+      type: object
+      required:
+      - total_spend
+      - total_transactions
+      - period
+      properties:
+        total_spend:
+          type: number
+          format: float
+        total_spend_growth_pct:
+          type: number
+          format: float
+        total_transactions:
+          type: integer
+        transaction_count_growth_pct:
+          type: number
+          format: float
+        avg_transaction_amount:
+          type: number
+          format: float
+        avg_transaction_change:
+          type: number
+          format: float
+        last_transaction_at:
+          type: string
+          format: date-time
+          nullable: true
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          - all_time
+    spend_category_bucket:
+      type: object
+      required:
+      - category
+      - total_spend
+      - transaction_count
+      - percentage
+      properties:
+        category:
+          type: string
+          example: Food and Dining
+        total_spend:
+          type: number
+          format: float
+        transaction_count:
+          type: integer
+        percentage:
+          type: number
+          format: float
+    cardholder_spending_trend_bucket:
+      type: object
+      required:
+      - period
+      - total_spend
+      - transaction_count
+      properties:
+        period:
+          type: string
+          example: 2025-04
+        total_spend:
+          type: number
+          format: float
+        transaction_count:
+          type: integer
+    transaction_response:
+      type: object
+      required:
+      - transaction_uuid
+      - amount
+      - occurred_at
+      properties:
+        transaction_uuid:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: float
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+          example: USD
+        occurred_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          nullable: true
+          example: cleared
+        cardholder:
+          type: object
+          nullable: true
+          required:
+          - cardholder_uuid
+          properties:
+            cardholder_uuid:
+              type: string
+              format: uuid
+            first_name:
+              type: string
+              nullable: true
+            last_name:
+              type: string
+              nullable: true
+        cardholder_card:
+          "$ref": "#/components/schemas/cardholder_card"
+          nullable: true
+        merchant:
+          type: object
+          nullable: true
+          properties:
+            merchant_name:
+              type: string
+              nullable: true
+            merchant_trade_name:
+              type: string
+              nullable: true
+            merchant_id:
+              type: string
+              nullable: true
+            merchant_category_code:
+              type: string
+              nullable: true
+            merchant_category_code_description:
+              type: string
+              nullable: true
+            merchant_category:
+              type: string
+        location:
+          type: object
+          nullable: true
+          properties:
+            location_uuid:
+              type: string
+              format: uuid
+            name:
+              type: string
+              nullable: true
+            full_address:
+              type: string
+              nullable: true
+            latitude:
+              type: number
+              format: float
+              nullable: true
+            longitude:
+              type: number
+              format: float
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+            website:
+              type: string
+              format: uri
+              nullable: true
+            google_place_id:
+              type: string
+              nullable: true
+            rating:
+              type: number
+              format: float
+              nullable: true
+            terminal_id:
+              type: string
+              nullable: true
+            acquirer_id:
+              type: string
+              nullable: true
+        round_up_events:
+          type: array
+          description: Round-ups applied to this transaction (RU-4). Present on +show+
+            and, on the +index+, only when +?include=round_up_events+ is supplied.
+            May be empty; failed round-ups appear with +status = failed+ and a +failure_reason+.
+          items:
+            "$ref": "#/components/schemas/round_up_event"
+    operations_account:
+      type: object
+      nullable: true
+      properties:
+        account_status:
+          type: string
+          enum:
+          - inactive
+          - active
+          description: Status of the operations account
+        available_balance:
+          type: number
+          format: float
+          nullable: true
+          description: Available balance of the operations account
+        current_balance:
+          type: number
+          format: float
+          nullable: true
+          description: Current balance of the operations account
+    pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+    terminal:
+      type: object
+      required:
+      - terminal_uuid
+      - created_at
+      - updated_at
+      properties:
+        terminal_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the terminal
+        terminal_id:
+          type: string
+          nullable: true
+          description: ISO 8583 Terminal ID (DE41) as supplied by the acquirer; nullable
+            for legacy terminal records that pre-date authorization-time capture
+        acquirer_id:
+          type: string
+          nullable: true
+          description: ISO 8583 Acquiring Institution Identification Code (DE32)
+        merchant_id:
+          type: string
+          nullable: true
+          description: Acquirer-issued merchant identifier for the terminal
+        user_friendly_name:
+          type: string
+          nullable: true
+          description: Display-ready name for the terminal
+        location_uuid:
+          type: string
+          format: uuid
+          nullable: true
+          description: UUID of the Location this terminal belongs to, when associated
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    merchant_category:
+      type: object
+      required:
+      - category
+      - mccs
+      properties:
+        category:
+          type: string
+          example: food_and_dining
+          description: Internal MCC category key used across the Distributor API
+        mccs:
+          type: array
+          description: List of MCC (Merchant Category Code) values mapped to this
+            category
+          items:
+            type: string
+    location:
+      type: object
+      required:
+      - location_uuid
+      - name
+      properties:
+        location_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the location
+        name:
+          type: string
+          description: Display name of the location
+        full_address:
+          type: string
+          nullable: true
+          description: Human-readable, single-line full address
+        latitude:
+          type: number
+          format: float
+          nullable: true
+          description: Latitude in decimal degrees
+        longitude:
+          type: number
+          format: float
+          nullable: true
+          description: Longitude in decimal degrees
+        phone:
+          type: string
+          nullable: true
+          description: Contact phone number
+        website:
+          type: string
+          format: uri
+          nullable: true
+          description: Website URL
+        google_place_id:
+          type: string
+          nullable: true
+          description: Associated Google Place ID
+        rating:
+          type: number
+          format: float
+          nullable: true
+          description: Aggregate rating from Google Place Details, when present
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    location_detail:
+      allOf:
+      - "$ref": "#/components/schemas/location"
+      - type: object
+        required:
+        - merchant_categories
+        - terminals_count
+        - terminals_preview
+        properties:
+          merchant_categories:
+            type: array
+            description: Friendly merchant categories present on this location's terminals
+              (distinct MCCs rolled up via MccCategoryMapper)
+            items:
+              "$ref": "#/components/schemas/merchant_category"
+          terminals_count:
+            type: integer
+            description: Total number of terminals belonging to this location
+          terminals_preview:
+            type: array
+            description: First few terminals on the location; hit /locations/{uuid}/terminals
+              for the full list
+            items:
+              "$ref": "#/components/schemas/terminal"
+    card_campaign:
+      type: object
+      required:
+      - card_campaign_uuid
+      - name
+      - status
+      properties:
+        card_campaign_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the card campaign
+        name:
+          type: string
+          description: Name of the card campaign
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - deleted
+          description: Current status of the campaign
+        distributor_card_uuid:
+          type: string
+          format: uuid
+          nullable: true
+          description: UUID of the associated distributor card
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL of the campaign image
+        total_budget:
+          type: number
+          format: float
+          description: Sum of non-voided campaign items mcash_amount
+        redeemed_budget:
+          type: number
+          format: float
+          description: Sum of activated campaign items mcash_amount
+        cards_delivered_count:
+          type: integer
+          description: Number of cards delivered
+        cards_delivered_amount:
+          type: number
+          format: float
+          description: Total amount of delivered cards
+        total_activated:
+          type: integer
+          description: Total number of activated cards
+        total_activated_last_week:
+          type: integer
+          description: Number of cards activated in the last week
+        delivery_statistics:
+          "$ref": "#/components/schemas/delivery_statistics"
+        location_restrictions:
+          type: array
+          nullable: true
+          items:
+            "$ref": "#/components/schemas/location_restriction"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    delivery_statistics:
+      type: object
+      properties:
+        sent_count:
+          type: integer
+        queued_count:
+          type: integer
+        error_count:
+          type: integer
+        delivery_count:
+          type: integer
+    dc_card_campaign:
+      type: object
+      required:
+      - card_campaign_uuid
+      - name
+      - status
+      - item_count
+      - delivered_count
+      - activated_count
+      - total_mcash_amount
+      - total_mcards_points
+      - location_restriction_count
+      properties:
+        card_campaign_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the card campaign
+        name:
+          type: string
+          description: Campaign name (immutable post-create)
+        status:
+          type: string
+          enum:
+          - published
+          - unpublished
+          description: Current status of the campaign. Only `published` and `unpublished`
+            are surfaced via this API.
+        item_count:
+          type: integer
+          description: Total number of campaign items
+        delivered_count:
+          type: integer
+          description: Campaign items where sent_at is set and the item is not voided
+            or failed
+        activated_count:
+          type: integer
+          description: Campaign items in the activated state (delivered + card present)
+        total_mcash_amount:
+          type: number
+          format: float
+          description: Sum of non-voided campaign items mcash_amount
+        total_mcards_points:
+          type: integer
+          description: Sum of non-voided campaign items mcards_points (points_amount
+            column on the backend)
+        location_restriction_count:
+          type: integer
+          description: Number of location restrictions on the campaign
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    location_restriction:
+      type: object
+      properties:
+        location_restriction_uuid:
+          type: string
+          format: uuid
+        restriction_type:
+          type: string
+        match_filter:
+          type: string
+        value:
+          type: string
+          nullable: true
+    campaign_item:
+      type: object
+      required:
+      - campaign_item_uuid
+      - first_name
+      - last_name
+      - status
+      properties:
+        campaign_item_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the campaign item
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        mcash_amount:
+          type: number
+          format: float
+          nullable: true
+        status:
+          type: string
+          enum:
+          - activated
+          - pending
+          - voided
+          - failed
+          description: Current lifecycle status of the campaign item
+        delivery_method:
+          type: string
+          enum:
+          - sms
+          - automatic_balance_update
+          nullable: true
+        delivery_option:
+          type: string
+          enum:
+          - instant
+          - scheduled
+          nullable: true
+        delivery_date:
+          type: string
+          format: date-time
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        cardholder_card_uuid:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    distributor_card:
+      type: object
+      required:
+      - distributor_card_uuid
+      - distributor_card_title
+      properties:
+        distributor_card_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the distributor card
+        distributor_card_title:
+          type: string
+          description: Title of the distributor card
+        distributor_card_image_url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL of the distributor card image
+        status:
+          type: string
+          description: Status of the distributor card
+        styling:
+          "$ref": "#/components/schemas/distributor_card_styling"
+        feature_bundle:
+          type: object
+          nullable: true
+          properties:
+            features:
+              type: array
+              items:
+                type: object
+                properties:
+                  feature_bundle_entry_uuid:
+                    type: string
+                    format: uuid
+                  feature_uuid:
+                    type: string
+                    format: uuid
+                  feature_display_title:
+                    type: string
+                  feature_type:
+                    type: string
+                  feature_subtype:
+                    type: string
+                    nullable: true
+                  status:
+                    type: string
+                  sort_order:
+                    type: integer
+                    nullable: true
+        available_features:
+          type: array
+          items:
+            type: object
+            properties:
+              feature_uuid:
+                type: string
+                format: uuid
+              display_title:
+                type: string
+              type:
+                type: string
+              subtype:
+                type: string
+                nullable: true
+              category:
+                type: string
+                nullable: true
+              status:
+                type: string
+    distributor_card_styling:
+      type: object
+      description: Card-level styling and branding metadata returned by the Distributors
+        API. Contains only fields the distributor can configure - mCash currency branding,
+        gradient stops for generated card artwork, and the splash-screen image URL.
+        The card-face image is not exposed here (it is returned by the distributor
+        card show endpoint as distributor_card_image_url). Landing-page theme color
+        is owned by a separate landing_page_styling resource.
+      properties:
+        mcash_title:
+          type: string
+          nullable: true
+          maxLength: 64
+          description: Card-level branded display name for the mCash currency (e.g.
+            "Buoy Bucks"). Falls back to the marketer-level or global default when
+            unset on the card.
+        mcash_icon_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: Fully-qualified URL for the mCash currency icon. Updates flow
+            through POST /styling/mcash_icon - this field is read-only on GET.
+        gradient_start:
+          type: string
+          nullable: true
+          pattern: "^#[0-9a-fA-F]{6}$"
+          description: Gradient start color (hex). Used for the card face.
+        gradient_middle:
+          type: string
+          nullable: true
+          pattern: "^#[0-9a-fA-F]{6}$"
+          description: Gradient middle color (hex).
+        gradient_end:
+          type: string
+          nullable: true
+          pattern: "^#[0-9a-fA-F]{6}$"
+          description: Gradient end color (hex).
+        splash_screen_image_url:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: Fully-qualified URL for the splash-screen image shown during
+            login on the consumer app. Updates flow through POST /styling/splash_screen_image
+            - this field is read-only on GET.
+    mcash_icon_upload:
+      type: object
+      required:
+      - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Raw image bytes for the mCash currency icon. Must be image/png,
+            image/jpeg, or image/webp, no larger than 5 MB.
+    mcash_icon_upload_response:
+      type: object
+      required:
+      - mcash_icon_url
+      properties:
+        mcash_icon_url:
+          type: string
+          format: uri
+          description: Public URL of the newly uploaded mCash currency icon.
+    splash_screen_image_upload:
+      type: object
+      required:
+      - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Splash screen image bytes. Must be a PNG, JPEG, or WebP image,
+            exactly 1500x3248 pixels, and no larger than 15 MB.
+    splash_screen_image_response:
+      type: object
+      required:
+      - splash_screen_image_url
+      properties:
+        splash_screen_image_url:
+          type: string
+          format: uri
+          description: Public URL of the newly uploaded splash screen image.
+    error:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+              title:
+                type: string
+              detail:
+                type: string
+              source:
+                type: object
+                properties:
+                  parameter:
+                    type: string
+    transaction:
+      type: object
+      required:
+      - cardholder_card_transaction_uuid
+      - total_amount
+      - created_at
+      - updated_at
+      properties:
+        cardholder_card_transaction_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the card transaction
+        transaction_title:
+          type: string
+          nullable: true
+          description: Merchant trade name from ISO 8583 message
+        transaction_icon_url:
+          type: string
+          format: uri
+          nullable: true
+        total_amount:
+          type: number
+          format: float
+          description: Authorized transaction amount
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        merchant:
+          type: object
+          nullable: true
+          properties:
+            merchant_trade_name:
+              type: string
+            merchant_category_code:
+              type: string
+            merchant_id:
+              type: string
+        location:
+          type: object
+          nullable: true
+          properties:
+            location_uuid:
+              type: string
+              format: uuid
+            name:
+              type: string
+            full_address:
+              type: string
+            latitude:
+              type: string
+            longitude:
+              type: string
+        payment_account_transactions:
+          type: array
+          items:
+            type: object
+            properties:
+              payment_account_transaction_uuid:
+                type: string
+                format: uuid
+                nullable: true
+              payment_account_uuid:
+                type: string
+                format: uuid
+              amount:
+                type: number
+                format: float
+              created_at:
+                type: string
+                format: date-time
+              updated_at:
+                type: string
+                format: date-time
+              cardholder_card_transaction_uuid:
+                type: string
+                format: uuid
+                nullable: true
+    features_list:
+      type: object
+      required:
+      - features
+      - pagination
+      properties:
+        features:
+          type: array
+          items:
+            type: object
+            properties:
+              feature_uuid:
+                type: string
+                format: uuid
+                description: Unique identifier for the feature
+              display_title:
+                type: string
+              type:
+                type: string
+              subtype:
+                type: string
+              category:
+                type: string
+              status:
+                type: string
+        pagination:
+          "$ref": "#/components/schemas/pagination"
+    issue_card_request:
+      type: object
+      required:
+      - cardholder
+      properties:
+        cardholder:
+          type: object
+          required:
+          - first_name
+          - last_name
+          - phone
+          - email
+          - birthdate
+          - address_line_1
+          - city
+          - state
+          - postcode
+          - country
+          properties:
+            first_name:
+              type: string
+              description: Cardholder first name
+            last_name:
+              type: string
+              description: Cardholder last name
+            phone:
+              type: string
+              description: Phone in E.164 format (e.g., +12025551234)
+            email:
+              type: string
+              format: email
+            birthdate:
+              type: string
+              format: date
+              description: Date of birth (YYYY-MM-DD), must be 18+
+            address_line_1:
+              type: string
+              description: Street address
+            address_line_2:
+              type: string
+              nullable: true
+              description: Apt/Suite/Unit
+            city:
+              type: string
+            state:
+              type: string
+              description: State (free-form string)
+            postcode:
+              type: string
+              description: Postal/ZIP code
+            country:
+              type: string
+              description: Country code (e.g., "US")
+        options:
+          type: object
+          properties:
+            auto_activate:
+              type: boolean
+              default: true
+              description: If false, card enters issued status instead of active
+            mail_physical_card:
+              type: boolean
+              default: false
+              description: If true, physical card mailed to address
+    identity_verification:
+      type: object
+      description: Per-check identity verification results
+      properties:
+        ofac_pep:
+          type: string
+          enum:
+          - passed
+          - failed
+          - not_run
+        registered_address:
+          type: string
+          enum:
+          - passed
+          - failed
+          - not_run
+        prove:
+          type: string
+          enum:
+          - passed
+          - failed
+          - not_run
+    issue_card_success:
+      type: object
+      required:
+      - cardholder
+      - identity_verification
+      properties:
+        cardholder:
+          "$ref": "#/components/schemas/cardholder"
+        identity_verification:
+          "$ref": "#/components/schemas/identity_verification"
+    round_up_mcc_scope:
+      type: object
+      nullable: true
+      description: Category-based MCC filter. +include+ rounds up only the listed
+        merchant categories; +exclude+ rounds up everything except them.
+      required:
+      - mode
+      - categories
+      properties:
+        mode:
+          type: string
+          enum:
+          - include
+          - exclude
+        categories:
+          type: array
+          items:
+            type: string
+          description: Merchant category keys (see GET /merchant_categories), e.g.
+            "travel", "entertainment".
+    round_up_configuration:
+      type: object
+      required:
+      - uuid
+      - cardholder_card_uuid
+      - distributor_card_uuid
+      - status
+      - mode
+      - collected_to_date_cents
+      - destination_account_uuid
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        cardholder_card_uuid:
+          type: string
+          format: uuid
+        distributor_card_uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - active
+          - disabled
+        mode:
+          type: string
+          enum:
+          - to_next_dollar
+          - to_next_five
+          - custom
+        custom_increment_cents:
+          type: integer
+          nullable: true
+        collection_cap_cents:
+          type: integer
+          nullable: true
+        collected_to_date_cents:
+          type: integer
+        destination_account_uuid:
+          type: string
+          description: Opaque accounting position UUID that collects the rounded-up
+            funds.
+        mcc_scope:
+          "$ref": "#/components/schemas/round_up_mcc_scope"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    round_up_configuration_create_request:
+      type: object
+      required:
+      - round_up_configuration
+      properties:
+        round_up_configuration:
+          type: object
+          required:
+          - mode
+          - destination_account_uuid
+          properties:
+            mode:
+              type: string
+              enum:
+              - to_next_dollar
+              - to_next_five
+              - custom
+            custom_increment_cents:
+              type: integer
+              nullable: true
+              description: Required when mode is +custom+.
+            collection_cap_cents:
+              type: integer
+              nullable: true
+            destination_account_uuid:
+              type: string
+            mcc_scope:
+              "$ref": "#/components/schemas/round_up_mcc_scope"
+    round_up_configuration_update_request:
+      type: object
+      required:
+      - round_up_configuration
+      properties:
+        round_up_configuration:
+          type: object
+          description: Any subset of the mutable configuration attributes.
+          properties:
+            status:
+              type: string
+              enum:
+              - active
+              - disabled
+            mode:
+              type: string
+              enum:
+              - to_next_dollar
+              - to_next_five
+              - custom
+            custom_increment_cents:
+              type: integer
+              nullable: true
+            collection_cap_cents:
+              type: integer
+              nullable: true
+            destination_account_uuid:
+              type: string
+            mcc_scope:
+              "$ref": "#/components/schemas/round_up_mcc_scope"
+    round_up_setting:
+      type: object
+      required:
+      - distributor_card_uuid
+      - status
+      - fee_percentage
+      properties:
+        distributor_card_uuid:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+        fee_percentage:
+          type: string
+          description: mCards fee as a percentage (decimal string, e.g. "5.0").
+        revenue_account_uuid:
+          type: string
+          nullable: true
+          description: Opaque accounting position UUID that collects mCards fees.
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    round_up_setting_update_request:
+      type: object
+      required:
+      - round_up_setting
+      properties:
+        round_up_setting:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+              - active
+              - inactive
+            fee_percentage:
+              type: string
+            revenue_account_uuid:
+              type: string
+              nullable: true
+    round_up_event_payment_account:
+      type: object
+      description: A funding source (payment account) that funded part of the round-up.
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          nullable: true
+        amount_cents:
+          type: integer
+    round_up_event:
+      type: object
+      description: A single round-up applied to one transaction from one configuration
+        (RU-4). Created at clearing whether it succeeds or fails.
+      required:
+      - uuid
+      - card_transaction_uuid
+      - round_up_configuration_uuid
+      - status
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        card_transaction_uuid:
+          type: string
+          format: uuid
+        round_up_configuration_uuid:
+          type: string
+          format: uuid
+          nullable: true
+        original_amount_cents:
+          type: integer
+        rounded_amount_cents:
+          type: integer
+        round_up_amount_cents:
+          type: integer
+        fee_percentage_snapshot:
+          type: string
+          nullable: true
+          description: Fee % captured at clearing time (not retroactively changed).
+        fee_cents:
+          type: integer
+        net_destination_cents:
+          type: integer
+        destination_account_uuid:
+          type: string
+        revenue_account_uuid:
+          type: string
+          nullable: true
+        payment_accounts:
+          type: array
+          items:
+            "$ref": "#/components/schemas/round_up_event_payment_account"
+        status:
+          type: string
+          enum:
+          - pending
+          - held
+          - paid_out
+          - failed
+          - reversed
+          - cancelled
+        failure_reason:
+          type: string
+          nullable: true
+          description: Populated only when status is +failed+.
+          enum:
+          - insufficient_funds
+          - incremental_auth_declined
+          - cap_exhausted
+          - config_disabled
+          - distributor_card_inactive
+        created_at:
+          type: string
+          format: date-time
+servers:
+- url: https://uat-us.mcards.com
+  variables:
+    defaultHost:
+      default: https://uat-us.mcards.com
+paths:
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/disable":
+    put:
+      summary: Disable (deactivate) a card
+      description: Deactivates a card belonging to the given cardholder. Both the
+        cardholder and card are resolved through AccessControl scoping — out-of-scope
+        UUIDs return 404.
+      tags:
+      - Card Status
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder
+        schema:
+          type: string
+      - name: card_uuid
+        in: path
+        required: true
+        description: UUID of the card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: disables card
+          content:
+            application/json:
+              examples:
+                example_key:
+                  value:
+                    uuid: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+                    status: inactive
+                    disabled: true
+        '404':
+          description: not found — cardholder out of scope
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/enable":
+    put:
+      summary: Enable (activate) a card
+      description: Activates a card belonging to the given cardholder. Both the cardholder
+        and card are resolved through AccessControl scoping — out-of-scope UUIDs return
+        404.
+      tags:
+      - Card Status
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder
+        schema:
+          type: string
+      - name: card_uuid
+        in: path
+        required: true
+        description: UUID of the card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: enables card
+          content:
+            application/json:
+              examples:
+                example_key:
+                  value:
+                    uuid: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+                    status: active
+                    disabled: false
+        '404':
+          description: not found — cardholder out of scope
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/cardholders":
+    get:
+      summary: List cardholders
+      tags:
+      - Cardholders
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page
+        schema:
+          default: 40
+          minimum: 1
+          maximum: 100
+          type: integer
+      - name: search
+        in: query
+        required: false
+        description: Substring match on given_name/family_name, exact match on email
+          when the value contains "@", or exact match on phone number (E.164 like
+          +16478036825, or local 10-digit like 6478036825) when the value is digits
+          only.
+        schema:
+          type: string
+      - name: distributor_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_card_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: marketer_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        description: Cardholder status (inactive/active/removed).
+        schema:
+          type: string
+          enum:
+          - inactive
+          - active
+          - removed
+      - name: joined_from
+        in: query
+        required: false
+        description: Cardholders with users.created_at >= this datetime.
+        schema:
+          type: string
+          format: date-time
+      - name: joined_to
+        in: query
+        required: false
+        description: Cardholders with users.created_at <= this datetime.
+        schema:
+          type: string
+          format: date-time
+      - name: location_uuid
+        in: query
+        required: false
+        description: Limit to cardholders who transacted at this location.
+        schema:
+          type: string
+          format: uuid
+      - name: include_stats
+        in: query
+        required: false
+        description: When true, each row includes a stats block.
+        schema:
+          type: boolean
+          default: false
+      - name: sort
+        in: query
+        required: false
+        description: Comma-separated sort keys (created_at, updated_at, last_name,
+          first_name). Prefix with "-" for desc.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: treats input with non-digit chars as a name search, not phone
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cardholders:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/cardholder"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - cardholders
+                - pagination
+        '400':
+          description: rejects with GenericError
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      description: Returns cardholders accessible to the authenticated Developer Partner.
+        Each row embeds a cardholder_cards array covering every card the caller can
+        access for that cardholder. Supports filtering by distributor_uuid, marketer_uuid,
+        distributor_card_uuid, status, joined_from/joined_to, location_uuid, and a
+        free-text search on name/email. When include_stats=true each row also gets
+        a stats block (total_spend, total_transactions, active_cards_count, last_transaction_at).
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/locations":
+    get:
+      summary: List distinct locations a cardholder has transacted at
+      description: Returns the set of distinct locations whose terminals processed
+        any transaction for this cardholder under the caller's accessible cards. The
+        cardholder is taken from the path; an unknown or out-of-scope UUID returns
+        404.
+      tags:
+      - Cardholders
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder.
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: never surfaces out-of-scope locations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  locations:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/location_summary"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - locations
+                - pagination
+        '404':
+          description: returns 404 (no existence leak)
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/cardholders/{cardholder_uuid}":
+    get:
+      summary: Show a single cardholder
+      description: Returns a single cardholder by UUID; out-of-scope or unknown UUIDs
+        return 404. Response shape mirrors a single cardholders row from the index,
+        including the cardholder_cards array. Supports ?include=stats,locations,recent_transactions
+        to fold related data into the detail response.
+      tags:
+      - Cardholders
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder
+        schema:
+          type: string
+      - name: include_stats
+        in: query
+        required: false
+        description: When true, the response embeds a stats block.
+        schema:
+          type: boolean
+          default: false
+      - name: include
+        in: query
+        required: false
+        description: 'Comma-separated list of related data to embed: stats, locations,
+          recent_transactions.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: does not embed stats, locations, or recent_transactions by
+            default
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/cardholder"
+        '404':
+          description: returns 404 (no existence leak)
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    patch:
+      summary: Update a cardholder's profile
+      description: Partially updates an existing cardholder's profile (name, email,
+        and postal address) and returns the same resource shape as the show endpoint.
+        Requires the write:users scope. Phone changes are not supported in v1. Out-of-scope
+        or unknown UUIDs return 404. Only the fields present in the request body are
+        modified; supplying any address field requires the full address block.
+      tags:
+      - Cardholders
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - cardholder
+              properties:
+                cardholder:
+                  type: object
+                  properties:
+                    first_name:
+                      type: string
+                    last_name:
+                      type: string
+                    email:
+                      type: string
+                    address_line_1:
+                      type: string
+                    address_line_2:
+                      type: string
+                    city:
+                      type: string
+                    state:
+                      type: string
+                    postcode:
+                      type: string
+                    country:
+                      type: string
+      responses:
+        '200':
+          description: returns the updated cardholder
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/cardholder"
+        '404':
+          description: returns 404 (no existence leak)
+        '422':
+          description: validation failed
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/stats/overview":
+    get:
+      summary: Per-cardholder overview stats
+      description: Period-windowed KPIs (total_spend, total_transactions, avg_transaction_amount,
+        last_transaction_at, plus growth deltas) for a single cardholder. Out-of-scope
+        or unknown UUIDs return 404.
+      tags:
+      - Cardholders
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder
+        schema:
+          type: string
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Optional distributor UUID. When supplied, totals are narrowed
+          to that distributor's cards only; otherwise aggregates span every distributor
+          card the caller can access.
+        schema:
+          type: string
+          format: uuid
+      - name: period
+        in: query
+        required: false
+        description: Time period for stats aggregation
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          - all
+          default: month
+      responses:
+        '200':
+          description: aggregates across every accessible distributor
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  overview:
+                    "$ref": "#/components/schemas/cardholder_overview"
+                required:
+                - overview
+        '404':
+          description: returns 404 (no existence leak)
+        '400':
+          description: rejects with GenericError
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/stats/spend_categories":
+    get:
+      summary: Per-cardholder spend by category
+      description: Friendly spend-category breakdown for a single cardholder over
+        the supplied period. MCC codes are mapped to friendly category names (shared
+        with the per-distributor-card stats endpoint).
+      tags:
+      - Cardholders
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder
+        schema:
+          type: string
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Optional distributor UUID. When supplied, totals are narrowed
+          to that distributor's cards only; otherwise aggregates span every distributor
+          card the caller can access.
+        schema:
+          type: string
+          format: uuid
+      - name: period
+        in: query
+        required: false
+        description: Time period for stats aggregation
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          - all
+          default: month
+      responses:
+        '200':
+          description: aggregates only that distributor cards
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spend_categories:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/spend_category_bucket"
+                required:
+                - spend_categories
+        '404':
+          description: returns 404 (no existence leak)
+        '400':
+          description: rejects with GenericError
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/stats/spending_trend":
+    get:
+      summary: Per-cardholder spending trend
+      description: Monthly time series of total_spend / transaction_count for a single
+        cardholder over a configurable months lookback (default 6, max 24). Buckets
+        are contiguous YYYY-MM keys; months with no transactions appear with zeroed
+        values.
+      tags:
+      - Cardholders
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder
+        schema:
+          type: string
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Optional distributor UUID. When supplied, buckets are narrowed
+          to that distributor's cards only; otherwise aggregates span every distributor
+          card the caller can access.
+        schema:
+          type: string
+          format: uuid
+      - name: months
+        in: query
+        required: false
+        description: How many months of history to include (default 6, max 24)
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 24
+          default: 6
+      responses:
+        '200':
+          description: returns 4 buckets (3 lookback + current month)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spending_trend:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/cardholder_spending_trend_bucket"
+                required:
+                - spending_trend
+        '404':
+          description: returns 404 (no existence leak)
+        '400':
+          description: rejects with GenericError
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/transactions":
+    get:
+      summary: List transactions for a cardholder
+      description: Per-cardholder narrowing of the transactions index. The cardholder
+        is taken from the path and resolved through the caller's accessible scope
+        - 404 on an unknown or out-of-scope UUID.
+      tags:
+      - Cardholders
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder.
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: marketer_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_card_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: location_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: mcc
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: merchant_category
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        description: 'Comma-separated sort keys. Prefix with - for descending. Allowed
+          keys: created_at, total_amount'
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: sorted descending by total_amount
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactions:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/transaction_response"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - transactions
+                - pagination
+        '404':
+          description: returns 404 (no existence leak)
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/dashboard/distributed":
+    get:
+      summary: Windowed total distributed (flat route)
+      description: Returns aggregated total distributed amount and transfer count
+        within a date range. Optionally scoped to a single distributor via ?distributor_uuid=
+        query param.
+      tags:
+      - Dashboard
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: UUID of the distributor (optional filter)
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: true
+        description: Start date (ISO 8601, e.g. 2026-05-07)
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: true
+        description: End date (ISO 8601, e.g. 2026-05-14)
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns results for a single day
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distributed:
+                    type: object
+                    properties:
+                      total_amount:
+                        type: number
+                      transfer_count:
+                        type: integer
+                      from:
+                        type: string
+                      to:
+                        type: string
+                    required:
+                    - total_amount
+                    - transfer_count
+                    - from
+                    - to
+                required:
+                - distributed
+        '400':
+          description: Rejects far-future to date
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributors/{distributor_uuid}/dashboard/distributed":
+    get:
+      summary: Windowed total distributed (nested route — backward compatible)
+      description: Backward-compatible nested route alias for the flat dashboard/distributed
+        endpoint.
+      tags:
+      - Dashboard
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: path
+        required: true
+        description: UUID of the distributor
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: true
+        description: Start date (ISO 8601, e.g. 2026-05-07)
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: true
+        description: End date (ISO 8601, e.g. 2026-05-14)
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns totals via backward-compatible nested path
+        '404':
+          description: not found
+  "/api/distributors/v1/dashboard/recent_activity":
+    get:
+      summary: Recent activity feed (flat route)
+      description: Returns recent activity feed. When distributor_uuid is omitted,
+        aggregates across all accessible distributors.
+      tags:
+      - Dashboard
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Optional UUID of the distributor to scope to
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Aggregates activity across all accessible distributors
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recent_activity:
+                    type: array
+                    items:
+                      type: object
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      per_page:
+                        type: integer
+                      count:
+                        type: integer
+                      total_count:
+                        type: integer
+                required:
+                - recent_activity
+                - pagination
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/dashboard/stats":
+    get:
+      summary: Dashboard statistics (flat route)
+      description: Returns aggregate dashboard statistics. When distributor_uuid is
+        omitted, aggregates across all accessible distributors.
+      tags:
+      - Dashboard
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Optional UUID of the distributor to scope to
+        schema:
+          type: string
+      - name: period
+        in: query
+        type: string
+        required: false
+        description: Time period for stats aggregation
+        schema:
+          type: string
+          enum:
+          - all
+          - day
+          - week
+          - month
+          - year
+          default: all
+      responses:
+        '200':
+          description: Aggregates stats across all accessible distributors
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dashboard_stats:
+                    type: object
+                    properties:
+                      total_cards:
+                        type: integer
+                      total_cardholders:
+                        type: integer
+                      total_campaigns:
+                        type: integer
+                      active_campaigns:
+                        type: integer
+                      total_budget:
+                        type: number
+                      redeemed_budget:
+                        type: number
+                      cards_delivered_count:
+                        type: integer
+                      total_activated:
+                        type: integer
+                      operations_account:
+                        type: object
+                      period:
+                        type: string
+                required:
+                - dashboard_stats
+        '404':
+          description: not found
+        '400':
+          description: rejects with GenericError (unsupported period)
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributors/{distributor_uuid}/dashboard/recent_activity":
+    get:
+      summary: Recent activity feed
+      description: Returns recent activity for a distributor with pagination.
+      tags:
+      - Dashboard
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: path
+        required: true
+        description: UUID of the distributor
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Returns recent activity with per_page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recent_activity:
+                    type: array
+                    items:
+                      type: object
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      per_page:
+                        type: integer
+                      count:
+                        type: integer
+                      total_count:
+                        type: integer
+                required:
+                - recent_activity
+                - pagination
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributors/{distributor_uuid}/dashboard/stats":
+    get:
+      summary: Dashboard statistics
+      description: Returns aggregate dashboard statistics for a distributor.
+      tags:
+      - Dashboard
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: path
+        required: true
+        description: UUID of the distributor
+        schema:
+          type: string
+      - name: period
+        in: query
+        type: string
+        required: false
+        description: Time period for stats aggregation
+        schema:
+          type: string
+          enum:
+          - all
+          - day
+          - week
+          - month
+          - year
+          default: all
+      - name: from
+        in: query
+        type: string
+        required: false
+        description: ISO-8601 start of the date range (inclusive)
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        type: string
+        required: false
+        description: ISO-8601 end of the date range (inclusive)
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: from/to take precedence over period
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dashboard_stats:
+                    type: object
+                    properties:
+                      total_cards:
+                        type: integer
+                      total_cardholders:
+                        type: integer
+                      total_campaigns:
+                        type: integer
+                      active_campaigns:
+                        type: integer
+                      total_budget:
+                        type: number
+                      redeemed_budget:
+                        type: number
+                      cards_delivered_count:
+                        type: integer
+                      total_activated:
+                        type: integer
+                      operations_account:
+                        type: object
+                      period:
+                        type: string
+                required:
+                - dashboard_stats
+        '400':
+          description: rejects with GenericError (unsupported period)
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/dashboard/top_locations":
+    get:
+      summary: Top locations by spend or transaction count
+      description: Returns the top N locations ranked by total spend or transaction
+        count within a date window. Supports period vocabulary, arbitrary from/to
+        date ranges, and optional distributor/distributor_card scoping. Grouped by
+        physical location (multiple terminals at the same location are merged).
+      tags:
+      - Dashboard
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor (Marketer UUID).
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_card_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor card UUID.
+        schema:
+          type: string
+          format: uuid
+      - name: period
+        in: query
+        required: false
+        description: Time window vocabulary.
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          - all
+          default: month
+      - name: from
+        in: query
+        required: false
+        description: Start date (YYYY-MM-DD). Takes precedence over period.
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: End date (YYYY-MM-DD). Takes precedence over period.
+        schema:
+          type: string
+          format: date
+      - name: limit
+        in: query
+        required: false
+        description: Number of locations to return (default 10, max 100).
+        schema:
+          type: integer
+          default: 10
+          minimum: 1
+          maximum: 100
+      - name: order_by
+        in: query
+        required: false
+        description: 'Sort criterion: spend (default) or count.'
+        schema:
+          type: string
+          enum:
+          - spend
+          - count
+          default: spend
+      responses:
+        '200':
+          description: counts distinct cardholders at a location
+        '403':
+          description: rejects requests without transaction read permission
+        '400':
+          description: rejects unknown period
+  "/api/distributors/v1/dashboard/transactions_summary":
+    get:
+      summary: Windowed transactions summary
+      description: Returns aggregate transaction KPIs (total_amount, transaction_count,
+        distinct_cardholder_count) over a configurable time window. Supports period
+        vocabulary (day/week/month/quarter/year/all) and arbitrary from/to date ranges.
+        When both are provided, from/to takes precedence.
+      tags:
+      - Dashboard
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor (Marketer UUID).
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_card_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor card (MarketerCard UUID).
+        schema:
+          type: string
+          format: uuid
+      - name: period
+        in: query
+        required: false
+        description: Time window for aggregates.
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          - all
+          default: all
+      - name: from
+        in: query
+        required: false
+        description: Start date (YYYY-MM-DD). Takes precedence over period.
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: End date (YYYY-MM-DD). Takes precedence over period.
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: aggregates across all accessible distributors
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  summary:
+                    type: object
+                    properties:
+                      total_amount:
+                        type: number
+                      currency:
+                        type: string
+                      transaction_count:
+                        type: integer
+                      distinct_cardholder_count:
+                        type: integer
+                    required:
+                    - total_amount
+                    - currency
+                    - transaction_count
+                    - distinct_cardholder_count
+                  window:
+                    type: object
+                    properties:
+                      from:
+                        type: string
+                        nullable: true
+                      to:
+                        type: string
+                        nullable: true
+                required:
+                - summary
+                - window
+        '400':
+          description: rejects unknown period
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/cardholder_growth":
+    get:
+      summary: Cardholder growth
+      description: Time-series cardholder growth data for charts. Uses the months
+        query parameter (integer, default 6) to control the lookback window — not
+        the period enum used by the overview and spend_categories endpoints.
+      tags:
+      - Dashboard Stats
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: months
+        in: query
+        required: false
+        description: How many months of history to include (default 6). Not the period
+          enum used by overview/spend_categories.
+        schema:
+          type: integer
+          default: 6
+      responses:
+        '200':
+          description: cardholder growth filtered by months
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cardholder_growth:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        period:
+                          type: string
+                        total_cardholders:
+                          type: integer
+                        new_cardholders:
+                          type: integer
+                required:
+                - cardholder_growth
+        '404':
+          description: distributor card not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/overview":
+    get:
+      summary: Dashboard overview stats
+      description: Pre-aggregated KPI dashboard statistics for a distributor card.
+      tags:
+      - Dashboard Stats
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: period
+        in: query
+        required: false
+        description: Time period for stats aggregation
+        schema:
+          type: string
+          enum:
+          - all
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          default: month
+      - name: from
+        in: query
+        type: string
+        required: false
+        description: ISO-8601 start of the date range (inclusive)
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        type: string
+        required: false
+        description: ISO-8601 end of the date range (inclusive)
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: from/to take precedence over period
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  overview:
+                    type: object
+                    properties:
+                      total_spend:
+                        type: number
+                      total_spend_growth_pct:
+                        type: number
+                      total_cardholders:
+                        type: integer
+                      new_cardholders_this_period:
+                        type: integer
+                      total_transactions:
+                        type: integer
+                      avg_transactions_per_cardholder:
+                        type: number
+                      avg_transaction_amount:
+                        type: number
+                      avg_transaction_change:
+                        type: number
+                      spend_per_cardholder:
+                        type: number
+                      activation_rate:
+                        type: number
+                      activation_rate_change:
+                        type: number
+                      period:
+                        type: string
+                required:
+                - overview
+        '400':
+          description: rejects unknown period
+        '404':
+          description: distributor card not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/revenue_trend":
+    get:
+      summary: Revenue trend
+      description: Time-series revenue data for charts. Uses the months query parameter
+        (integer, default 6) to control the lookback window — not the period enum
+        used by the overview and spend_categories endpoints.
+      tags:
+      - Dashboard Stats
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: months
+        in: query
+        required: false
+        description: How many months of history to include (default 6). Not the period
+          enum used by overview/spend_categories.
+        schema:
+          type: integer
+          default: 6
+      responses:
+        '200':
+          description: revenue trend filtered by months
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revenue_trend:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        period:
+                          type: string
+                        total_amount:
+                          type: number
+                        transaction_count:
+                          type: integer
+                required:
+                - revenue_trend
+        '404':
+          description: distributor card not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/spend_categories":
+    get:
+      summary: Spend by category
+      description: Spend breakdown by merchant category.
+      tags:
+      - Dashboard Stats
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: period
+        in: query
+        required: false
+        description: Time period for stats aggregation
+        schema:
+          type: string
+          enum:
+          - all
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          default: month
+      - name: from
+        in: query
+        type: string
+        required: false
+        description: ISO-8601 start of the date range (inclusive)
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        type: string
+        required: false
+        description: ISO-8601 end of the date range (inclusive)
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Returns spend categories windowed from the given start
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spend_categories:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        category:
+                          type: string
+                        total_spend:
+                          type: number
+                        transaction_count:
+                          type: integer
+                        percentage:
+                          type: number
+                required:
+                - spend_categories
+        '400':
+          description: rejects unknown period
+        '404':
+          description: distributor card not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}/campaign_items":
+    post:
+      summary: Create campaign items (bare-array body)
+      description: Creates 1..500 campaign items under a card campaign. The request
+        body is a bare JSON array (no wrapper). The response returns the newly-created
+        items.
+      tags:
+      - Campaign Items
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: card_campaign_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: accepts zero alongside a positive mcash_amount
+        '422':
+          description: rejects the whole batch and persists nothing
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items:
+                type: object
+                required:
+                - first_name
+                - last_name
+                - phone
+                properties:
+                  first_name:
+                    type: string
+                  last_name:
+                    type: string
+                  phone:
+                    type: string
+                  email:
+                    type: string
+                    format: email
+                    nullable: true
+                  mcash_amount:
+                    type: number
+                    format: float
+                    nullable: true
+                  mcards_points:
+                    type: integer
+                    nullable: true
+                  delivery_option:
+                    type: string
+                    enum:
+                    - instant
+                    - scheduled
+                  delivery_date:
+                    type: string
+                    format: date-time
+                    nullable: true
+    get:
+      summary: List campaign items for a card campaign
+      description: Returns a paginated list of the campaign's items, ordered by creation
+        time (oldest first). Default / max per_page = 40.
+      tags:
+      - Campaign Items
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: card_campaign_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 40)
+        schema:
+          default: 40
+          minimum: 1
+          maximum: 40
+          type: integer
+      responses:
+        '200':
+          description: caps per_page at 40
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns":
+    post:
+      summary: Create a card campaign
+      description: Creates a new card campaign attached to the given distributor card.
+        New campaigns are always created `published`. `location_restrictions` is optional
+        and capped at 500 entries per call.
+      tags:
+      - Card Campaigns
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Creates a campaign at the cap
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  card_campaign:
+                    "$ref": "#/components/schemas/dc_card_campaign"
+                required:
+                - card_campaign
+        '422':
+          description: unprocessable entity
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                card_campaign:
+                  type: object
+                  required:
+                  - name
+                  properties:
+                    name:
+                      type: string
+                      description: Campaign name (immutable post-create)
+                    location_restrictions:
+                      type: array
+                      maxItems: 500
+                      items:
+                        type: object
+                        properties:
+                          restriction_type:
+                            type: string
+                            example: mcc_restriction
+                          match_filter:
+                            type: string
+                            enum:
+                            - allow
+                            - disallow
+                          value:
+                            type: string
+                            example: '5411'
+    get:
+      summary: List card campaigns for a distributor card
+      description: Returns paginated card campaigns for the distributor that owns
+        the given distributor card. Campaigns are distributor-scoped on the backend,
+        so two distributor cards that belong to the same distributor will return identical
+        campaign lists under their respective paths.
+      tags:
+      - Card Campaigns
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        description: Filter by campaign status
+        schema:
+          type: string
+          enum:
+          - published
+          - unpublished
+      - name: search
+        in: query
+        required: false
+        description: Search campaigns by name (case-insensitive)
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 40)
+        schema:
+          default: 40
+          minimum: 1
+          maximum: 40
+          type: integer
+      responses:
+        '200':
+          description: Returns the same campaigns under the sibling DC
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  card_campaigns:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/dc_card_campaign"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - card_campaigns
+                - pagination
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}/location_restrictions":
+    post:
+      summary: Append location_restrictions to a card campaign
+      description: Append 1..500 location_restrictions to an existing campaign. Existing
+        restrictions are preserved; this endpoint does NOT replace or delete prior
+        entries.
+      tags:
+      - Card Campaigns
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: card_campaign_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Accepts the request at the cap
+        '422':
+          description: unprocessable entity
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - location_restrictions
+              properties:
+                location_restrictions:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required:
+                    - restriction_type
+                    - value
+                    properties:
+                      restriction_type:
+                        type: string
+                        example: mcc_restriction
+                      match_filter:
+                        type: string
+                        enum:
+                        - allow
+                        - disallow
+                      value:
+                        type: string
+                        example: '5411'
+    get:
+      summary: List location_restrictions for a card campaign
+      description: Returns a paginated list of the campaign's location_restrictions,
+        ordered by creation time (oldest first). Default and max per_page = 40.
+      tags:
+      - Card Campaigns
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: card_campaign_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 40)
+        schema:
+          default: 40
+          minimum: 1
+          maximum: 40
+          type: integer
+      responses:
+        '200':
+          description: caps per_page at 40
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}":
+    get:
+      summary: Get a card campaign
+      description: Returns a single card campaign by UUID. The campaign must belong
+        to the same distributor that owns the given distributor card.
+      tags:
+      - Card Campaigns
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: card_campaign_uuid
+        in: path
+        required: true
+        description: UUID of the card campaign
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns the campaign
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  card_campaign:
+                    "$ref": "#/components/schemas/dc_card_campaign"
+                required:
+                - card_campaign
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    put:
+      summary: Update a card campaign (status toggle)
+      description: Updates the status of a card campaign. Only `status` is accepted;
+        any other field in the body results in 422. The `name` field is immutable
+        post-create.
+      tags:
+      - Card Campaigns
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: card_campaign_uuid
+        in: path
+        required: true
+        description: UUID of the card campaign
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Updates the status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  card_campaign:
+                    "$ref": "#/components/schemas/dc_card_campaign"
+                required:
+                - card_campaign
+        '422':
+          description: rejected — deleted is an internal status and cannot be set
+            via API
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        source:
+                          type: object
+                          properties:
+                            parameter:
+                              type: string
+                        detail:
+                          type: string
+                        status:
+                          type: string
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - card_campaign
+              properties:
+                card_campaign:
+                  type: object
+                  required:
+                  - status
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                      - published
+                      - unpublished
+  "/api/distributors/v1/distributor_cards":
+    get:
+      summary: List distributor cards
+      description: Returns all distributor cards under a distributor, including styling,
+        feature bundles, and available features.
+      tags:
+      - Distributor Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: list of distributor cards with page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distributor_cards:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/distributor_card"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - distributor_cards
+                - pagination
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/styling/mcash_icon":
+    post:
+      summary: Upload mCash currency icon
+      description: Uploads a new branded mCash currency icon for a distributor card.
+        Accepts a single multipart form part named file whose content type must be
+        image/png, image/jpeg, or image/webp and whose size must not exceed 5 MB.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: mCash icon uploaded successfully
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/mcash_icon_upload_response"
+        '400':
+          description: bad request - file exceeds size limit
+        '401':
+          description: unauthorized request
+        '404':
+          description: distributor card not found
+        '403':
+          description: forbidden - missing update:marketer_cards scope
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              "$ref": "#/components/schemas/mcash_icon_upload"
+        required: true
+        description: Raw image bytes for the mCash currency icon.
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}":
+    get:
+      summary: Get distributor card
+      description: Returns a single distributor card with styling and card_features.
+      tags:
+      - Distributor Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: distributor card details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distributor_card:
+                    "$ref": "#/components/schemas/distributor_card"
+                required:
+                - distributor_card
+        '404':
+          description: distributor card not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/styling/splash_screen_image":
+    post:
+      summary: Upload splash screen image
+      description: Uploads a new mobile-app splash screen image (login image) for
+        a distributor card. Accepts a single multipart form part named file whose
+        content type must be image/png, image/jpeg, or image/webp, whose dimensions
+        are exactly 1500x3248 pixels, and whose size must not exceed 15 MB.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: splash screen image uploaded successfully
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/splash_screen_image_response"
+        '400':
+          description: bad request - file part missing
+        '401':
+          description: unauthorized request
+        '403':
+          description: forbidden - missing update:marketer_cards scope
+        '404':
+          description: distributor card not found - out of scope
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              "$ref": "#/components/schemas/splash_screen_image_upload"
+        required: true
+        description: Raw image bytes for the splash screen image.
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/campaigns":
+    get:
+      summary: Campaign stats for a distributor card
+      description: Returns delivered_count and activated_count aggregates across the
+        distributor that owns the given distributor card. Optional from / to ISO-8601
+        timestamps filter by item created_at.
+      tags:
+      - Stats
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        description: ISO-8601 lower bound (inclusive)
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        description: ISO-8601 upper bound (inclusive)
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: forwards the period to the service as a Range
+        '400':
+          description: rejects with bad_request for invalid date
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/styling":
+    get:
+      summary: Get card styling
+      description: Returns the visual configuration (colors, gradients, images) for
+        a distributor card.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: card styling configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  styling:
+                    "$ref": "#/components/schemas/distributor_card_styling"
+                required:
+                - styling
+        '404':
+          description: distributor card not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    patch:
+      summary: Update card styling (text fields)
+      description: Updates text-field styling attributes (hex colors and mCash title)
+        for a distributor card.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: mcash_title persisted via reward currency
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  styling:
+                    "$ref": "#/components/schemas/distributor_card_styling"
+                required:
+                - styling
+        '400':
+          description: unknown field
+        '404':
+          description: cross-distributor write is blocked
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/distributor_card_styling"
+  "/api/distributors/v1/distributors":
+    get:
+      summary: Get distributors
+      description: Returns paginated distributors associated with the developer partner.
+      tags:
+      - Distributors
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Returns distributors with page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distributors:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/distributor"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - distributors
+                - pagination
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributors/{distributor_uuid}":
+    get:
+      summary: Get a distributor
+      description: Returns a single distributor by UUID.
+      tags:
+      - Distributors
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: path
+        required: true
+        description: UUID of the distributor
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns distributor
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distributor_uuid:
+                    type: string
+                  distributor_name:
+                    type: string
+                  distributor_operations_account:
+                    "$ref": "#/components/schemas/operations_account"
+                required:
+                - distributor_uuid
+                - distributor_name
+                - distributor_operations_account
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/features":
+    get:
+      summary: List features (catalog)
+      description: Returns a paginated list of active features across all accessible
+        marketers.
+      tags:
+      - Feature Catalog
+      security:
+      - Authorization: []
+      parameters:
+      - name: unrestricted_only
+        in: query
+        required: false
+        description: When true, restricts results to unrestricted features.
+        schema:
+          type: boolean
+      - name: category
+        in: query
+        required: false
+        description: Filter by category
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        description: Free-text search on display_title
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: paginated results
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - features
+                - pagination
+                properties:
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - feature_uuid
+                      - display_title
+                      - unrestricted
+                      properties:
+                        feature_uuid:
+                          type: string
+                        display_title:
+                          type: string
+                        display_subtitle:
+                          type: string
+                          nullable: true
+                        category:
+                          type: string
+                          nullable: true
+                        unrestricted:
+                          type: boolean
+                        display_icon_url:
+                          type: string
+                          nullable: true
+                        display_icon_bg_color:
+                          type: string
+                          nullable: true
+                  pagination:
+                    type: object
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/features/{feature_uuid}":
+    get:
+      summary: Feature detail (catalog)
+      description: Returns an extended feature tile for a single feature. Adds display_description
+        and banner_images[].
+      tags:
+      - Feature Catalog
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        description: UUID of the feature
+        schema:
+          type: string
+      responses:
+        '200':
+          description: restricted feature is visible in catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - feature
+                properties:
+                  feature:
+                    type: object
+                    required:
+                    - feature_uuid
+                    - display_title
+                    - unrestricted
+                    properties:
+                      feature_uuid:
+                        type: string
+                        format: uuid
+                      display_title:
+                        type: string
+                      display_subtitle:
+                        type: string
+                        nullable: true
+                      display_description:
+                        type: string
+                        nullable: true
+                      category:
+                        type: string
+                        nullable: true
+                      unrestricted:
+                        type: boolean
+                      display_icon_url:
+                        type: string
+                        format: uri
+                        nullable: true
+                      display_icon_bg_color:
+                        type: string
+                        nullable: true
+                      banner_images:
+                        type: array
+                        items:
+                          type: string
+                          format: uri
+        '404':
+          description: out-of-scope feature not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/features":
+    post:
+      summary: Bulk-add features to a card
+      description: Transactional bulk add of features to a distributor card bundle.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: idempotent — returns existing bundle
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - feature
+                      - bundled_feature
+                      properties:
+                        feature:
+                          type: object
+                        bundled_feature:
+                          type: object
+                          nullable: true
+        '422':
+          description: feature_inactive error
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                feature_uuids:
+                  type: array
+                  items:
+                    type: string
+                bundled:
+                  type: boolean
+    get:
+      summary: List per-card features
+      description: Returns card_feature[] for a distributor card.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: filter
+        in: query
+        required: false
+        description: Filter mode
+        schema:
+          type: string
+      - name: category
+        in: query
+        required: false
+        description: Filter by category
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        description: Free-text search
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: filtered by search
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - card_features
+                - pagination
+                properties:
+                  card_features:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - feature
+                      - bundled_feature
+                      properties:
+                        feature:
+                          type: object
+                        bundled_feature:
+                          type: object
+                          nullable: true
+                  pagination:
+                    type: object
+        '404':
+          description: distributor card not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/features/{bundled_feature_uuid}":
+    delete:
+      summary: Remove a feature bundle
+      description: Unassigns the feature from the card. The join row is destroyed
+        (returns the feature to the unassigned state), distinct from unbundling which
+        keeps the row as assigned.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bundled_feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: assigned feature removed (unassigned)
+        '404':
+          description: bundle not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    patch:
+      summary: Toggle a feature bundle between assigned and bundled
+      description: Flips a feature between assigned (inactive) and bundled (active)
+        without delete/recreate.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bundled_feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: bundle demoted to assigned
+        '404':
+          description: bundle not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bundled:
+                  type: boolean
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/features/order":
+    patch:
+      summary: Atomic reorder of card features
+      description: Reorders the card feature bundle. Index = sort_order.
+      tags:
+      - Features & Styling
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: features reordered successfully
+        '422':
+          description: ordering_duplicate_entry error
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bundled_feature_uuids:
+                  type: array
+                  items:
+                    type: string
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/issue_card":
+    post:
+      summary: Issue a card with full cardholder PII and identity verification
+      description: Accepts full cardholder PII (name, phone, DOB, address, email)
+        and performs identity verification (OFAC/PEP, Registered Address, Prove) followed
+        by card issuance in a single call. Bypasses the SMS campaign and mobile app
+        onboarding flow.
+      tags:
+      - Issue Card
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card (card program) to issue under
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Card issued successfully
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/issue_card_success"
+        '422':
+          description: unprocessable entity - missing required fields
+        '409':
+          description: Duplicate cardholder
+        '400':
+          description: bad request - missing cardholder wrapper
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/issue_card_request"
+  "/api/distributors/v1/locations/{location_uuid}/cardholders":
+    get:
+      summary: Cardholders who transacted at a location
+      description: Distinct cardholders who have transacted at the given location,
+        enriched with per-cardholder aggregates (visit_count, last_visit_at, total_spend_at_location).
+      tags:
+      - Locations
+      security:
+      - Authorization: []
+      parameters:
+      - name: location_uuid
+        in: path
+        required: true
+        description: UUID of the location
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        in: query
+        required: false
+        description: Substring match on given_name / family_name, exact match on email
+          when the value contains "@", or exact match on phone number (E.164 like
+          +16478036825, or local 10-digit like 6478036825) when the value is digits
+          only.
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: no cardholders when no transactions fall in the window
+        '404':
+          description: out-of-scope location 404s opaquely
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/locations":
+    get:
+      summary: List locations
+      description: Returns paginated locations the authenticated Developer Partner
+        has access to. Supports search, mcc/merchant_category, and the usual cross-cut
+        entity + date-range filters.
+      tags:
+      - Locations
+      security:
+      - Authorization: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        description: Substring match on location name
+        schema:
+          type: string
+      - name: mcc
+        in: query
+        required: false
+        description: Narrow to locations whose terminals match this MCC
+        schema:
+          type: string
+      - name: merchant_category
+        in: query
+        required: false
+        description: Narrow to a friendly merchant category key
+        schema:
+          type: string
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor (Marketer) UUID
+        schema:
+          type: string
+          format: uuid
+      - name: marketer_uuid
+        in: query
+        required: false
+        description: Narrow to a single business UUID
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_card_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor card UUID
+        schema:
+          type: string
+          format: uuid
+      - name: cardholder_uuid
+        in: query
+        required: false
+        description: Narrow to a single cardholder UUID
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: false
+        description: Start timestamp (ISO 8601)
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        description: End timestamp (ISO 8601)
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        description: 'Whitelisted sort key: name or created_at'
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: scoped away from locations the DP does not own
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  locations:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/location"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - locations
+                - pagination
+        '400':
+          description: bad request for unknown merchant category
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/locations/{location_uuid}":
+    get:
+      summary: Show a location
+      description: Enriched single-location detail — base location fields plus merchant_categories[],
+        terminals_count, and a terminals_preview[] slice. Out-of-scope UUIDs return
+        404.
+      tags:
+      - Locations
+      security:
+      - Authorization: []
+      parameters:
+      - name: location_uuid
+        in: path
+        required: true
+        description: UUID of the location
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: enriched location detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  location:
+                    "$ref": "#/components/schemas/location_detail"
+                required:
+                - location
+        '404':
+          description: not found for out-of-scope locations
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/locations/{location_uuid}/stats/overview":
+    get:
+      summary: Per-location overview stats
+      description: Aggregates for a single location. Out-of-scope UUIDs return 404.
+      tags:
+      - Location Stats
+      security:
+      - Authorization: []
+      parameters:
+      - name: location_uuid
+        in: path
+        required: true
+        description: UUID of the location
+        schema:
+          type: string
+          format: uuid
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          - all
+      responses:
+        '200':
+          description: location overview stats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_volume:
+                    type: number
+                  total_transactions:
+                    type: integer
+                  total_cardholders:
+                    type: integer
+                  avg_transaction_amount:
+                    type: number
+                  visit_frequency:
+                    type: number
+                  last_transaction_at:
+                    type: string
+                    nullable: true
+        '400':
+          description: bad request
+        '404':
+          description: not found for out-of-scope locations
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/locations/{location_uuid}/stats/top_categories":
+    get:
+      summary: Per-location spend by friendly category
+      description: Top friendly spend categories at a single location, ranked by total_spend
+        and windowed by the period query parameter. Uses the same aggregation pipeline
+        as the per-cardholder and per-distributor-card spend_categories endpoints.
+      tags:
+      - Location Stats
+      security:
+      - Authorization: []
+      parameters:
+      - name: location_uuid
+        in: path
+        required: true
+        description: UUID of the location
+        schema:
+          type: string
+          format: uuid
+      - name: period
+        in: query
+        required: false
+        description: Time window for the aggregation
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          - all
+          default: all
+      responses:
+        '200':
+          description: aggregates by friendly category, ranked by total_spend
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  top_categories:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/spend_category_bucket"
+                required:
+                - top_categories
+        '404':
+          description: opaque 404 — unknown or out-of-scope location
+        '400':
+          description: unknown period
+        '403':
+          description: missing permission
+  "/api/distributors/v1/locations/{location_uuid}/terminals":
+    get:
+      summary: Terminals at a single location
+      description: Paginated terminal list scoped to the given location. Out-of-scope
+        UUIDs return 404.
+      tags:
+      - Locations
+      - Terminals
+      security:
+      - Authorization: []
+      parameters:
+      - name: location_uuid
+        in: path
+        required: true
+        description: UUID of the parent location
+        schema:
+          type: string
+          format: uuid
+      - name: acquirer_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: merchant_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+          minimum: 1
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: sorted ascending by friendly name
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  terminals:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/terminal"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - terminals
+                - pagination
+        '400':
+          description: bad request
+        '404':
+          description: not found for out-of-scope locations
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/locations/{location_uuid}/transactions":
+    get:
+      summary: Transactions at a single location
+      description: The location-scoped view of the top-level transactions index. Identical
+        filter / sort / pagination surface, restricted to transactions whose terminal
+        belongs to the given location. 404 if the location UUID is out-of-scope or
+        unknown.
+      tags:
+      - Locations
+      security:
+      - Authorization: []
+      parameters:
+      - name: location_uuid
+        in: path
+        required: true
+        description: UUID of the location
+        schema:
+          type: string
+          format: uuid
+      - name: cardholder_uuid
+        in: query
+        required: false
+        description: Narrow to a single cardholder UUID
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_card_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: marketer_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: mcc
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: merchant_category
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: paginated transactions pinned to this location
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactions:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/transaction_response"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - transactions
+                - pagination
+        '404':
+          description: opaque 404
+        '403':
+          description: missing permission
+  "/api/distributors/v1/marketers":
+    get:
+      summary: List marketers
+      description: Returns paginated Marketers (Businesses) accessible to the authenticated
+        Developer Partner. Supports search (case-insensitive substring match on the
+        billing-entity name), page, per_page, and sort (created_at, updated_at, name;
+        prefix with - for descending).
+      tags:
+      - Marketers
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      - name: search
+        in: query
+        required: false
+        description: Case-insensitive substring match on the marketer name.
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        description: Comma-separated sort keys. Prefix with "-" for desc.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: returns empty list of accessible marketers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  marketers:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/marketer"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - marketers
+                - pagination
+        '400':
+          description: rejects with GenericError
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/marketers/{marketer_uuid}":
+    get:
+      summary: Get a marketer
+      description: Returns a single Marketer (Business) by UUID.
+      tags:
+      - Marketers
+      security:
+      - Authorization: []
+      parameters:
+      - name: marketer_uuid
+        in: path
+        required: true
+        description: UUID of the marketer
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns the marketer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  marketer:
+                    "$ref": "#/components/schemas/marketer"
+                required:
+                - marketer
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/merchant_categories":
+    get:
+      summary: List merchant categories
+      description: 'Returns the paginated list of friendly merchant categories and
+        their constituent MCC codes. This is reference data accessible to any authenticated
+        caller. Category ordering is stable across requests. category values are snake_case
+        API keys (e.g. food_and_dining); mccs are strings. The response uses the standard
+        { categories: [...], pagination: {...} } envelope.'
+      tags:
+      - Merchant Categories
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: respects per_page and page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/merchant_category"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - categories
+                - pagination
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/round_up_configurations":
+    parameters:
+    - name: cardholder_uuid
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: card_uuid
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      summary: List round-up configurations for a cardholder card
+      description: Returns every round-up configuration for the card. The cardholder
+        and card are resolved through AccessControl scoping — out-of-scope UUIDs 404.
+      tags:
+      - Round-Up Configurations
+      security:
+      - Authorization: []
+      responses:
+        '200':
+          description: lists configurations
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - round_up_configurations
+                properties:
+                  round_up_configurations:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/round_up_configuration"
+        '404':
+          description: not found — cardholder out of scope
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    post:
+      summary: Create a round-up configuration
+      description: Creates a configuration for the cardholder card. Ownership of the
+        destination account is validated through RoundUp::AccountingPort.
+      tags:
+      - Round-Up Configurations
+      security:
+      - Authorization: []
+      parameters: []
+      responses:
+        '201':
+          description: creates a configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - round_up_configuration
+                properties:
+                  round_up_configuration:
+                    "$ref": "#/components/schemas/round_up_configuration"
+        '422':
+          description: custom increment required
+        '409':
+          description: distributor card inactive
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/round_up_configuration_create_request"
+  "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/round_up_configurations/{uuid}":
+    parameters:
+    - name: cardholder_uuid
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: card_uuid
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: uuid
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Fetch a round-up configuration
+      tags:
+      - Round-Up Configurations
+      security:
+      - Authorization: []
+      responses:
+        '200':
+          description: returns the configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - round_up_configuration
+                properties:
+                  round_up_configuration:
+                    "$ref": "#/components/schemas/round_up_configuration"
+        '404':
+          description: not found — configuration out of scope
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    put:
+      summary: Update a round-up configuration
+      tags:
+      - Round-Up Configurations
+      security:
+      - Authorization: []
+      parameters: []
+      responses:
+        '200':
+          description: updates the configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - round_up_configuration
+                properties:
+                  round_up_configuration:
+                    "$ref": "#/components/schemas/round_up_configuration"
+        '422':
+          description: invalid mode
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/round_up_configuration_update_request"
+    delete:
+      summary: Cancel a round-up configuration
+      description: Deletes a configuration with no history; soft-disables one that
+        already has round_up_events so the audit trail is retained.
+      tags:
+      - Round-Up Configurations
+      security:
+      - Authorization: []
+      responses:
+        '204':
+          description: deletes the configuration
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/round_up_settings":
+    parameters:
+    - name: distributor_card_uuid
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Read distributor-card round-up settings
+      description: Returns the program-level round-up settings. Defaults to an active,
+        zero-fee representation when none has been persisted yet.
+      tags:
+      - Round-Up Settings
+      security:
+      - Authorization: []
+      responses:
+        '200':
+          description: returns the persisted setting
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - round_up_setting
+                properties:
+                  round_up_setting:
+                    "$ref": "#/components/schemas/round_up_setting"
+        '404':
+          description: not found — distributor card out of scope
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    put:
+      summary: Update distributor-card round-up settings
+      description: Upserts the active/inactive status, fee percentage, and revenue-account
+        UUID.
+      tags:
+      - Round-Up Settings
+      security:
+      - Authorization: []
+      parameters: []
+      responses:
+        '200':
+          description: updates settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - round_up_setting
+                properties:
+                  round_up_setting:
+                    "$ref": "#/components/schemas/round_up_setting"
+        '422':
+          description: invalid fee percentage
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/round_up_setting_update_request"
+  "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/send_card":
+    post:
+      summary: Send a card to a single recipient
+      description: Shortcut endpoint that creates a default campaign and sends a card
+        to a single recipient.
+      tags:
+      - Send Card
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Sends card with zero mcash_amount
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  campaign_item:
+                    "$ref": "#/components/schemas/campaign_item"
+                required:
+                - campaign_item
+        '400':
+          description: bad request - missing recipient wrapper
+        '422':
+          description: unprocessable entity - negative mcash_amount
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recipient:
+                  type: object
+                  required:
+                  - first_name
+                  - last_name
+                  - delivery_method
+                  properties:
+                    first_name:
+                      type: string
+                    last_name:
+                      type: string
+                    phone:
+                      type: string
+                    email:
+                      type: string
+                      format: email
+                    mcash_amount:
+                      type: number
+                      format: float
+                      minimum: 0
+                      description: mCash amount to send to the recipient. Must be
+                        greater than or equal to zero when provided.
+                    delivery_method:
+                      type: string
+                      enum:
+                      - sms
+                      - automatic_balance_update
+  "/api/distributors/v1/stats/overview":
+    get:
+      summary: Library-wide overview stats
+      description: Returns aggregate transaction and campaign KPIs across every distributor
+        / marketer accessible to the authenticated Developer Partner. Supports period,
+        distributor_uuid, and marketer_uuid filters.
+      tags:
+      - Stats
+      security:
+      - Authorization: []
+      parameters:
+      - name: period
+        in: query
+        required: false
+        description: Time window for total_* / avg_transaction_amount aggregates.
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+          - quarter
+          - year
+          - all
+          default: all
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor (Marketer UUID).
+        schema:
+          type: string
+          format: uuid
+      - name: marketer_uuid
+        in: query
+        required: false
+        description: Narrow to a single marketer (Business UUID).
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: returns stats narrowed to the distributor
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_volume:
+                    type: number
+                    format: float
+                  total_transactions:
+                    type: integer
+                  total_cardholders:
+                    type: integer
+                  active_distributor_cards_count:
+                    type: integer
+                  avg_transaction_amount:
+                    type: number
+                    format: float
+                  today_transactions:
+                    type: integer
+                  today_volume:
+                    type: number
+                    format: float
+                  active_campaigns_count:
+                    type: integer
+                  delivered_count:
+                    type: integer
+                  activated_count:
+                    type: integer
+                required:
+                - total_volume
+                - total_transactions
+                - total_cardholders
+                - active_distributor_cards_count
+                - avg_transaction_amount
+                - today_transactions
+                - today_volume
+                - active_campaigns_count
+                - delivered_count
+                - activated_count
+        '400':
+          description: rejects unknown period
+        '404':
+          description: does not leak existence of other marketers
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/terminals":
+    get:
+      summary: List terminals accessible to the caller
+      description: Paginated terminal list accessible to the caller. Filterable by
+        location, acquirer, or merchant.
+      tags:
+      - Terminals
+      security:
+      - Authorization: []
+      parameters:
+      - name: location_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: acquirer_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: merchant_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+          minimum: 1
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: out-of-scope terminals are hidden
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  terminals:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/terminal"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - terminals
+                - pagination
+        '404':
+          description: not found
+        '400':
+          description: bad request
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/terminals/{terminal_uuid}":
+    get:
+      summary: Show a single terminal
+      description: Returns a single terminal by UUID. Out-of-scope UUIDs return 404.
+      tags:
+      - Terminals
+      security:
+      - Authorization: []
+      parameters:
+      - name: terminal_uuid
+        in: path
+        required: true
+        description: UUID of the terminal
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: terminal detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  terminal:
+                    "$ref": "#/components/schemas/terminal"
+                required:
+                - terminal
+        '404':
+          description: not found for out-of-scope terminals
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/transactions":
+    get:
+      summary: List transactions
+      description: Returns paginated transactions across every distributor card the
+        authenticated Developer Partner has access to.
+      tags:
+      - Transactions
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor (Marketer) UUID
+        schema:
+          type: string
+          format: uuid
+      - name: marketer_uuid
+        in: query
+        required: false
+        description: Narrow to a single business UUID
+        schema:
+          type: string
+          format: uuid
+      - name: distributor_card_uuid
+        in: query
+        required: false
+        description: Narrow to a single distributor card UUID
+        schema:
+          type: string
+          format: uuid
+      - name: cardholder_uuid
+        in: query
+        required: false
+        description: Narrow to a single cardholder UUID
+        schema:
+          type: string
+          format: uuid
+      - name: location_uuid
+        in: query
+        required: false
+        description: Narrow to a single location UUID
+        schema:
+          type: string
+          format: uuid
+      - name: mcc
+        in: query
+        required: false
+        description: Narrow to a single MCC
+        schema:
+          type: string
+      - name: merchant_category
+        in: query
+        required: false
+        description: Narrow to a friendly merchant category
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        description: Narrow to transactions with this most-recent state
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        description: Start timestamp (ISO 8601)
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        description: End timestamp (ISO 8601)
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        description: 'Comma-separated sort keys. Prefix with - for descending. Allowed
+          keys: created_at, total_amount'
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      - name: include
+        in: query
+        required: false
+        description: Association to embed in each transaction. Currently only "round_up_events"
+          is supported; the default list omits it.
+        schema:
+          type: string
+          enum:
+          - round_up_events
+      responses:
+        '200':
+          description: scoped away from cards the DP does not own
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactions:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/transaction_response"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - transactions
+                - pagination
+        '400':
+          description: bad request for unknown merchant category
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/transactions/{transaction_uuid}/round_up_events":
+    get:
+      summary: List a transaction's round-up events
+      description: Returns the round-up events applied to a single transaction (RU-4).
+        A drill-down sub-collection of the transaction resource, scoped through the
+        authenticated Developer Partner.
+      tags:
+      - Round-Up Events
+      security:
+      - Authorization: []
+      parameters:
+      - name: transaction_uuid
+        in: path
+        required: true
+        description: UUID of the transaction
+        schema:
+          type: string
+      responses:
+        '200':
+          description: returns an empty collection
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - round_up_events
+                properties:
+                  round_up_events:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/round_up_event"
+        '404':
+          description: transaction not accessible
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/distributors/v1/transactions/{transaction_uuid}":
+    get:
+      summary: Get transaction detail
+      description: Returns a single transaction by UUID, scoped through the authenticated
+        Developer Partner.
+      tags:
+      - Transactions
+      security:
+      - Authorization: []
+      parameters:
+      - name: transaction_uuid
+        in: path
+        required: true
+        description: UUID of the transaction
+        schema:
+          type: string
+      responses:
+        '200':
+          description: embeds every applied round-up, including failures
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transaction:
+                    "$ref": "#/components/schemas/transaction_response"
+                required:
+                - transaction
+        '404':
+          description: transaction not accessible
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request

@@ -32,7 +32,7 @@ export const auditEvents = internalSchema.table(
     targetType: varchar('target_type', { length: 100 }).notNull(),
     targetId: varchar('target_id', { length: 200 }).notNull(),
     action: varchar('action', { length: 160 }).notNull(),
-    requestId: uuid('request_id').notNull(),
+    requestId: varchar('request_id', { length: 128 }).notNull(),
     beforeMetadata: jsonb('before_metadata').$type<AuditMetadata>(),
     afterMetadata: jsonb('after_metadata').$type<AuditMetadata>(),
     metadata: jsonb('metadata').$type<AuditMetadata>().notNull().default({}),

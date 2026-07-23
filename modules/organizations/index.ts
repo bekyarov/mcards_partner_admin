@@ -13,6 +13,8 @@ export {
   transferApprovalDecisions,
   transferApprovalSides,
   transferPreflightStatuses,
+  transferReconciliationComponents,
+  transferReconciliationStatuses,
 } from './domain/organization';
 export type {
   DistributorTransferStatus,
@@ -22,6 +24,8 @@ export type {
   TransferApprovalDecision,
   TransferApprovalSide,
   TransferPreflightStatus,
+  TransferReconciliationComponent,
+  TransferReconciliationStatus,
 } from './domain/organization';
 
 export {
@@ -37,16 +41,19 @@ export {
 export {
   decideDistributorTransfer,
   executeScheduledDistributorTransfer,
+  loadDistributorTransferHistory,
   loadPartnerTransferManagement,
   loadPlatformTransferManagement,
   markScheduledDistributorTransferFailed,
   overrideDistributorTransfer,
   requestDistributorTransfer,
+  resolveTransferReconciliation,
 } from './application/governance-transfers';
 export type {
   PartnerTransferManagementModel,
   PartnerTransferSummary,
   PlatformTransferManagementModel,
+  DistributorTransferHistoryModel,
 } from './application/governance-transfers';
 export type {
   GovernedDistributor,

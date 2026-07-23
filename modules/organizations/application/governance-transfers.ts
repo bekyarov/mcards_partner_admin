@@ -18,6 +18,19 @@ import {
 } from '@/modules/governance-audit';
 import { withAuthorizedRequest } from '@/modules/identity-access/application/request-context';
 import { withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
+import {
+  findCurrentPlatformMembership,
+  loadPlatformAuthorizationGrant,
+} from '@/modules/identity-access/infrastructure/db/queries';
+import {
+  distributorLaunches,
+  mCardsMappingSets,
+} from '@/modules/integrations-mcards/infrastructure/db/schema';
+import {
+  loadBlockingTransferEntitlements,
+} from '@/modules/program-config/application/entitlements';
+import { entitlementGrants } from '@/modules/program-config/infrastructure/db/schema';
+import { canonicalSha256 } from '@/platform/idempotency';
 import { claimIdempotencyKey, completeIdempotencyKey } from '@/platform/idempotency';
 import { enqueueOutboxJob } from '@/platform/jobs';
 import {
@@ -25,16 +38,21 @@ import {
   type DistributorTransferStatus,
   OrganizationInvariantError,
   type TransferApprovalSide,
+  transferReconciliationComponents,
+  type TransferReconciliationComponent,
 } from '../domain/organization';
 import {
   distributorTransfers,
   organizationRelationships,
   organizations,
   transferApprovals,
+  transferExecutionSnapshots,
   transferHistoryPolicies,
   transferPreflightChecks,
+  transferReconciliationItems,
   transferStatusEvents,
 } from '../infrastructure/db/schema';
+import { reconcileTransferOwnedState } from './transfer-reconciliation';
 
 export type PartnerTransferSummary = {
   id: string;
@@ -50,6 +68,20 @@ export type PartnerTransferSummary = {
   scheduledFor: string | null;
   sourceDecision: 'approved' | 'rejected' | 'overridden' | null;
   targetDecision: 'approved' | 'rejected' | 'overridden' | null;
+  reconciliationStatus:
+    | 'not_started'
+    | 'pending'
+    | 'resolved'
+    | 'action_required'
+    | 'failed';
+  providerWritesBlocked: boolean;
+  reconciliationItems: Array<{
+    component: string;
+    status: string;
+    blocksProviderWrites: boolean;
+    details: Record<string, unknown>;
+    lastErrorCode: string | null;
+  }>;
 };
 
 export type PartnerTransferManagementModel = {
@@ -60,8 +92,32 @@ export type PartnerTransferManagementModel = {
 };
 
 export type PlatformTransferManagementModel = {
+  canOverride: boolean;
   transfers: Array<PartnerTransferSummary & {
     failureCode: string | null;
+  }>;
+};
+
+export type DistributorTransferHistoryModel = {
+  distributorOrganizationId: string;
+  transfers: Array<{
+    id: string;
+    sourcePartnerName: string;
+    targetPartnerName: string;
+    status: DistributorTransferStatus;
+    requestedAt: string;
+    effectiveAt: string | null;
+    sourceRetainsHistoricalAccess: boolean;
+    targetReceivesFullHistory: boolean;
+    reconciliationStatus: string;
+    providerWritesBlocked: boolean;
+    events: Array<{
+      fromStatus: DistributorTransferStatus | null;
+      toStatus: DistributorTransferStatus;
+      occurredAt: string;
+      reason: string | null;
+      errorCode: string | null;
+    }>;
   }>;
 };
 
@@ -103,6 +159,8 @@ export async function loadPartnerTransferManagement(
           reason: distributorTransfers.reason,
           requestedAt: distributorTransfers.requestedAt,
           scheduledFor: distributorTransfers.scheduledFor,
+          reconciliationStatus: distributorTransfers.reconciliationStatus,
+          providerWritesBlocked: distributorTransfers.providerWritesBlocked,
         })
         .from(distributorTransfers)
         .innerJoin(
@@ -148,6 +206,17 @@ export async function loadPartnerTransferManagement(
           approval.decision,
         ])
       );
+      const reconciliationRows = rows.length
+        ? await transaction
+            .select()
+            .from(transferReconciliationItems)
+            .where(
+              inArray(
+                transferReconciliationItems.transferId,
+                rows.map(({ id }) => id)
+              )
+            )
+        : [];
       const canRequest = permissionKeys.has('partner.governance.request_transfer');
       const targetRows = canRequest
         ? await transaction
@@ -170,6 +239,15 @@ export async function loadPartnerTransferManagement(
           scheduledFor: row.scheduledFor?.toISOString() ?? null,
           sourceDecision: decisions.get(`${row.id}:source`) ?? null,
           targetDecision: decisions.get(`${row.id}:target`) ?? null,
+          reconciliationItems: reconciliationRows
+            .filter(({ transferId }) => transferId === row.id)
+            .map((item) => ({
+              component: item.component,
+              status: item.status,
+              blocksProviderWrites: item.blocksProviderWrites,
+              details: item.details,
+              lastErrorCode: item.lastErrorCode,
+            })),
         })),
         targetPartners: targetRows,
         permissions: {
@@ -177,6 +255,102 @@ export async function loadPartnerTransferManagement(
           canApprove: permissionKeys.has('partner.governance.approve_transfer'),
         },
       } satisfies PartnerTransferManagementModel;
+    }
+  );
+}
+
+export async function loadDistributorTransferHistory(
+  database: Database,
+  input: {
+    userId: string;
+    distributorOrganizationId: string;
+    requestId: string;
+  }
+) {
+  return withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.distributorOrganizationId,
+      permissionKey: 'distributor.organization.read',
+      requestId: input.requestId,
+    },
+    async ({ transaction, context }) => {
+      if (context.selectedOrganization.type !== 'distributor') {
+        throw new OrganizationInvariantError('Distributor organization required');
+      }
+      const rows = await transaction
+        .select({
+          id: distributorTransfers.id,
+          sourcePartnerName: sourcePartner.name,
+          targetPartnerName: targetPartner.name,
+          status: distributorTransfers.status,
+          requestedAt: distributorTransfers.requestedAt,
+          effectiveAt: transferHistoryPolicies.effectiveAt,
+          sourceRetainsHistoricalAccess:
+            transferHistoryPolicies.sourceRetainsHistoricalAccess,
+          targetReceivesFullHistory:
+            transferHistoryPolicies.targetReceivesFullHistory,
+          reconciliationStatus: distributorTransfers.reconciliationStatus,
+          providerWritesBlocked: distributorTransfers.providerWritesBlocked,
+        })
+        .from(distributorTransfers)
+        .innerJoin(
+          sourcePartner,
+          eq(sourcePartner.id, distributorTransfers.sourcePartnerOrganizationId)
+        )
+        .innerJoin(
+          targetPartner,
+          eq(targetPartner.id, distributorTransfers.targetPartnerOrganizationId)
+        )
+        .innerJoin(
+          transferHistoryPolicies,
+          eq(transferHistoryPolicies.transferId, distributorTransfers.id)
+        )
+        .where(
+          eq(
+            distributorTransfers.distributorOrganizationId,
+            input.distributorOrganizationId
+          )
+        )
+        .orderBy(desc(distributorTransfers.requestedAt))
+        .limit(25);
+      const events = rows.length
+        ? await transaction
+            .select({
+              transferId: transferStatusEvents.transferId,
+              fromStatus: transferStatusEvents.fromStatus,
+              toStatus: transferStatusEvents.toStatus,
+              occurredAt: transferStatusEvents.occurredAt,
+              reason: transferStatusEvents.reason,
+              errorCode: transferStatusEvents.errorCode,
+            })
+            .from(transferStatusEvents)
+            .where(
+              inArray(
+                transferStatusEvents.transferId,
+                rows.map(({ id }) => id)
+              )
+            )
+            .orderBy(transferStatusEvents.occurredAt)
+        : [];
+      return {
+        distributorOrganizationId: input.distributorOrganizationId,
+        transfers: rows.map((row) => ({
+          ...row,
+          requestedAt: row.requestedAt.toISOString(),
+          effectiveAt: row.effectiveAt?.toISOString() ?? null,
+          events: events
+            .filter(({ transferId }) => transferId === row.id)
+            .map((event) => ({
+              fromStatus: event.fromStatus,
+              toStatus: event.toStatus,
+              occurredAt: event.occurredAt.toISOString(),
+              reason: event.reason,
+              errorCode: event.errorCode,
+            })),
+        })),
+      } satisfies DistributorTransferHistoryModel;
     }
   );
 }
@@ -315,6 +489,10 @@ export async function requestDistributorTransfer(
         createdByUserId: input.userId,
         updatedByUserId: input.userId,
       });
+      const blockingEntitlements = await loadBlockingTransferEntitlements(
+        transaction,
+        { distributorOrganizationId: input.distributorOrganizationId }
+      );
       await transaction.insert(transferPreflightChecks).values([
         {
           transferId,
@@ -339,12 +517,13 @@ export async function requestDistributorTransfer(
         },
         {
           transferId,
-          checkKey: 'downstream_reconciliation',
-          status: 'warning',
-          blocking: false,
+          checkKey: 'entitlement_compatibility',
+          status: blockingEntitlements.length > 0 ? 'blocked' : 'passed',
+          blocking: true,
           details: {
-            scope: 'baseline',
-            note: 'Entitlement and integration modules must add blocking checks when connected',
+            enabledRequiresReviewFeatureKeys: blockingEntitlements.map(
+              ({ featureKey }) => featureKey
+            ),
           },
         },
       ]);
@@ -658,10 +837,21 @@ export async function loadPlatformTransferManagement(
     database,
     {
       userId: input.userId,
-      permissionKey: 'platform.governance.override_transfer',
+      permissionKey: 'platform.governance.read',
       requestId: input.requestId,
     },
     async ({ transaction }) => {
+      const platformMembership = await findCurrentPlatformMembership(
+        transaction,
+        input.userId
+      );
+      if (!platformMembership) {
+        throw new OrganizationInvariantError('Platform membership required');
+      }
+      const platformGrant = await loadPlatformAuthorizationGrant(
+        transaction,
+        platformMembership.membershipId
+      );
       const rows = await transaction
         .select({
           id: distributorTransfers.id,
@@ -676,6 +866,8 @@ export async function loadPlatformTransferManagement(
           requestedAt: distributorTransfers.requestedAt,
           scheduledFor: distributorTransfers.scheduledFor,
           failureCode: distributorTransfers.failureCode,
+          reconciliationStatus: distributorTransfers.reconciliationStatus,
+          providerWritesBlocked: distributorTransfers.providerWritesBlocked,
         })
         .from(distributorTransfers)
         .innerJoin(
@@ -708,13 +900,36 @@ export async function loadPlatformTransferManagement(
           approval.decision,
         ])
       );
+      const reconciliationRows = rows.length
+        ? await transaction
+            .select()
+            .from(transferReconciliationItems)
+            .where(
+              inArray(
+                transferReconciliationItems.transferId,
+                rows.map(({ id }) => id)
+              )
+            )
+        : [];
       return {
+        canOverride: platformGrant.permissionKeys.includes(
+          'platform.governance.override_transfer'
+        ),
         transfers: rows.map((row) => ({
           ...row,
           requestedAt: row.requestedAt.toISOString(),
           scheduledFor: row.scheduledFor?.toISOString() ?? null,
           sourceDecision: decisions.get(`${row.id}:source`) ?? null,
           targetDecision: decisions.get(`${row.id}:target`) ?? null,
+          reconciliationItems: reconciliationRows
+            .filter(({ transferId }) => transferId === row.id)
+            .map((item) => ({
+              component: item.component,
+              status: item.status,
+              blocksProviderWrites: item.blocksProviderWrites,
+              details: item.details,
+              lastErrorCode: item.lastErrorCode,
+            })),
         })),
       } satisfies PlatformTransferManagementModel;
     }
@@ -920,6 +1135,172 @@ export async function overrideDistributorTransfer(
   );
 }
 
+export async function resolveTransferReconciliation(
+  database: Database,
+  input: {
+    userId: string;
+    transferId: string;
+    component: TransferReconciliationComponent;
+    reason: string;
+    evidenceReference: string;
+    idempotencyKey: string;
+    requestId: string;
+  }
+) {
+  const reason = input.reason.trim();
+  const evidenceReference = input.evidenceReference.trim();
+  if (
+    !transferReconciliationComponents.includes(input.component)
+    || !reason
+    || reason.length > 2_000
+    || !evidenceReference
+    || evidenceReference.length > 500
+  ) {
+    throw new OrganizationInvariantError(
+      'Reconciliation closure evidence is required'
+    );
+  }
+  return withAuthorizedPlatformRequest(
+    database,
+    {
+      userId: input.userId,
+      permissionKey: 'platform.governance.override_transfer',
+      requestId: input.requestId,
+    },
+    async ({ transaction, decision }) => {
+      const claim = await claimIdempotencyKey(transaction, {
+        actorUserId: input.userId,
+        organizationId: null,
+        operation: 'governance.transfer.resolve_reconciliation',
+        key: input.idempotencyKey,
+        request: {
+          transferId: input.transferId,
+          component: input.component,
+          reason,
+          evidenceReference,
+        },
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1_000),
+      });
+      if (claim.kind === 'replay') {
+        if (claim.state !== 'completed') {
+          throw new OrganizationInvariantError(
+            'Reconciliation resolution is incomplete'
+          );
+        }
+        return claim.responseEnvelope!;
+      }
+      const transfers = await transaction
+        .select()
+        .from(distributorTransfers)
+        .where(eq(distributorTransfers.id, input.transferId))
+        .limit(1)
+        .for('update');
+      const transfer = transfers[0];
+      if (!transfer || transfer.status !== 'completed') {
+        throw new OrganizationInvariantError(
+          'Only a completed transfer can be reconciled'
+        );
+      }
+      const items = await transaction
+        .select()
+        .from(transferReconciliationItems)
+        .where(
+          and(
+            eq(transferReconciliationItems.transferId, transfer.id),
+            eq(transferReconciliationItems.component, input.component)
+          )
+        )
+        .limit(1)
+        .for('update');
+      const item = items[0];
+      if (!item) {
+        throw new OrganizationInvariantError(
+          'Transfer reconciliation item was not found'
+        );
+      }
+      const resolvedAt = new Date();
+      if (item.status !== 'resolved') {
+        await transaction
+          .update(transferReconciliationItems)
+          .set({
+            status: 'resolved',
+            blocksProviderWrites: false,
+            attemptCount: item.attemptCount + 1,
+            details: sql`${transferReconciliationItems.details} || ${{
+              closureReason: reason,
+              evidenceReference,
+              resolvedByUserId: input.userId,
+            }}::jsonb`,
+            checkedAt: resolvedAt,
+            resolvedAt,
+            lastErrorCode: null,
+          })
+          .where(
+            and(
+              eq(transferReconciliationItems.transferId, transfer.id),
+              eq(transferReconciliationItems.component, input.component)
+            )
+          );
+      }
+      const remaining = await transaction
+        .select({ component: transferReconciliationItems.component })
+        .from(transferReconciliationItems)
+        .where(
+          and(
+            eq(transferReconciliationItems.transferId, transfer.id),
+            ne(transferReconciliationItems.status, 'resolved'),
+            eq(transferReconciliationItems.blocksProviderWrites, true)
+          )
+        );
+      const reconciled = remaining.length === 0;
+      await transaction
+        .update(distributorTransfers)
+        .set({
+          reconciliationStatus: reconciled ? 'resolved' : 'action_required',
+          providerWritesBlocked: !reconciled,
+          reconciledAt: reconciled ? resolvedAt : null,
+          updatedAt: resolvedAt,
+          updatedByUserId: input.userId,
+        })
+        .where(eq(distributorTransfers.id, transfer.id));
+      await appendAuditEvent(transaction, {
+        ...auditActorFromAuthorization(input.userId, decision),
+        selectedOrganizationId: transfer.distributorOrganizationId,
+        targetType: 'transfer_reconciliation',
+        targetId: transfer.id,
+        action: 'governance.transfer_reconciliation_resolved',
+        requestId: input.requestId,
+        beforeMetadata: {
+          component: input.component,
+          status: item.status,
+        },
+        afterMetadata: {
+          component: input.component,
+          status: 'resolved',
+          reason,
+          evidenceReference,
+          transferReconciled: reconciled,
+        },
+      });
+      const response = {
+        transferId: transfer.id,
+        component: input.component,
+        status: 'resolved' as const,
+        transferReconciled: reconciled,
+      };
+      await completeIdempotencyKey(transaction, {
+        id: claim.id,
+        state: 'completed',
+        responseStatus: 200,
+        responseEnvelope: response,
+        resourceType: 'transfer_reconciliation',
+        resourceId: transfer.id,
+      });
+      return response;
+    }
+  );
+}
+
 async function approveTransfer(
   transaction: DatabaseTransaction,
   input: {
@@ -951,6 +1332,12 @@ async function approveTransfer(
     reason: input.reason,
   });
   if (input.side === 'source') return approvedStatus;
+  await freezeTransferInputs(
+    transaction,
+    input.transfer,
+    input.userId
+  );
+  await rerunBlockingPreflight(transaction, input.transfer);
   if (
     input.transfer.scheduledFor &&
     input.transfer.scheduledFor.getTime() > Date.now()
@@ -986,6 +1373,8 @@ async function executeTransfer(
     'target_approved' | 'scheduled' | 'failed'
   >
 ) {
+  await freezeTransferInputs(transaction, transfer, actorUserId);
+  await rerunBlockingPreflight(transaction, transfer);
   const relationshipRows = await transaction
     .select({
       id: organizationRelationships.id,
@@ -1078,6 +1467,14 @@ async function executeTransfer(
       updatedByUserId: actorUserId,
     })
     .where(eq(transferHistoryPolicies.transferId, transfer.id));
+  await reconcileTransferOwnedState(transaction, {
+    transferId: transfer.id,
+    distributorOrganizationId: transfer.distributorOrganizationId,
+    sourcePartnerOrganizationId: transfer.sourcePartnerOrganizationId,
+    targetPartnerOrganizationId: transfer.targetPartnerOrganizationId,
+    effectiveAt,
+    actorUserId,
+  });
   await transitionTransfer(transaction, {
     transferId: transfer.id,
     from: 'executing',
@@ -1101,6 +1498,222 @@ async function executeTransfer(
     idempotencyKey: `governance-transfer:${transfer.id}:completed`,
   });
   return 'completed' as const;
+}
+
+async function freezeTransferInputs(
+  transaction: DatabaseTransaction,
+  transfer: typeof distributorTransfers.$inferSelect,
+  actorUserId: string | null
+) {
+  const existing = await transaction
+    .select({ transferId: transferExecutionSnapshots.transferId })
+    .from(transferExecutionSnapshots)
+    .where(eq(transferExecutionSnapshots.transferId, transfer.id))
+    .limit(1);
+  if (existing[0]) return;
+
+  const snapshot = await buildTransferSnapshot(transaction, transfer);
+  const frozenAt = new Date();
+  await transaction.insert(transferExecutionSnapshots).values({
+    transferId: transfer.id,
+    sourceRelationshipId: transfer.sourceRelationshipId,
+    snapshotHash: await canonicalSha256(snapshot),
+    snapshot,
+    frozenAt,
+    frozenByUserId: actorUserId,
+  });
+  await transaction
+    .update(distributorTransfers)
+    .set({
+      snapshotFrozenAt: frozenAt,
+      updatedAt: frozenAt,
+      updatedByUserId: actorUserId,
+    })
+    .where(
+      and(
+        eq(distributorTransfers.id, transfer.id),
+        isNull(distributorTransfers.snapshotFrozenAt)
+      )
+    );
+}
+
+async function buildTransferSnapshot(
+  transaction: DatabaseTransaction,
+  transfer: typeof distributorTransfers.$inferSelect
+) {
+  const grants = await transaction
+    .select({
+      id: entitlementGrants.id,
+      featureKey: entitlementGrants.featureKey,
+      status: entitlementGrants.status,
+      transferBehavior: entitlementGrants.transferBehavior,
+      constraintHash: entitlementGrants.constraintHash,
+      validFrom: entitlementGrants.validFrom,
+      validUntil: entitlementGrants.validUntil,
+    })
+    .from(entitlementGrants)
+    .where(
+      and(
+        eq(
+          entitlementGrants.subjectOrganizationId,
+          transfer.distributorOrganizationId
+        ),
+        ne(entitlementGrants.status, 'revoked')
+      )
+    )
+    .orderBy(entitlementGrants.id);
+  const entitlementInputs = grants.map((grant) => ({
+    ...grant,
+    validFrom: grant.validFrom.toISOString(),
+    validUntil: grant.validUntil?.toISOString() ?? null,
+  }));
+  const mappingSets = await transaction
+    .select({ id: mCardsMappingSets.id, status: mCardsMappingSets.status })
+    .from(mCardsMappingSets)
+    .where(
+      eq(
+        mCardsMappingSets.distributorOrganizationId,
+        transfer.distributorOrganizationId
+      )
+    )
+    .orderBy(mCardsMappingSets.id);
+  const launch = await transaction
+    .select({
+      state: distributorLaunches.state,
+      activeMappingSetId: distributorLaunches.activeMappingSetId,
+      readinessVersion: distributorLaunches.readinessVersion,
+    })
+    .from(distributorLaunches)
+    .where(
+      eq(
+        distributorLaunches.distributorOrganizationId,
+        transfer.distributorOrganizationId
+      )
+    )
+    .limit(1);
+  return {
+    distributorOrganizationId: transfer.distributorOrganizationId,
+    sourcePartnerOrganizationId: transfer.sourcePartnerOrganizationId,
+    targetPartnerOrganizationId: transfer.targetPartnerOrganizationId,
+    sourceRelationshipId: transfer.sourceRelationshipId,
+    scheduledFor: transfer.scheduledFor?.toISOString() ?? null,
+    entitlementInputs,
+    entitlementFingerprint: await canonicalSha256(entitlementInputs),
+    mappingSets,
+    launch: launch[0] ?? null,
+  };
+}
+
+async function rerunBlockingPreflight(
+  transaction: DatabaseTransaction,
+  transfer: typeof distributorTransfers.$inferSelect
+) {
+  const relationshipRows = await transaction
+    .select({ id: organizationRelationships.id })
+    .from(organizationRelationships)
+    .where(
+      and(
+        eq(organizationRelationships.id, transfer.sourceRelationshipId),
+        currentGovernanceFor(
+          transfer.distributorOrganizationId,
+          transfer.sourcePartnerOrganizationId
+        )
+      )
+    )
+    .limit(1);
+  const targetRows = await transaction
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(
+      and(
+        eq(organizations.id, transfer.targetPartnerOrganizationId),
+        eq(organizations.type, 'partner'),
+        eq(organizations.status, 'active')
+      )
+    )
+    .limit(1);
+  const blockingEntitlements = await loadBlockingTransferEntitlements(
+    transaction,
+    { distributorOrganizationId: transfer.distributorOrganizationId }
+  );
+  const snapshots = await transaction
+    .select({ snapshot: transferExecutionSnapshots.snapshot })
+    .from(transferExecutionSnapshots)
+    .where(eq(transferExecutionSnapshots.transferId, transfer.id))
+    .limit(1);
+  const currentSnapshot = await buildTransferSnapshot(transaction, transfer);
+  const frozenFingerprint =
+    typeof snapshots[0]?.snapshot.entitlementFingerprint === 'string'
+      ? snapshots[0].snapshot.entitlementFingerprint
+      : null;
+  const currentFingerprint = currentSnapshot.entitlementFingerprint;
+  const checks = [
+    {
+      checkKey: 'current_governance',
+      status: relationshipRows[0] ? 'passed' as const : 'blocked' as const,
+      details: {
+        expectedRelationshipId: transfer.sourceRelationshipId,
+        found: Boolean(relationshipRows[0]),
+      },
+    },
+    {
+      checkKey: 'target_partner_active',
+      status: targetRows[0] ? 'passed' as const : 'blocked' as const,
+      details: {
+        targetPartnerOrganizationId: transfer.targetPartnerOrganizationId,
+        active: Boolean(targetRows[0]),
+      },
+    },
+    {
+      checkKey: 'entitlement_compatibility',
+      status:
+        blockingEntitlements.length > 0
+          ? 'blocked' as const
+          : 'passed' as const,
+      details: {
+        enabledRequiresReviewFeatureKeys: blockingEntitlements.map(
+          ({ featureKey }) => featureKey
+        ),
+      },
+    },
+    {
+      checkKey: 'approved_snapshot_drift',
+      status:
+        frozenFingerprint === currentFingerprint
+          ? 'passed' as const
+          : 'blocked' as const,
+      details: {
+        frozenFingerprint,
+        currentFingerprint,
+      },
+    },
+  ];
+  for (const check of checks) {
+    await transaction
+      .insert(transferPreflightChecks)
+      .values({
+        transferId: transfer.id,
+        blocking: true,
+        checkedAt: new Date(),
+        ...check,
+      })
+      .onConflictDoUpdate({
+        target: [
+          transferPreflightChecks.transferId,
+          transferPreflightChecks.checkKey,
+        ],
+        set: {
+          status: check.status,
+          details: check.details,
+          checkedAt: new Date(),
+        },
+      });
+  }
+  if (checks.some(({ status }) => status === 'blocked')) {
+    throw new OrganizationInvariantError(
+      'Transfer preflight changed after approval'
+    );
+  }
 }
 
 function currentGovernanceFor(distributorId: string, partnerId: string) {

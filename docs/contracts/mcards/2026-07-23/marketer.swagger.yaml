@@ -1,0 +1,787 @@
+---
+openapi: 3.0.1
+info:
+  title: Marketer API
+  version: v1
+  description: Marketer API for browsing syndicated features, managing distributor
+    assignments, and reading reference data scoped to the caller. Requires a Developer
+    Partner with the marketer_api role.
+components:
+  securitySchemes:
+    Authorization:
+      type: apiKey
+      name: Authorization
+      in: header
+  schemas:
+    pagination:
+      type: object
+      description: Pagination metadata for list responses.
+      properties:
+        page:
+          type: integer
+          example: 1
+          description: 1-based page number
+        per_page:
+          type: integer
+          example: 40
+          description: Records per page
+        count:
+          type: integer
+          example: 10
+          description: Records in this page
+        total_count:
+          type: integer
+          example: 137
+          description: Total records across all pages
+      required:
+      - page
+      - per_page
+      - count
+      - total_count
+    marketer_feature:
+      type: object
+      description: Marketer-facing view of a feature.
+      properties:
+        feature_uuid:
+          type: string
+        display_title:
+          type: string
+          nullable: true
+        display_subtitle:
+          type: string
+          nullable: true
+        display_description:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        status:
+          type: string
+          example: active
+        type:
+          type: string
+          example: offers
+        sort_order:
+          type: integer
+          nullable: true
+        unrestricted:
+          type: boolean
+        display_icon_url:
+          type: string
+          nullable: true
+        secondary_display_icon_url:
+          type: string
+          nullable: true
+        display_icon_bg_color:
+          type: string
+          nullable: true
+        display_icon_to_use:
+          type: string
+        feature_campaign_image_url:
+          type: string
+          nullable: true
+        display_activation_toggle_title:
+          type: string
+          nullable: true
+        distribution_mode:
+          type: string
+          example: all_users
+        marketer_assignment_mode:
+          type: string
+          nullable: true
+        marketer_uuid:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    marketer_syndication:
+      type: object
+      description: Read-only syndication visible to the marketer.
+      properties:
+        syndication_uuid:
+          type: string
+        feature_uuid:
+          type: string
+          nullable: true
+        business_uuid:
+          type: string
+          nullable: true
+        business_name:
+          type: string
+          nullable: true
+        assignment_mode:
+          type: string
+        status:
+          type: string
+          example: active
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    marketer_assignment:
+      type: object
+      description: A distributor assignment on a syndication.
+      properties:
+        assignment_uuid:
+          type: string
+        syndication_uuid:
+          type: string
+          nullable: true
+        distributor_uuid:
+          type: string
+          nullable: true
+        distributor_name:
+          type: string
+          nullable: true
+        card_assignment_mode:
+          type: string
+          example: selected_cards
+        status:
+          type: string
+          example: active
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    marketer_assignment_card:
+      type: object
+      description: A distributor card bundled with the feature.
+      properties:
+        distributor_card_uuid:
+          type: string
+          nullable: true
+        distributor_card_name:
+          type: string
+          nullable: true
+        sort_order:
+          type: integer
+          nullable: true
+        status:
+          type: string
+    marketer_assignment_summary:
+      type: object
+      description: Assignment detail with card bundling stats.
+      properties:
+        assignment_uuid:
+          type: string
+        distributor_uuid:
+          type: string
+          nullable: true
+        distributor_name:
+          type: string
+          nullable: true
+        card_assignment_mode:
+          type: string
+        total_cards:
+          type: integer
+          example: 0
+        bundled_cards:
+          type: integer
+          example: 0
+    marketer_reference:
+      type: object
+      description: Reference data for a marketer (Business).
+      properties:
+        marketer_uuid:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+    marketer_distributor_reference:
+      type: object
+      description: Reference data for a distributor (Marketer).
+      properties:
+        distributor_uuid:
+          type: string
+        name:
+          type: string
+          nullable: true
+        marketer_uuid:
+          type: string
+          nullable: true
+        status:
+          type: string
+    marketer_distributor_card_reference:
+      type: object
+      description: Reference data for a distributor card (MarketerCard).
+      properties:
+        distributor_card_uuid:
+          type: string
+        name:
+          type: string
+          nullable: true
+        distributor_uuid:
+          type: string
+          nullable: true
+        status:
+          type: string
+    error_response:
+      type: object
+      description: Error envelope.
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              detail:
+                type: string
+                example: marketer_api role required
+              status:
+                type: string
+                example: '401'
+              source:
+                type: object
+                properties:
+                  parameter:
+                    type: string
+servers:
+- url: https://uat-us.mcards.com
+  variables:
+    defaultHost:
+      default: https://uat-us.mcards.com
+paths:
+  "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments/{assignment_uuid}/cards":
+    get:
+      summary: List assignment cards
+      description: List assignment cards
+      tags:
+      - Assignment Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assignment_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - cards
+                properties:
+                  cards:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/marketer_assignment_card"
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments/{assignment_uuid}/summary":
+    get:
+      summary: Show assignment summary
+      description: Show assignment summary
+      tags:
+      - Assignment Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assignment_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/marketer_assignment_summary"
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments":
+    post:
+      summary: Create assignment
+      description: Create assignment
+      tags:
+      - Distributor Assignments
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - assignment
+                properties:
+                  assignment:
+                    "$ref": "#/components/schemas/marketer_assignment"
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - distributor_uuid
+              properties:
+                distributor_uuid:
+                  type: string
+                card_assignment_mode:
+                  type: string
+    get:
+      summary: List assignments
+      description: List assignments
+      tags:
+      - Distributor Assignments
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - assignments
+                - pagination
+                properties:
+                  assignments:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/marketer_assignment"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments/{assignment_uuid}":
+    delete:
+      summary: Remove assignment
+      description: Remove assignment
+      tags:
+      - Distributor Assignments
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assignment_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: no content
+        '401':
+          description: unauthorized request
+    patch:
+      summary: Update assignment
+      description: Update assignment
+      tags:
+      - Distributor Assignments
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assignment_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - assignment
+                properties:
+                  assignment:
+                    "$ref": "#/components/schemas/marketer_assignment"
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                card_assignment_mode:
+                  type: string
+  "/api/marketer_api/v1/features":
+    get:
+      summary: List features
+      description: List features
+      tags:
+      - Feature Catalog
+      security:
+      - Authorization: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - features
+                - pagination
+                properties:
+                  features:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/marketer_feature"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/features/{feature_uuid}":
+    get:
+      summary: Show feature
+      description: Show feature
+      tags:
+      - Feature Catalog
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/marketer_feature"
+        '404':
+          description: feature not found
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/features/{feature_uuid}/syndications":
+    get:
+      summary: List syndications
+      description: List syndications
+      tags:
+      - Feature Syndications
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - syndications
+                - pagination
+                properties:
+                  syndications:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/marketer_syndication"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/distributor_cards":
+    get:
+      summary: List distributor cards
+      description: List distributor cards
+      tags:
+      - Reference Data
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - distributor_cards
+                - pagination
+                properties:
+                  distributor_cards:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/marketer_distributor_card_reference"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/distributors":
+    get:
+      summary: List distributors
+      description: List distributors
+      tags:
+      - Reference Data
+      security:
+      - Authorization: []
+      parameters:
+      - name: marketer_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - distributors
+                - pagination
+                properties:
+                  distributors:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/marketer_distributor_reference"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/marketers":
+    get:
+      summary: List marketers
+      description: List marketers
+      tags:
+      - Reference Data
+      security:
+      - Authorization: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - marketers
+                - pagination
+                properties:
+                  marketers:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/marketer_reference"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '401':
+          description: unauthorized request
+  "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/settings":
+    put:
+      summary: Update syndication settings
+      description: Update syndication settings
+      tags:
+      - Syndication Settings
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - syndication
+                properties:
+                  syndication:
+                    "$ref": "#/components/schemas/marketer_syndication"
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - assignment_mode
+              properties:
+                assignment_mode:
+                  type: string

@@ -15,7 +15,14 @@ const createSchema = z.object({
   resources: z
     .array(
       z.object({
-        resourceType: z.enum(['distributor', 'distributor_card', 'currency']),
+        resourceType: z.enum([
+          'distributor',
+          'marketer',
+          'distributor_card',
+          'currency',
+          'currency_provider',
+          'gateway',
+        ]),
         externalId: z.uuid(),
         isPrimary: z.boolean().optional(),
         label: z.string().trim().max(160).nullable().optional(),

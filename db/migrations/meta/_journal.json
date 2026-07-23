@@ -92,6 +92,104 @@
       "when": 1784764800000,
       "tag": "0012_sudden_drax",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1784801310977,
+      "tag": "0013_glorious_omega_flight",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1784801442906,
+      "tag": "0014_heavy_kronos",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1784802329510,
+      "tag": "0015_dear_stone_men",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1784802424137,
+      "tag": "0016_certain_blur",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1784802569048,
+      "tag": "0017_smart_phil_sheldon",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1784803430494,
+      "tag": "0018_perfect_human_torch",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1784804677224,
+      "tag": "0019_colossal_mole_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1784806331027,
+      "tag": "0020_light_albert_cleary",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1784806479956,
+      "tag": "0021_slippery_lockheed",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1784807425152,
+      "tag": "0022_amber_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1784808932223,
+      "tag": "0023_kind_cable",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1784810901276,
+      "tag": "0024_nappy_texas_twister",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1784811769059,
+      "tag": "0025_careful_rogue",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1784813085417,
+      "tag": "0026_flashy_arachne",
+      "breakpoints": true
     }
   ]
 }

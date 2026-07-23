@@ -1,10 +1,13 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { loadDatabaseRuntimeConfig } from '@/platform/config/environment';
 import * as schema from './schema';
 
-const connectionString = process.env.DATABASE_URL!;
+const databaseConfig = loadDatabaseRuntimeConfig(process.env);
 
-const client = postgres(connectionString, { prepare: false });
+const client = postgres(databaseConfig.runtimeUrl, {
+  prepare: databaseConfig.usesPreparedStatements,
+});
 
 export const db = drizzle(client, { schema });
 

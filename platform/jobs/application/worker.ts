@@ -1,6 +1,10 @@
 import { and, asc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import { jobAttempts, outboxJobs } from '../infrastructure/db/schema';
+import {
+  OutboxLeaseLostError,
+  outboxRetryDelaySeconds,
+} from '../domain/job';
 
 export type ClaimedOutboxJob = {
   id: string;
@@ -31,8 +35,58 @@ export async function claimOutboxJobs(
   if (input.types.length === 0 || input.aggregateIds?.length === 0) return [];
 
   return database.transaction(async (transaction) => {
+    const exhaustedLeases = await transaction
+      .select({
+        id: outboxJobs.id,
+        attemptCount: outboxJobs.attemptCount,
+      })
+      .from(outboxJobs)
+      .where(
+        and(
+          eq(outboxJobs.status, 'processing'),
+          lte(outboxJobs.leaseExpiresAt, sql`current_timestamp`),
+          sql`${outboxJobs.attemptCount} >= ${outboxJobs.maxAttempts}`
+        )
+      )
+      .limit(limit)
+      .for('update', { skipLocked: true });
+
+    if (exhaustedLeases.length > 0) {
+      const completedAt = new Date();
+      for (const job of exhaustedLeases) {
+        await transaction
+          .update(jobAttempts)
+          .set({
+            completedAt,
+            outcome: 'dead_letter',
+            errorCode: 'worker_lease_expired',
+          })
+          .where(
+            and(
+              eq(jobAttempts.jobId, job.id),
+              eq(jobAttempts.attemptNumber, job.attemptCount)
+            )
+          );
+      }
+      await transaction
+        .update(outboxJobs)
+        .set({
+          status: 'dead_letter',
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          completedAt,
+          updatedAt: completedAt,
+          lastErrorCode: 'worker_lease_expired',
+        })
+        .where(inArray(outboxJobs.id, exhaustedLeases.map(({ id }) => id)));
+    }
+
     const candidates = await transaction
-      .select({ id: outboxJobs.id })
+      .select({
+        id: outboxJobs.id,
+        status: outboxJobs.status,
+        attemptCount: outboxJobs.attemptCount,
+      })
       .from(outboxJobs)
       .where(
         and(
@@ -57,6 +111,26 @@ export async function claimOutboxJobs(
       .limit(limit)
       .for('update', { skipLocked: true });
     if (candidates.length === 0) return [];
+
+    const reclaimed = candidates.filter(({ status }) => status === 'processing');
+    if (reclaimed.length > 0) {
+      const completedAt = new Date();
+      for (const job of reclaimed) {
+        await transaction
+          .update(jobAttempts)
+          .set({
+            completedAt,
+            outcome: 'retry_scheduled',
+            errorCode: 'worker_lease_expired',
+          })
+          .where(
+            and(
+              eq(jobAttempts.jobId, job.id),
+              eq(jobAttempts.attemptNumber, job.attemptCount)
+            )
+          );
+      }
+    }
 
     const ids = candidates.map(({ id }) => id);
     const claimed = await transaction
@@ -99,12 +173,17 @@ export async function completeOutboxJob(
   result:
     | { outcome: 'succeeded' }
     | { outcome: 'cancelled' }
-    | { outcome: 'failed'; errorCode: string; errorDetail?: string }
+    | {
+        outcome: 'failed';
+        errorCode: string;
+        errorDetail?: string;
+        retryable?: boolean;
+      }
 ) {
   return database.transaction(async (transaction) => {
     const completedAt = new Date();
     if (result.outcome !== 'failed') {
-      await transaction
+      const completed = await transaction
         .update(outboxJobs)
         .set({
           status: result.outcome,
@@ -121,10 +200,12 @@ export async function completeOutboxJob(
             eq(outboxJobs.status, 'processing'),
             eq(outboxJobs.leaseOwner, job.workerId)
           )
-        );
+        )
+        .returning({ id: outboxJobs.id });
+      if (!completed[0]) throw new OutboxLeaseLostError(job.id);
       await transaction
         .update(jobAttempts)
-        .set({ completedAt, outcome: 'succeeded' })
+        .set({ completedAt, outcome: result.outcome })
         .where(
           and(
             eq(jobAttempts.jobId, job.id),
@@ -134,12 +215,10 @@ export async function completeOutboxJob(
       return;
     }
 
-    const deadLetter = job.attemptCount >= job.maxAttempts;
-    const retryDelaySeconds = Math.min(
-      15 * 2 ** Math.max(0, job.attemptCount - 1),
-      60 * 60
-    );
-    await transaction
+    const deadLetter =
+      result.retryable === false || job.attemptCount >= job.maxAttempts;
+    const retryDelaySeconds = outboxRetryDelaySeconds(job.attemptCount);
+    const completed = await transaction
       .update(outboxJobs)
       .set({
         status: deadLetter ? 'dead_letter' : 'pending',
@@ -159,7 +238,9 @@ export async function completeOutboxJob(
           eq(outboxJobs.status, 'processing'),
           eq(outboxJobs.leaseOwner, job.workerId)
         )
-      );
+      )
+      .returning({ id: outboxJobs.id });
+    if (!completed[0]) throw new OutboxLeaseLostError(job.id);
     await transaction
       .update(jobAttempts)
       .set({

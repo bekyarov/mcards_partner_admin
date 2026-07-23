@@ -1,0 +1,17 @@
+import { NextResponse } from 'next/server';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  return NextResponse.json(
+    {
+      status: 'alive',
+      observedAt: new Date().toISOString(),
+    },
+    {
+      headers: {
+        'cache-control': 'no-store',
+      },
+    }
+  );
+}

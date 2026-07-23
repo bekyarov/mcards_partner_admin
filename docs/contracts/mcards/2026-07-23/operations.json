@@ -1,0 +1,2550 @@
+{
+  "snapshotDate": "2026-07-23",
+  "operations": [
+    {
+      "key": "admin.get.api.admin.api.v1.distributor.cards",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "GET",
+      "path": "/api/admin_api/v1/distributor_cards",
+      "summary": "List distributor cards",
+      "tags": [
+        "Reference Data"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "admin.get.api.admin.api.v1.distributors",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "GET",
+      "path": "/api/admin_api/v1/distributors",
+      "summary": "List distributors",
+      "tags": [
+        "Reference Data"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "admin.get.api.admin.api.v1.features",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "GET",
+      "path": "/api/admin_api/v1/features",
+      "summary": "List features",
+      "tags": [
+        "Features"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "admin.post.api.admin.api.v1.features",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "POST",
+      "path": "/api/admin_api/v1/features",
+      "summary": "Create feature",
+      "tags": [
+        "Features"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Provider creation requires uniqueness, duplicate, lifecycle, partial-failure, and reconciliation contracts."
+    },
+    {
+      "key": "admin.get.api.admin.api.v1.features.feature.uuid",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "GET",
+      "path": "/api/admin_api/v1/features/{feature_uuid}",
+      "summary": "Show feature",
+      "tags": [
+        "Features"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "admin.patch.api.admin.api.v1.features.feature.uuid",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "PATCH",
+      "path": "/api/admin_api/v1/features/{feature_uuid}",
+      "summary": "Update feature",
+      "tags": [
+        "Features"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.get.api.admin.api.v1.features.feature.uuid.banner.images",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "GET",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/banner_images",
+      "summary": "List banner images",
+      "tags": [
+        "Feature Banner Images"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "admin.post.api.admin.api.v1.features.feature.uuid.banner.images",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "POST",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/banner_images",
+      "summary": "Create banner image",
+      "tags": [
+        "Feature Banner Images"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.delete.api.admin.api.v1.features.feature.uuid.banner.images.banner.image.uuid",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "DELETE",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/banner_images/{banner_image_uuid}",
+      "summary": "Remove banner image",
+      "tags": [
+        "Feature Banner Images"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.post.api.admin.api.v1.features.feature.uuid.display.icon",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "POST",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/display_icon",
+      "summary": "Upload display icon",
+      "tags": [
+        "Feature Images"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.put.api.admin.api.v1.features.feature.uuid.distribution",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "PUT",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/distribution",
+      "summary": "Update distribution settings",
+      "tags": [
+        "Feature Distribution"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.post.api.admin.api.v1.features.feature.uuid.feature.campaign.image",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "POST",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/feature_campaign_image",
+      "summary": "Upload feature campaign image",
+      "tags": [
+        "Feature Images"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.post.api.admin.api.v1.features.feature.uuid.secondary.display.icon",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "POST",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/secondary_display_icon",
+      "summary": "Upload secondary display icon",
+      "tags": [
+        "Feature Images"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.get.api.admin.api.v1.features.feature.uuid.syndications",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "GET",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/syndications",
+      "summary": "List syndications",
+      "tags": [
+        "Feature Syndications"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "admin.post.api.admin.api.v1.features.feature.uuid.syndications",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "POST",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/syndications",
+      "summary": "Create syndication",
+      "tags": [
+        "Feature Syndications"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Provider creation requires uniqueness, duplicate, lifecycle, partial-failure, and reconciliation contracts."
+    },
+    {
+      "key": "admin.delete.api.admin.api.v1.features.feature.uuid.syndications.syndication.uuid",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "DELETE",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}",
+      "summary": "Remove syndication",
+      "tags": [
+        "Feature Syndications"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.patch.api.admin.api.v1.features.feature.uuid.syndications.syndication.uuid",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "PATCH",
+      "path": "/api/admin_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}",
+      "summary": "Update syndication",
+      "tags": [
+        "Feature Syndications"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M03",
+      "defaultState": "disabled",
+      "reason": "Requires platform permission, approved local intent, preflight, confirmation, audit, read-back, and reconciliation."
+    },
+    {
+      "key": "admin.get.api.admin.api.v1.marketers",
+      "api": "admin",
+      "apiLabel": "Admin",
+      "method": "GET",
+      "path": "/api/admin_api/v1/marketers",
+      "summary": "List marketers",
+      "tags": [
+        "Reference Data"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "card_distribution.post.api.billing.entities",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "POST",
+      "path": "/api/billing_entities",
+      "summary": "Creates Billing Entity",
+      "tags": [
+        "Billing Entity"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.campaigns",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/campaigns",
+      "summary": "Campaigns",
+      "tags": [
+        "Campaign"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.post.api.campaigns.campaign.uuid.items",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "POST",
+      "path": "/api/campaigns/{campaign_uuid}/items",
+      "summary": "Creates campaign item",
+      "tags": [
+        "Campaign Item"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cardholders",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cardholders",
+      "summary": "Cardholders",
+      "tags": [
+        "Cardholder"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.put.api.cardholders.cardholder.uuid.cards.card.uuid.disable",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "PUT",
+      "path": "/api/cardholders/{cardholder_uuid}/cards/{card_uuid}/disable",
+      "summary": "Disable card",
+      "tags": [
+        "Card"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.put.api.cardholders.cardholder.uuid.cards.card.uuid.enable",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "PUT",
+      "path": "/api/cardholders/{cardholder_uuid}/cards/{card_uuid}/enable",
+      "summary": "Enable card",
+      "tags": [
+        "Card"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cardholders.cards",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cardholders/cards",
+      "summary": "Cardholders cards",
+      "tags": [
+        "Card"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.cardholder.cards.cardholder.card.uuid",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}",
+      "summary": "Get a cardholder card",
+      "tags": [
+        "Cardholder Cards"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.payment.accounts",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts",
+      "summary": "List payment accounts",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.payment.accounts.payment.account.uuid",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}",
+      "summary": "Show payment account",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.payment.accounts.payment.account.uuid.transactions",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}/transactions",
+      "summary": "List payment account transactions",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.payment.accounts.payment.account.uuid.transactions.linked.bank.account.transactions",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}/transactions/linked_bank_account_transactions",
+      "summary": "Get linked bank account transactions",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.transactions",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/transactions",
+      "summary": "Get cardholder card transactions",
+      "tags": [
+        "Transactions"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.transactions.cardholder.card.transaction.uuid",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/transactions/{cardholder_card_transaction_uuid}",
+      "summary": "Get a single cardholder card transaction",
+      "tags": [
+        "Transactions"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.distributor.cards",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/distributor_cards",
+      "summary": "Get distributor cards",
+      "tags": [
+        "Distributor Cards"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.distributor.cards.distributor.card.uuid",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/distributor_cards/{distributor_card_uuid}",
+      "summary": "Get a distributor card",
+      "tags": [
+        "Distributor Cards"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.cards.v1.distributor.cards.distributor.card.uuid.cardholder.cards",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/cards/v1/distributor_cards/{distributor_card_uuid}/cardholder_cards",
+      "summary": "Get cardholder cards for a distributor card",
+      "tags": [
+        "Cardholder Cards"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.distributors",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/distributors",
+      "summary": "Distributors",
+      "tags": [
+        "Distributor"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "card_distribution.get.api.marketers",
+      "api": "card_distribution",
+      "apiLabel": "Card Distribution",
+      "method": "GET",
+      "path": "/api/marketers",
+      "summary": "Businesses",
+      "tags": [
+        "Business"
+      ],
+      "scope": "Legacy exception",
+      "tier": "E",
+      "phase": "separate approval",
+      "defaultState": "disabled",
+      "reason": "Modern APIs are preferred; a documented gap and production-host approval are required."
+    },
+    {
+      "key": "cards.get.api.cards.v1.cardholder.cards.cardholder.card.uuid",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}",
+      "summary": "Get a cardholder card",
+      "tags": [
+        "Cardholder Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.payment.accounts",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts",
+      "summary": "List payment accounts",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.payment.accounts.payment.account.uuid",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}",
+      "summary": "Show payment account",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.payment.accounts.payment.account.uuid.transactions",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}/transactions",
+      "summary": "List payment account transactions",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.payment.accounts.payment.account.uuid.transactions.linked.bank.account.transactions",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}/transactions/linked_bank_account_transactions",
+      "summary": "Get linked bank account transactions",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.transactions",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/transactions",
+      "summary": "Get cardholder card transactions",
+      "tags": [
+        "Transactions"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.cardholder.cards.cardholder.card.uuid.transactions.cardholder.card.transaction.uuid",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/transactions/{cardholder_card_transaction_uuid}",
+      "summary": "Get a single cardholder card transaction",
+      "tags": [
+        "Transactions"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.distributor.cards",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/distributor_cards",
+      "summary": "Get distributor cards",
+      "tags": [
+        "Distributor Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.distributor.cards.distributor.card.uuid",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/distributor_cards/{distributor_card_uuid}",
+      "summary": "Get a distributor card",
+      "tags": [
+        "Distributor Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "cards.get.api.cards.v1.distributor.cards.distributor.card.uuid.cardholder.cards",
+      "api": "cards",
+      "apiLabel": "Cards",
+      "method": "GET",
+      "path": "/api/cards/v1/distributor_cards/{distributor_card_uuid}/cardholder_cards",
+      "summary": "Get cardholder cards for a distributor card",
+      "tags": [
+        "Cardholder Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.get.api.currency.cardholder.cards.cardholder.card.uuid.balances",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances",
+      "summary": "Get balances for a cardholder card",
+      "tags": [
+        "Balances"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.get.api.currency.cardholder.cards.cardholder.card.uuid.balances.currency.uuid",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances/{currency_uuid}",
+      "summary": "Get balance for a specific currency",
+      "tags": [
+        "Balances"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.post.api.currency.cardholder.cards.cardholder.card.uuid.balances.currency.uuid.convert",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "POST",
+      "path": "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances/{currency_uuid}/convert",
+      "summary": "Convert a specific currency on a cardholder card",
+      "tags": [
+        "Balances"
+      ],
+      "scope": "Contract-gated",
+      "tier": "D",
+      "phase": "post-Mensa financial release",
+      "defaultState": "disabled",
+      "reason": "Financial mutation requires units, precision, concurrency, idempotency, reversal, separation of duties, and reconciliation."
+    },
+    {
+      "key": "currency.post.api.currency.cardholder.cards.cardholder.card.uuid.balances.currency.uuid.increment",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "POST",
+      "path": "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances/{currency_uuid}/increment",
+      "summary": "Increment balance for a specific currency",
+      "tags": [
+        "Balances"
+      ],
+      "scope": "Contract-gated",
+      "tier": "D",
+      "phase": "post-Mensa financial release",
+      "defaultState": "disabled",
+      "reason": "Financial mutation requires units, precision, concurrency, idempotency, reversal, separation of duties, and reconciliation."
+    },
+    {
+      "key": "currency.put.api.currency.cardholder.cards.cardholder.card.uuid.balances.currency.uuid.update",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "PUT",
+      "path": "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances/{currency_uuid}/update",
+      "summary": "Update balance for a specific currency",
+      "tags": [
+        "Balances"
+      ],
+      "scope": "Contract-gated",
+      "tier": "D",
+      "phase": "post-Mensa financial release",
+      "defaultState": "disabled",
+      "reason": "Financial mutation requires units, precision, concurrency, idempotency, reversal, separation of duties, and reconciliation."
+    },
+    {
+      "key": "currency.get.api.currency.cardholder.cards.cardholder.card.uuid.transactions",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/cardholder_cards/{cardholder_card_uuid}/transactions",
+      "summary": "Get cardholder card transactions via Currency library",
+      "tags": [
+        "Transactions"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.get.api.currency.currencies",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/currencies",
+      "summary": "Get currencies",
+      "tags": [
+        "Currencies"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.get.api.currency.currencies.currency.uuid",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/currencies/{currency_uuid}",
+      "summary": "Get currency details",
+      "tags": [
+        "Currencies"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.get.api.currency.currencies.currency.uuid.distributor.cards",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/currencies/{currency_uuid}/distributor_cards",
+      "summary": "Get distributor cards for a currency",
+      "tags": [
+        "Distributor Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.get.api.currency.currencies.currency.uuid.location.restrictions",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/currencies/{currency_uuid}/location_restrictions",
+      "summary": "List location restrictions for a currency",
+      "tags": [
+        "Currency Location Restrictions"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.post.api.currency.currencies.currency.uuid.location.restrictions",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "POST",
+      "path": "/api/currency/currencies/{currency_uuid}/location_restrictions",
+      "summary": "Append location restrictions to a currency",
+      "tags": [
+        "Currency Location Restrictions"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M05",
+      "defaultState": "disabled",
+      "reason": "Restriction precedence and composition must be approved before publication."
+    },
+    {
+      "key": "currency.delete.api.currency.currencies.currency.uuid.location.restrictions.location.restriction.uuid",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "DELETE",
+      "path": "/api/currency/currencies/{currency_uuid}/location_restrictions/{location_restriction_uuid}",
+      "summary": "Remove a location restriction from a currency",
+      "tags": [
+        "Currency Location Restrictions"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M05",
+      "defaultState": "disabled",
+      "reason": "Restriction precedence and composition must be approved before publication."
+    },
+    {
+      "key": "currency.put.api.currency.currencies.currency.uuid.location.restrictions.location.restriction.uuid",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "PUT",
+      "path": "/api/currency/currencies/{currency_uuid}/location_restrictions/{location_restriction_uuid}",
+      "summary": "Update a location restriction on a currency",
+      "tags": [
+        "Currency Location Restrictions"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M05",
+      "defaultState": "disabled",
+      "reason": "Restriction precedence and composition must be approved before publication."
+    },
+    {
+      "key": "currency.get.api.currency.currency.providers",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/currency_providers",
+      "summary": "Get currency providers",
+      "tags": [
+        "Currency Providers"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.get.api.currency.currency.providers.currency.provider.uuid",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/currency_providers/{currency_provider_uuid}",
+      "summary": "Get currency provider details",
+      "tags": [
+        "Currency Providers"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "currency.get.api.currency.distributor.cards.distributor.card.uuid.cardholder.cards",
+      "api": "currency",
+      "apiLabel": "Currency",
+      "method": "GET",
+      "path": "/api/currency/distributor_cards/{distributor_card_uuid}/cardholder_cards",
+      "summary": "Get cardholder cards for a distributor card",
+      "tags": [
+        "Cardholder cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders",
+      "summary": "List cardholders",
+      "tags": [
+        "Cardholders"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders.cardholder.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}",
+      "summary": "Show a single cardholder",
+      "tags": [
+        "Cardholders"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.patch.api.distributors.v1.cardholders.cardholder.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PATCH",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}",
+      "summary": "Update a cardholder's profile",
+      "tags": [
+        "Cardholders"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M05/N08",
+      "defaultState": "disabled",
+      "reason": "Requires local cardholder ownership, PII policy or card-status policy, confirmation where applicable, and read-back."
+    },
+    {
+      "key": "distributors.put.api.distributors.v1.cardholders.cardholder.uuid.cards.card.uuid.disable",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PUT",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/disable",
+      "summary": "Disable (deactivate) a card",
+      "tags": [
+        "Card Status"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M05/N08",
+      "defaultState": "disabled",
+      "reason": "Requires local cardholder ownership, PII policy or card-status policy, confirmation where applicable, and read-back."
+    },
+    {
+      "key": "distributors.put.api.distributors.v1.cardholders.cardholder.uuid.cards.card.uuid.enable",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PUT",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/enable",
+      "summary": "Enable (activate) a card",
+      "tags": [
+        "Card Status"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M05/N08",
+      "defaultState": "disabled",
+      "reason": "Requires local cardholder ownership, PII policy or card-status policy, confirmation where applicable, and read-back."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders.cardholder.uuid.cards.card.uuid.round.up.configurations",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/round_up_configurations",
+      "summary": "List round-up configurations for a cardholder card",
+      "tags": [
+        "Round-Up Configurations"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.cardholders.cardholder.uuid.cards.card.uuid.round.up.configurations",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/round_up_configurations",
+      "summary": "Create a round-up configuration",
+      "tags": [
+        "Round-Up Configurations"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "M06/N09",
+      "defaultState": "disabled",
+      "reason": "Requires accounting-position ownership, fee, cap, failure, reversal, idempotency, and lookup rules."
+    },
+    {
+      "key": "distributors.delete.api.distributors.v1.cardholders.cardholder.uuid.cards.card.uuid.round.up.configurations.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "DELETE",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/round_up_configurations/{uuid}",
+      "summary": "Cancel a round-up configuration",
+      "tags": [
+        "Round-Up Configurations"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "M06/N09",
+      "defaultState": "disabled",
+      "reason": "Requires accounting-position ownership, fee, cap, failure, reversal, idempotency, and lookup rules."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders.cardholder.uuid.cards.card.uuid.round.up.configurations.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/round_up_configurations/{uuid}",
+      "summary": "Fetch a round-up configuration",
+      "tags": [
+        "Round-Up Configurations"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.put.api.distributors.v1.cardholders.cardholder.uuid.cards.card.uuid.round.up.configurations.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PUT",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/cards/{card_uuid}/round_up_configurations/{uuid}",
+      "summary": "Update a round-up configuration",
+      "tags": [
+        "Round-Up Configurations"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "M06/N09",
+      "defaultState": "disabled",
+      "reason": "Requires accounting-position ownership, fee, cap, failure, reversal, idempotency, and lookup rules."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders.cardholder.uuid.locations",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/locations",
+      "summary": "List distinct locations a cardholder has transacted at",
+      "tags": [
+        "Cardholders"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders.cardholder.uuid.stats.overview",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/stats/overview",
+      "summary": "Per-cardholder overview stats",
+      "tags": [
+        "Cardholders"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders.cardholder.uuid.stats.spend.categories",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/stats/spend_categories",
+      "summary": "Per-cardholder spend by category",
+      "tags": [
+        "Cardholders"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders.cardholder.uuid.stats.spending.trend",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/stats/spending_trend",
+      "summary": "Per-cardholder spending trend",
+      "tags": [
+        "Cardholders"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.cardholders.cardholder.uuid.transactions",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/cardholders/{cardholder_uuid}/transactions",
+      "summary": "List transactions for a cardholder",
+      "tags": [
+        "Cardholders"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.dashboard.distributed",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/dashboard/distributed",
+      "summary": "Windowed total distributed (flat route)",
+      "tags": [
+        "Dashboard"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.dashboard.recent.activity",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/dashboard/recent_activity",
+      "summary": "Recent activity feed (flat route)",
+      "tags": [
+        "Dashboard"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.dashboard.stats",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/dashboard/stats",
+      "summary": "Dashboard statistics (flat route)",
+      "tags": [
+        "Dashboard"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.dashboard.top.locations",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/dashboard/top_locations",
+      "summary": "Top locations by spend or transaction count",
+      "tags": [
+        "Dashboard"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.dashboard.transactions.summary",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/dashboard/transactions_summary",
+      "summary": "Windowed transactions summary",
+      "tags": [
+        "Dashboard"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards",
+      "summary": "List distributor cards",
+      "tags": [
+        "Distributor Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}",
+      "summary": "Get distributor card",
+      "tags": [
+        "Distributor Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.card.campaigns",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns",
+      "summary": "List card campaigns for a distributor card",
+      "tags": [
+        "Card Campaigns"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.distributor.cards.distributor.card.uuid.card.campaigns",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns",
+      "summary": "Create a card campaign",
+      "tags": [
+        "Card Campaigns"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "N06",
+      "defaultState": "disabled",
+      "reason": "Campaign or recipient creation requires uniqueness, consent, duplicate, partial-failure, and reconciliation contracts."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.card.campaigns.card.campaign.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}",
+      "summary": "Get a card campaign",
+      "tags": [
+        "Card Campaigns"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.put.api.distributors.v1.distributor.cards.distributor.card.uuid.card.campaigns.card.campaign.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PUT",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}",
+      "summary": "Update a card campaign (status toggle)",
+      "tags": [
+        "Card Campaigns"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "N06",
+      "defaultState": "disabled",
+      "reason": "Publish/unpublish requires approved immutable intent, confirmation, read-back, and ambiguity recovery."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.card.campaigns.card.campaign.uuid.campaign.items",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}/campaign_items",
+      "summary": "List campaign items for a card campaign",
+      "tags": [
+        "Campaign Items"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.distributor.cards.distributor.card.uuid.card.campaigns.card.campaign.uuid.campaign.items",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}/campaign_items",
+      "summary": "Create campaign items (bare-array body)",
+      "tags": [
+        "Campaign Items"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "N06",
+      "defaultState": "disabled",
+      "reason": "Campaign or recipient creation requires uniqueness, consent, duplicate, partial-failure, and reconciliation contracts."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.card.campaigns.card.campaign.uuid.location.restrictions",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}/location_restrictions",
+      "summary": "List location_restrictions for a card campaign",
+      "tags": [
+        "Card Campaigns"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.distributor.cards.distributor.card.uuid.card.campaigns.card.campaign.uuid.location.restrictions",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns/{card_campaign_uuid}/location_restrictions",
+      "summary": "Append location_restrictions to a card campaign",
+      "tags": [
+        "Card Campaigns"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "N06",
+      "defaultState": "disabled",
+      "reason": "Campaign or recipient creation requires uniqueness, consent, duplicate, partial-failure, and reconciliation contracts."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.features",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/features",
+      "summary": "List per-card features",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.distributor.cards.distributor.card.uuid.features",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/features",
+      "summary": "Bulk-add features to a card",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M02",
+      "defaultState": "disabled",
+      "reason": "Requires entitlement, moderation, mapped card, current-state preflight, read-back, and reconciliation."
+    },
+    {
+      "key": "distributors.delete.api.distributors.v1.distributor.cards.distributor.card.uuid.features.bundled.feature.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "DELETE",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/features/{bundled_feature_uuid}",
+      "summary": "Remove a feature bundle",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M02",
+      "defaultState": "disabled",
+      "reason": "Requires entitlement, moderation, mapped card, current-state preflight, read-back, and reconciliation."
+    },
+    {
+      "key": "distributors.patch.api.distributors.v1.distributor.cards.distributor.card.uuid.features.bundled.feature.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PATCH",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/features/{bundled_feature_uuid}",
+      "summary": "Toggle a feature bundle between assigned and bundled",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M02",
+      "defaultState": "disabled",
+      "reason": "Requires entitlement, moderation, mapped card, current-state preflight, read-back, and reconciliation."
+    },
+    {
+      "key": "distributors.patch.api.distributors.v1.distributor.cards.distributor.card.uuid.features.order",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PATCH",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/features/order",
+      "summary": "Atomic reorder of card features",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M02",
+      "defaultState": "disabled",
+      "reason": "Requires entitlement, moderation, mapped card, current-state preflight, read-back, and reconciliation."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.distributor.cards.distributor.card.uuid.issue.card",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/issue_card",
+      "summary": "Issue a card with full cardholder PII and identity verification",
+      "tags": [
+        "Issue Card"
+      ],
+      "scope": "Contract-gated",
+      "tier": "D",
+      "phase": "N09",
+      "defaultState": "disabled",
+      "reason": "Direct issuance requires compliance, verified consent, duplicate protection, operation lookup, and recovery."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.round.up.settings",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/round_up_settings",
+      "summary": "Read distributor-card round-up settings",
+      "tags": [
+        "Round-Up Settings"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.put.api.distributors.v1.distributor.cards.distributor.card.uuid.round.up.settings",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PUT",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/round_up_settings",
+      "summary": "Update distributor-card round-up settings",
+      "tags": [
+        "Round-Up Settings"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "M06/N09",
+      "defaultState": "disabled",
+      "reason": "Requires accounting-position ownership, fee, cap, failure, reversal, idempotency, and lookup rules."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.distributor.cards.distributor.card.uuid.send.card",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/send_card",
+      "summary": "Send a card to a single recipient",
+      "tags": [
+        "Send Card"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "N09",
+      "defaultState": "disabled",
+      "reason": "Requires confirmed create/invite semantics, matching, consent, idempotency, and result lookup."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.stats.campaigns",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/campaigns",
+      "summary": "Campaign stats for a distributor card",
+      "tags": [
+        "Stats"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.stats.cardholder.growth",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/cardholder_growth",
+      "summary": "Cardholder growth",
+      "tags": [
+        "Dashboard Stats"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.stats.overview",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/overview",
+      "summary": "Dashboard overview stats",
+      "tags": [
+        "Dashboard Stats"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.stats.revenue.trend",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/revenue_trend",
+      "summary": "Revenue trend",
+      "tags": [
+        "Dashboard Stats"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.stats.spend.categories",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/stats/spend_categories",
+      "summary": "Spend by category",
+      "tags": [
+        "Dashboard Stats"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributor.cards.distributor.card.uuid.styling",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/styling",
+      "summary": "Get card styling",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.patch.api.distributors.v1.distributor.cards.distributor.card.uuid.styling",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "PATCH",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/styling",
+      "summary": "Update card styling (text fields)",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M02",
+      "defaultState": "disabled",
+      "reason": "Requires entitlement, moderation, mapped card, current-state preflight, read-back, and reconciliation."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.distributor.cards.distributor.card.uuid.styling.mcash.icon",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/styling/mcash_icon",
+      "summary": "Upload mCash currency icon",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M02",
+      "defaultState": "disabled",
+      "reason": "Requires entitlement, moderation, mapped card, current-state preflight, read-back, and reconciliation."
+    },
+    {
+      "key": "distributors.post.api.distributors.v1.distributor.cards.distributor.card.uuid.styling.splash.screen.image",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "POST",
+      "path": "/api/distributors/v1/distributor_cards/{distributor_card_uuid}/styling/splash_screen_image",
+      "summary": "Upload splash screen image",
+      "tags": [
+        "Features & Styling"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M02",
+      "defaultState": "disabled",
+      "reason": "Requires entitlement, moderation, mapped card, current-state preflight, read-back, and reconciliation."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributors",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributors",
+      "summary": "Get distributors",
+      "tags": [
+        "Distributors"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributors.distributor.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributors/{distributor_uuid}",
+      "summary": "Get a distributor",
+      "tags": [
+        "Distributors"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributors.distributor.uuid.dashboard.distributed",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributors/{distributor_uuid}/dashboard/distributed",
+      "summary": "Windowed total distributed (nested route — backward compatible)",
+      "tags": [
+        "Dashboard"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributors.distributor.uuid.dashboard.recent.activity",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributors/{distributor_uuid}/dashboard/recent_activity",
+      "summary": "Recent activity feed",
+      "tags": [
+        "Dashboard"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.distributors.distributor.uuid.dashboard.stats",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/distributors/{distributor_uuid}/dashboard/stats",
+      "summary": "Dashboard statistics",
+      "tags": [
+        "Dashboard"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.features",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/features",
+      "summary": "List features (catalog)",
+      "tags": [
+        "Feature Catalog"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.features.feature.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/features/{feature_uuid}",
+      "summary": "Feature detail (catalog)",
+      "tags": [
+        "Feature Catalog"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.locations",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/locations",
+      "summary": "List locations",
+      "tags": [
+        "Locations"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.locations.location.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/locations/{location_uuid}",
+      "summary": "Show a location",
+      "tags": [
+        "Locations"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.locations.location.uuid.cardholders",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/locations/{location_uuid}/cardholders",
+      "summary": "Cardholders who transacted at a location",
+      "tags": [
+        "Locations"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.locations.location.uuid.stats.overview",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/locations/{location_uuid}/stats/overview",
+      "summary": "Per-location overview stats",
+      "tags": [
+        "Location Stats"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.locations.location.uuid.stats.top.categories",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/locations/{location_uuid}/stats/top_categories",
+      "summary": "Per-location spend by friendly category",
+      "tags": [
+        "Location Stats"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.locations.location.uuid.terminals",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/locations/{location_uuid}/terminals",
+      "summary": "Terminals at a single location",
+      "tags": [
+        "Locations",
+        "Terminals"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.locations.location.uuid.transactions",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/locations/{location_uuid}/transactions",
+      "summary": "Transactions at a single location",
+      "tags": [
+        "Locations"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.marketers",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/marketers",
+      "summary": "List marketers",
+      "tags": [
+        "Marketers"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.marketers.marketer.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/marketers/{marketer_uuid}",
+      "summary": "Get a marketer",
+      "tags": [
+        "Marketers"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.merchant.categories",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/merchant_categories",
+      "summary": "List merchant categories",
+      "tags": [
+        "Merchant Categories"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.stats.overview",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/stats/overview",
+      "summary": "Library-wide overview stats",
+      "tags": [
+        "Stats"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L02",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.terminals",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/terminals",
+      "summary": "List terminals accessible to the caller",
+      "tags": [
+        "Terminals"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.terminals.terminal.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/terminals/{terminal_uuid}",
+      "summary": "Show a single terminal",
+      "tags": [
+        "Terminals"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.transactions",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/transactions",
+      "summary": "List transactions",
+      "tags": [
+        "Transactions"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.transactions.transaction.uuid",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/transactions/{transaction_uuid}",
+      "summary": "Get transaction detail",
+      "tags": [
+        "Transactions"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "distributors.get.api.distributors.v1.transactions.transaction.uuid.round.up.events",
+      "api": "distributors",
+      "apiLabel": "Distributors",
+      "method": "GET",
+      "path": "/api/distributors/v1/transactions/{transaction_uuid}/round_up_events",
+      "summary": "List a transaction's round-up events",
+      "tags": [
+        "Round-Up Events"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L04",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.distributor.cards",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/distributor_cards",
+      "summary": "List distributor cards",
+      "tags": [
+        "Reference Data"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.distributors",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/distributors",
+      "summary": "List distributors",
+      "tags": [
+        "Reference Data"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.features",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/features",
+      "summary": "List features",
+      "tags": [
+        "Feature Catalog"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.features.feature.uuid",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}",
+      "summary": "Show feature",
+      "tags": [
+        "Feature Catalog"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.features.feature.uuid.syndications",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}/syndications",
+      "summary": "List syndications",
+      "tags": [
+        "Feature Syndications"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.features.feature.uuid.syndications.syndication.uuid.assignments",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments",
+      "summary": "List assignments",
+      "tags": [
+        "Distributor Assignments"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.post.api.marketer.api.v1.features.feature.uuid.syndications.syndication.uuid.assignments",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "POST",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments",
+      "summary": "Create assignment",
+      "tags": [
+        "Distributor Assignments"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "M04",
+      "defaultState": "disabled",
+      "reason": "Assignment creation requires confirmed mode, duplicate, selected-card, and partial-failure behavior."
+    },
+    {
+      "key": "marketer.delete.api.marketer.api.v1.features.feature.uuid.syndications.syndication.uuid.assignments.assignment.uuid",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "DELETE",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments/{assignment_uuid}",
+      "summary": "Remove assignment",
+      "tags": [
+        "Distributor Assignments"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M04",
+      "defaultState": "disabled",
+      "reason": "Requires an explicit Agency-to-Marketer mapping and approved local execute/request policy."
+    },
+    {
+      "key": "marketer.patch.api.marketer.api.v1.features.feature.uuid.syndications.syndication.uuid.assignments.assignment.uuid",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "PATCH",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments/{assignment_uuid}",
+      "summary": "Update assignment",
+      "tags": [
+        "Distributor Assignments"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M04",
+      "defaultState": "disabled",
+      "reason": "Requires an explicit Agency-to-Marketer mapping and approved local execute/request policy."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.features.feature.uuid.syndications.syndication.uuid.assignments.assignment.uuid.cards",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments/{assignment_uuid}/cards",
+      "summary": "List assignment cards",
+      "tags": [
+        "Assignment Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.features.feature.uuid.syndications.syndication.uuid.assignments.assignment.uuid.summary",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments/{assignment_uuid}/summary",
+      "summary": "Show assignment summary",
+      "tags": [
+        "Assignment Cards"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "marketer.put.api.marketer.api.v1.features.feature.uuid.syndications.syndication.uuid.settings",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "PUT",
+      "path": "/api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/settings",
+      "summary": "Update syndication settings",
+      "tags": [
+        "Syndication Settings"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M04",
+      "defaultState": "disabled",
+      "reason": "Requires an explicit Agency-to-Marketer mapping and approved local execute/request policy."
+    },
+    {
+      "key": "marketer.get.api.marketer.api.v1.marketers",
+      "api": "marketer",
+      "apiLabel": "Marketer",
+      "method": "GET",
+      "path": "/api/marketer_api/v1/marketers",
+      "summary": "List marketers",
+      "tags": [
+        "Reference Data"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "payment.post.api.payments.cardholder.cards.cardholder.card.uuid.payment.accounts",
+      "api": "payment",
+      "apiLabel": "Payment",
+      "method": "POST",
+      "path": "/api/payments/cardholder_cards/{cardholder_card_uuid}/payment_accounts",
+      "summary": "Create payment account",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Contract-gated",
+      "tier": "C",
+      "phase": "N09",
+      "defaultState": "disabled",
+      "reason": "Requires onboarding, duplicate, state, privacy, webhook, and closure contracts."
+    },
+    {
+      "key": "payment.get.api.payments.payment.accounts",
+      "api": "payment",
+      "apiLabel": "Payment",
+      "method": "GET",
+      "path": "/api/payments/payment_accounts",
+      "summary": "Get payment accounts",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "payment.get.api.payments.payment.accounts.payment.account.uuid",
+      "api": "payment",
+      "apiLabel": "Payment",
+      "method": "GET",
+      "path": "/api/payments/payment_accounts/{payment_account_uuid}",
+      "summary": "Get payment account details",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "payment.put.api.payments.payment.accounts.payment.account.uuid",
+      "api": "payment",
+      "apiLabel": "Payment",
+      "method": "PUT",
+      "path": "/api/payments/payment_accounts/{payment_account_uuid}",
+      "summary": "Update payment account",
+      "tags": [
+        "Payment Accounts"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "N09",
+      "defaultState": "disabled",
+      "reason": "Requires ownership, state-transition, sensitive-data, read-back, and closure policy."
+    },
+    {
+      "key": "payment.get.api.payments.payment.gateways",
+      "api": "payment",
+      "apiLabel": "Payment",
+      "method": "GET",
+      "path": "/api/payments/payment_gateways",
+      "summary": "Get currency providers",
+      "tags": [
+        "Payment Gateways"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "payment.get.api.payments.payment.gateways.payment.gateway.uuid",
+      "api": "payment",
+      "apiLabel": "Payment",
+      "method": "GET",
+      "path": "/api/payments/payment_gateways/{payment_gateway_uuid}",
+      "summary": "Get payment gateway details",
+      "tags": [
+        "Payment Gateways"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L03",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "webhooks.get.api.webhook.supported.event.types",
+      "api": "webhooks",
+      "apiLabel": "Webhooks",
+      "method": "GET",
+      "path": "/api/webhook/supported_event_types",
+      "summary": "Supported Event Types",
+      "tags": [
+        "Webhook"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "webhooks.get.api.webhook.webhooks",
+      "api": "webhooks",
+      "apiLabel": "Webhooks",
+      "method": "GET",
+      "path": "/api/webhook/webhooks",
+      "summary": "Webhooks",
+      "tags": [
+        "Webhook"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "webhooks.post.api.webhook.webhooks",
+      "api": "webhooks",
+      "apiLabel": "Webhooks",
+      "method": "POST",
+      "path": "/api/webhook/webhooks",
+      "summary": "Creates Webhook with entitlement check",
+      "tags": [
+        "Webhook"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M06",
+      "defaultState": "disabled",
+      "reason": "Manage registered desired state only; signed delivery remains separately contract-gated."
+    },
+    {
+      "key": "webhooks.delete.api.webhook.webhooks.webhook.uuid",
+      "api": "webhooks",
+      "apiLabel": "Webhooks",
+      "method": "DELETE",
+      "path": "/api/webhook/webhooks/{webhook_uuid}",
+      "summary": "Webhooks",
+      "tags": [
+        "Webhook"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M06",
+      "defaultState": "disabled",
+      "reason": "Manage registered desired state only; signed delivery remains separately contract-gated."
+    },
+    {
+      "key": "webhooks.get.api.webhook.webhooks.webhook.uuid",
+      "api": "webhooks",
+      "apiLabel": "Webhooks",
+      "method": "GET",
+      "path": "/api/webhook/webhooks/{webhook_uuid}",
+      "summary": "Show Webhook",
+      "tags": [
+        "Webhook"
+      ],
+      "scope": "Core",
+      "tier": "A",
+      "phase": "L05",
+      "defaultState": "planned",
+      "reason": "Enable only through a mapped parent, purpose-built DTO, PII review, and degraded-state handling."
+    },
+    {
+      "key": "webhooks.put.api.webhook.webhooks.webhook.uuid",
+      "api": "webhooks",
+      "apiLabel": "Webhooks",
+      "method": "PUT",
+      "path": "/api/webhook/webhooks/{webhook_uuid}",
+      "summary": "Updates Webhook with entitlement check",
+      "tags": [
+        "Webhook"
+      ],
+      "scope": "Guarded",
+      "tier": "B",
+      "phase": "M06",
+      "defaultState": "disabled",
+      "reason": "Manage registered desired state only; signed delivery remains separately contract-gated."
+    }
+  ]
+}

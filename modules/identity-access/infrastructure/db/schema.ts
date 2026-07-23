@@ -2,6 +2,7 @@ import { relations, sql } from 'drizzle-orm';
 import {
   check,
   index,
+  jsonb,
   primaryKey,
   smallint,
   text,
@@ -22,6 +23,10 @@ import type {
   SupportElevationProfile,
   SupportElevationStatus,
 } from '../../domain/access';
+import type {
+  AccessReviewDecision,
+  AccessReviewStatus,
+} from '../../domain/access-review';
 
 export const permissions = appSchema.table(
   'permissions',
@@ -408,6 +413,118 @@ export const supportElevationPermissions = appSchema.table(
       name: 'support_elevation_permissions_pk',
       columns: [table.requestId, table.permissionKey],
     }),
+  ]
+);
+
+type AccessReviewSnapshot = {
+  roleTemplateKeys: string[];
+  accessScopeType: AccessScopeType | null;
+  distributorOrganizationIds: string[];
+  validFrom: string;
+  validUntil: string | null;
+};
+
+export const accessReviews = appSchema.table(
+  'access_reviews',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    status: varchar('status', { length: 24 })
+      .$type<AccessReviewStatus>()
+      .notNull()
+      .default('open'),
+    periodStartedAt: timestamp('period_started_at', {
+      withTimezone: true,
+    }).notNull(),
+    openedAt: timestamp('opened_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    completedByUserId: uuid('completed_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledByUserId: uuid('cancelled_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    summary: jsonb('summary').$type<Record<string, number>>().notNull().default({}),
+    ...auditColumns(),
+  },
+  (table) => [
+    check(
+      'access_reviews_status_check',
+      sql`${table.status} in ('open', 'completed', 'cancelled')`
+    ),
+    check(
+      'access_reviews_period_check',
+      sql`${table.dueAt} > ${table.openedAt} and ${table.openedAt} >= ${table.periodStartedAt}`
+    ),
+    check(
+      'access_reviews_completion_check',
+      sql`(${table.status} = 'completed') = (${table.completedAt} is not null and ${table.completedByUserId} is not null)`
+    ),
+    check(
+      'access_reviews_cancellation_check',
+      sql`(${table.status} = 'cancelled') = (${table.cancelledAt} is not null and ${table.cancelledByUserId} is not null)`
+    ),
+    uniqueIndex('access_reviews_open_organization_unique')
+      .on(table.organizationId)
+      .where(sql`${table.status} = 'open'`),
+    index('access_reviews_due_idx').on(table.status, table.dueAt),
+    index('access_reviews_organization_opened_idx').on(
+      table.organizationId,
+      table.openedAt
+    ),
+  ]
+);
+
+export const accessReviewItems = appSchema.table(
+  'access_review_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reviewId: uuid('review_id')
+      .notNull()
+      .references(() => accessReviews.id, { onDelete: 'cascade' }),
+    membershipId: uuid('membership_id')
+      .notNull()
+      .references(() => organizationMemberships.id, { onDelete: 'restrict' }),
+    subjectUserId: uuid('subject_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    snapshot: jsonb('snapshot').$type<AccessReviewSnapshot>().notNull(),
+    decision: varchar('decision', { length: 32 })
+      .$type<AccessReviewDecision>()
+      .notNull()
+      .default('pending'),
+    decisionReason: text('decision_reason'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedByUserId: uuid('decided_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'access_review_items_decision_check',
+      sql`${table.decision} in ('pending', 'retain', 'revoke_requested', 'change_requested')`
+    ),
+    check(
+      'access_review_items_decided_check',
+      sql`(${table.decision} = 'pending') = (${table.decidedAt} is null and ${table.decidedByUserId} is null)`
+    ),
+    uniqueIndex('access_review_items_review_membership_unique').on(
+      table.reviewId,
+      table.membershipId
+    ),
+    index('access_review_items_review_decision_idx').on(
+      table.reviewId,
+      table.decision
+    ),
   ]
 );
 

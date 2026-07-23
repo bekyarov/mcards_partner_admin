@@ -1,0 +1,2 @@
+ALTER TABLE "internal"."operational_exports" DROP CONSTRAINT "operational_exports_completion_check";--> statement-breakpoint
+ALTER TABLE "internal"."operational_exports" ADD CONSTRAINT "operational_exports_completion_check" CHECK ("internal"."operational_exports"."status" not in ('ready', 'failed') or "internal"."operational_exports"."completed_at" is not null);

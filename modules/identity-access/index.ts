@@ -33,6 +33,24 @@ export type {
 } from './domain/catalog';
 
 export {
+  accessReviewDecisions,
+  accessReviewEscalationState,
+  accessReviewStatuses,
+  AccessReviewInvariantError,
+  canCompleteAccessReview,
+} from './domain/access-review';
+export type {
+  AccessReviewDecision,
+  AccessReviewStatus,
+} from './domain/access-review';
+export {
+  decideAccessReviewItem,
+  loadAccessReviews,
+  openAccessReview,
+} from './application/access-reviews';
+export { runInvitationMaintenance } from './application/identity-maintenance';
+
+export {
   canAcceptInvitation,
   canTransitionInvitation,
   createInvitationToken,

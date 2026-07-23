@@ -1,0 +1,582 @@
+---
+openapi: 3.0.1
+info:
+  title: Webhooks API
+  version: v2
+  description: Description for Webhooks API
+components:
+  securitySchemes:
+    Authorization:
+      type: apiKey
+      name: Authorization
+      in: header
+  schemas:
+    webhooks:
+      type: object
+      required:
+      - webhook_event_type
+      - webhook_url
+      - basic_auth_username
+      - basic_auth_secret
+      - hmac_secret
+      - webhook_name
+      properties:
+        webhook_url:
+          type: string
+          example: https://www.mcards.com
+          description: URL for the webhook
+        webhook_name:
+          type: string
+          example: Name
+          description: name for the webhook
+        originator_identifier:
+          type: string
+          example: 2ejbuhi9127g3r912o
+          description: originator identifier for the webhook
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+          example: active
+          description: Status of the webhook
+        webhook_event_type:
+          type: string
+          enum:
+          - location
+          - transaction
+          - claimed_offer
+          - payment.hold
+          - payment.capture
+          - payment.release_hold
+          - payment.hold_and_capture
+          - payment.get_balance
+          example: transaction
+          description: Type for the webhook event
+        basic_auth_username:
+          type: string
+          example: username
+          description: basic_auth_username for the webhook
+        basic_auth_secret:
+          type: string
+          example: secret
+          description: basic_auth_secret for the webhook
+        hmac_secret:
+          type: string
+          example: HmacsSecret
+          description: hmac_secret for the webhook
+    update_webhook:
+      type: object
+      required:
+      - webhook_event_type
+      - webhook_url
+      - basic_auth_username
+      - basic_auth_secret
+      - hmac_secret
+      - webhook_name
+      - status
+      - originator_identifier
+      properties:
+        webhook_url:
+          type: string
+          example: https://www.mcards.com
+          description: URL for the webhook
+        webhook_name:
+          type: string
+          example: Name
+          description: name for the webhook
+        originator_identifier:
+          type: string
+          example: 2ejbuhi9127g3r912o
+          description: originator identifier for the webhook
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+          example: active
+          description: Status of the webhook
+        webhook_event_type:
+          type: string
+          example: location
+          description: Type for the webhook event
+        basic_auth_username:
+          type: string
+          example: username
+          description: basic_auth_username for the webhook
+        basic_auth_secret:
+          type: string
+          example: secret
+          description: basic_auth_secret for the webhook
+        hmac_secret:
+          type: string
+          example: HmacsSecret
+          description: hmac_secret for the webhook
+    transaction_webhook_delivery:
+      type: object
+      description: Webhook delivery payload sent for transaction events
+      properties:
+        webhook_event_type:
+          type: string
+          example: transaction
+          description: Type of webhook event
+        idempotency_key:
+          type: string
+          example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec:authorized
+          description: Deterministic key for subscriber-side deduplication, composed
+            of card_transaction_uuid and transaction_state
+        transaction:
+          "$ref": "#/components/schemas/transaction_event"
+    transaction_event:
+      type: object
+      properties:
+        card_transaction_uuid:
+          type: string
+          example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+          description: Unique identifier of the card transaction
+        transaction_amount:
+          type: number
+          example: 22.99
+          description: Amount of the card transaction
+        currency_code:
+          type: string
+          example: USD
+          description: Currency code of the card transaction
+        created_at:
+          type: string
+          example: '2025-08-24T14:15:22Z'
+          format: date-time
+          description: Date and time when this card transaction was created
+        updated_at:
+          type: string
+          example: '2025-08-24T14:15:22Z'
+          format: date-time
+          description: Latest date and time that this card transaction has been updated
+        cardholder_card_uuid:
+          type: string
+          example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+          description: Unique identifier of the cardholder's card
+        merchant:
+          type: object
+          description: Merchant information sent in ISO 8583 message
+          properties:
+            merchant_trade_name:
+              type: string
+              example: STARBUCKS STORE 2335
+              description: Merchant Trade Name sent in ISO 8583 message
+            merchant_category_code:
+              type: string
+              example: '5814'
+              description: Merchant Category Code sent in ISO 8583 message
+            merchant_id:
+              type: string
+              example: '991000000034031'
+              description: Merchant ID sent in ISO 8583 message
+        location:
+          type: object
+          description: Card transaction location information
+          properties:
+            location_uuid:
+              type: string
+              example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+              description: Unique identifier of the location
+            name:
+              type: string
+              example: Starbucks
+              description: Name of the location
+            full_address:
+              type: string
+              example: McAllen, TX 78501, USA
+              description: Full address of the location
+            latitude:
+              type: string
+              example: '26.218844'
+              description: Latitude of the location
+            longitude:
+              type: string
+              example: "-98.232236"
+              description: Longitude of the location
+        transaction_state:
+          type: string
+          enum:
+          - authorized
+          - cleared
+          - cancelled
+          - declined
+          - reversed
+          example: authorized
+          description: Current card transaction state
+    claimed_offer_event:
+      type: object
+      properties:
+        card_transaction_uuid:
+          type: string
+          example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+          description: Unique identifier of the card transaction
+        transaction_amount:
+          type: number
+          example: 22.99
+          description: Amount of the card transaction associated with these claimed
+            offers
+        created_at:
+          type: string
+          example: '2025-08-24T14:15:22Z'
+          format: date-time
+          description: Date and time when this claimed offer was created
+        updated_at:
+          type: string
+          example: '2025-08-24T14:15:22Z'
+          format: date-time
+          description: Latest date and time that this claimed offer has been updated
+        cardholder_card_uuid:
+          type: string
+          example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+          description: Unique identifier of the cardholder's card
+        claimed_offer_state:
+          type: string
+          enum:
+          - hold
+          - hold_release
+          - clear
+          example: hold
+          description: Current state of the claimed offers
+        claimed_offers:
+          type: array
+          items:
+            "$ref": "#/components/schemas/claimed_offers_attributes"
+          description: List of claimed offers
+        location:
+          type: object
+          description: Card transaction location information
+          properties:
+            location_uuid:
+              type: string
+              example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+              description: Unique identifier of the location
+            name:
+              type: string
+              example: Starbucks
+              description: Name of the location
+            full_address:
+              type: string
+              example: McAllen, TX 78501, USA
+              description: Full address of the location
+            latitude:
+              type: string
+              example: '26.218844'
+              description: Latitude of the location
+            longitude:
+              type: string
+              example: "-98.232236"
+              description: Longitude of the location
+    claimed_offers_attributes:
+      type: object
+      properties:
+        claimed_offer_uuid:
+          type: string
+          example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+          description: Unique identifier of the claimed offer
+        offer_uuid:
+          type: string
+          example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+          description: Unique identifier of the offer
+        offer_sponsor_uuid:
+          type: string
+          example: 3f20731f-3cf5-4bf1-80da-0a20a057bcec
+          description: Unique identifier of the offer sponsor
+        title:
+          type: string
+          example: "$10 off on your next purchase"
+          description: Title of the offer reward at the time it was claimed
+        claimed_offer_amount:
+          type: number
+          example: 9.99
+          description: Amount of the offer reward at the time is was claimed
+        amount_type:
+          type: string
+          example: fixed
+          description: Amount type of the offer reward at the time is was claimed
+        currency_code:
+          type: string
+          example: USD
+          description: Currency code of the offer reward at the time is was claimed
+    hold_funds_response:
+      type: object
+      properties:
+        status:
+          type: string
+          example: approved
+          description: Status of the hold funds request
+        authorized_at:
+          type: string
+          example: '2026-03-09T15:22:40Z'
+          description: Date of when the funds were authorized to be held
+        operation_id:
+          type: number
+          example: 10476
+          description: Operation ID
+        external_reference:
+          type: string
+          example: 8097f6fc-1f72-40ce-9681-0e8b7ccbea83
+          description: External reference for the hold funds request
+        decision:
+          type: string
+          example: approved
+          description: Decision for the hold funds request
+        fx_conversion_rate:
+          type: number
+          example: 1.2345
+          description: Foreign exchange conversion rate applied to the hold funds
+            request
+    capture_funds_response:
+      type: object
+      properties:
+        status:
+          type: string
+          example: completed
+          description: Status of the capture funds request
+        completed_at:
+          type: string
+          example: '2026-03-09T15:22:40Z'
+          description: Date of when the funds were completed
+        operation_id:
+          type: number
+          example: 10476
+          description: Operation ID
+        external_reference:
+          type: string
+          example: 8097f6fc-1f72-40ce-9681-0e8b7ccbea83
+          description: External reference for the capture funds request
+        fx_conversion_rate:
+          type: number
+          example: 1.2345
+          description: Conversion rate applied to the capture funds request
+servers:
+- url: https://uat-us.mcards.com
+  variables:
+    defaultHost:
+      default: https://uat-us.mcards.com
+paths:
+  "/api/webhook/webhooks":
+    post:
+      summary: Creates Webhook with entitlement check
+      tags:
+      - Webhook
+      security:
+      - Authorization: []
+      parameters: []
+      responses:
+        '200':
+          description: webhook created for payment.get_balance
+          content:
+            application/json:
+              examples:
+                webhook:
+                  value:
+                    webhook_uuid: a711520d-4d59-aeba-f2e8-fd72c55f9706
+                    webhook_url: https://www.mcards.com
+                    status: active
+                    basic_auth_username: username
+                    basic_auth_secret: "**************ougq"
+                    hmac_secret: "*******cret"
+                    webhook_name: Name
+                    originator_identifier: queh8327tr91o3hr
+                    webhook_event_type: location
+        '400':
+          description: bad request
+        '403':
+          description: forbidden - wrong library for event type
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/webhooks"
+    get:
+      summary: Webhooks
+      tags:
+      - Webhook
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: list webhooks
+          content:
+            application/json:
+              examples:
+                webhooks:
+                  value:
+                    webhooks:
+                    - webhook_uuid: a711520d-f2e8-4d59-aeba-fd72c55f9706
+                      webhook_url: https://www.mcards.com
+                      status: active
+                      basic_auth_username: username
+                      basic_auth_secret: "**cret"
+                      hmac_secret: "*******cret"
+                      webhook_name: Name
+                      originator_identifier: queh8327tr91o3hr
+                      webhook_event_type: location
+                    pagination:
+                      page: 1
+                      per_page: 20
+                      count: 20
+                      total_count: 20
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/webhook/webhooks/{webhook_uuid}":
+    delete:
+      summary: Webhooks
+      tags:
+      - Webhook
+      security:
+      - Authorization: []
+      parameters:
+      - name: webhook_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: deletes webhook
+          content:
+            application/json:
+              examples:
+                webhooks:
+                  value:
+                    webhook_uuid: a711520d-4d59-aeba-f2e8-fd72c55f9706
+                    webhook_url: https://www.mcards.com
+                    status: deleted
+                    basic_auth_username: username
+                    basic_auth_secret: "**************ougq"
+                    hmac_secret: "*******cret"
+                    webhook_name: Name
+                    originator_identifier: queh8327tr91o3hr
+                    webhook_event_type: location
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    get:
+      summary: Show Webhook
+      tags:
+      - Webhook
+      security:
+      - Authorization: []
+      parameters:
+      - name: webhook_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: returns webhook
+          content:
+            application/json:
+              examples:
+                webhook:
+                  value:
+                    webhook:
+                      webhook_uuid: a711520d-f2e8-4d59-aeba-fd72c55f9706
+                      webhook_url: https://www.mcards.com
+                      status: active
+                      basic_auth_username: username
+                      basic_auth_secret: "**cret"
+                      hmac_secret: "*******cret"
+                      webhook_name: Name
+                      originator_identifier: queh8327tr91o3hr
+                      webhook_event_type: location
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    put:
+      summary: Updates Webhook with entitlement check
+      tags:
+      - Webhook
+      security:
+      - Authorization: []
+      parameters:
+      - name: webhook_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: webhook updated
+          content:
+            application/json:
+              examples:
+                webhook:
+                  value:
+                    webhook_uuid: a711520d-4d59-aeba-f2e8-fd72c55f9706
+                    webhook_url: https://www.mcards.com
+                    status: active
+                    basic_auth_username: username
+                    basic_auth_secret: "**************ougq"
+                    hmac_secret: "*******cret"
+                    webhook_name: Name
+                    originator_identifier: queh8327tr91o3hr
+                    webhook_event_type: location
+        '404':
+          description: not found
+        '400':
+          description: bad_request
+        '403':
+          description: forbidden - not entitled to transaction on update
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/update_webhook"
+  "/api/webhook/supported_event_types":
+    get:
+      summary: Supported Event Types
+      tags:
+      - Webhook
+      security:
+      - Authorization: []
+      responses:
+        '200':
+          description: returns transaction event type from distributor_api role
+          content:
+            application/json:
+              examples:
+                supported_event_types:
+                  value:
+                    supported_event_types:
+                    - claimed_offer
+                    - location
+                    - payment
+                    - payment.capture
+                    - payment.get_balance
+                    - payment.hold
+                    - payment.hold_and_capture
+                    - payment.release_hold
+                    - transaction
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request

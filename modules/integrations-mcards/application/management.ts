@@ -14,11 +14,17 @@ import {
   type MCardsResourceType,
 } from '../domain/integration';
 import {
+  agencyMarketerMappings,
   distributorLaunches,
   externalConnections,
   externalMappings,
   mCardsMappingSets,
+  providerWorkItems,
 } from '../infrastructure/db/schema';
+import {
+  credentialReferenceIsConfigured,
+  isAllowedMCardsOrigin,
+} from '../infrastructure/http/mapping-probe';
 
 export type PlatformMCardsManagementModel = {
   connections: {
@@ -28,9 +34,12 @@ export type PlatformMCardsManagementModel = {
     status: ExternalConnectionStatus;
     apiBaseUrl: string;
     credentialConfigured: boolean;
+    credentialVersion: number;
+    credentialRotatedAt: string | null;
     capabilities: string[];
     healthStatus: string;
     lastHealthCheckedAt: string | null;
+    lastHealthSuccessAt: string | null;
     lastHealthErrorCode: string | null;
   }[];
   distributors: {
@@ -48,6 +57,10 @@ export type PlatformMCardsManagementModel = {
       environment: MCardsEnvironment;
       associationConfirmed: boolean;
       lastValidatedAt: string | null;
+      lastValidationAttemptAt: string | null;
+      lastValidationSuccessAt: string | null;
+      validationErrorCategory: string | null;
+      operatorGuidance: string | null;
       resources: {
         type: MCardsResourceType;
         externalId: string;
@@ -55,6 +68,35 @@ export type PlatformMCardsManagementModel = {
         label: string | null;
       }[];
     } | null;
+  }[];
+  partners: {
+    id: string;
+    name: string;
+    organizationStatus: string;
+  }[];
+  agencyMarketerMappings: {
+    id: string;
+    partnerOrganizationId: string;
+    connectionId: string;
+    version: number;
+    marketerExternalId: string;
+    status: string;
+    associationConfirmed: boolean;
+    confirmedAt: string;
+    reviewNote: string | null;
+    retiredAt: string | null;
+  }[];
+  providerWorkItems: {
+    id: string;
+    distributorOrganizationId: string;
+    connectionId: string;
+    resourceType: string;
+    status: string;
+    requestedLabel: string;
+    providerExternalId: string | null;
+    evidenceReference: string | null;
+    createdAt: string;
+    updatedAt: string;
   }[];
 };
 
@@ -70,7 +112,15 @@ export async function loadPlatformMCardsManagement(
       requestId: input.requestId,
     },
     async ({ transaction }) => {
-      const [connectionRows, distributorRows, mappingRows] = await Promise.all([
+      const [
+        connectionRows,
+        distributorRows,
+        partnerRows,
+        agencyMappingRows,
+        mappingRows,
+        workItemRows,
+      ] =
+        await Promise.all([
         transaction
           .select()
           .from(externalConnections)
@@ -93,6 +143,34 @@ export async function loadPlatformMCardsManagement(
           .orderBy(organizations.name),
         transaction
           .select({
+            id: organizations.id,
+            name: organizations.name,
+            organizationStatus: organizations.status,
+          })
+          .from(organizations)
+          .where(eq(organizations.type, 'partner'))
+          .orderBy(organizations.name),
+        transaction
+          .select({
+            id: agencyMarketerMappings.id,
+            partnerOrganizationId:
+              agencyMarketerMappings.partnerOrganizationId,
+            connectionId: agencyMarketerMappings.connectionId,
+            version: agencyMarketerMappings.version,
+            marketerExternalId: agencyMarketerMappings.marketerExternalId,
+            status: agencyMarketerMappings.status,
+            associationConfirmed: agencyMarketerMappings.associationConfirmed,
+            confirmedAt: agencyMarketerMappings.confirmedAt,
+            reviewNote: agencyMarketerMappings.reviewNote,
+            retiredAt: agencyMarketerMappings.retiredAt,
+          })
+          .from(agencyMarketerMappings)
+          .orderBy(
+            agencyMarketerMappings.partnerOrganizationId,
+            desc(agencyMarketerMappings.version)
+          ),
+        transaction
+          .select({
             id: mCardsMappingSets.id,
             distributorOrganizationId: mCardsMappingSets.distributorOrganizationId,
             connectionId: mCardsMappingSets.connectionId,
@@ -100,6 +178,13 @@ export async function loadPlatformMCardsManagement(
             status: mCardsMappingSets.status,
             associationConfirmed: mCardsMappingSets.associationConfirmed,
             lastValidatedAt: mCardsMappingSets.lastValidatedAt,
+            lastValidationAttemptAt:
+              mCardsMappingSets.lastValidationAttemptAt,
+            lastValidationSuccessAt:
+              mCardsMappingSets.lastValidationSuccessAt,
+            validationErrorCategory:
+              mCardsMappingSets.validationErrorCategory,
+            operatorGuidance: mCardsMappingSets.operatorGuidance,
             environment: externalConnections.environment,
           })
           .from(mCardsMappingSets)
@@ -111,6 +196,23 @@ export async function loadPlatformMCardsManagement(
             mCardsMappingSets.distributorOrganizationId,
             desc(mCardsMappingSets.version)
           ),
+        transaction
+          .select({
+            id: providerWorkItems.id,
+            distributorOrganizationId:
+              providerWorkItems.distributorOrganizationId,
+            connectionId: providerWorkItems.connectionId,
+            resourceType: providerWorkItems.resourceType,
+            status: providerWorkItems.status,
+            requestedLabel: providerWorkItems.requestedLabel,
+            providerExternalId: providerWorkItems.providerExternalId,
+            evidenceReference: providerWorkItems.evidenceReference,
+            createdAt: providerWorkItems.createdAt,
+            updatedAt: providerWorkItems.updatedAt,
+          })
+          .from(providerWorkItems)
+          .orderBy(desc(providerWorkItems.createdAt))
+          .limit(100),
       ]);
 
       const latestByDistributor = new Map<string, (typeof mappingRows)[number]>();
@@ -142,9 +244,12 @@ export async function loadPlatformMCardsManagement(
           status: row.status,
           apiBaseUrl: row.apiBaseUrl,
           credentialConfigured: Boolean(row.credentialReference),
+          credentialVersion: row.credentialVersion,
+          credentialRotatedAt: row.credentialRotatedAt?.toISOString() ?? null,
           capabilities: row.capabilities,
           healthStatus: row.healthStatus,
           lastHealthCheckedAt: row.lastHealthCheckedAt?.toISOString() ?? null,
+          lastHealthSuccessAt: row.lastHealthSuccessAt?.toISOString() ?? null,
           lastHealthErrorCode: row.lastHealthErrorCode,
         })),
         distributors: distributorRows.map((distributor) => {
@@ -166,6 +271,13 @@ export async function loadPlatformMCardsManagement(
                   associationConfirmed: latest.associationConfirmed,
                   lastValidatedAt:
                     latest.lastValidatedAt?.toISOString() ?? null,
+                  lastValidationAttemptAt:
+                    latest.lastValidationAttemptAt?.toISOString() ?? null,
+                  lastValidationSuccessAt:
+                    latest.lastValidationSuccessAt?.toISOString() ?? null,
+                  validationErrorCategory:
+                    latest.validationErrorCategory,
+                  operatorGuidance: latest.operatorGuidance,
                   resources: resources
                     .filter(({ mappingSetId }) => mappingSetId === latest.id)
                     .map((resource) => ({
@@ -178,6 +290,17 @@ export async function loadPlatformMCardsManagement(
               : null,
           };
         }),
+        partners: partnerRows,
+        agencyMarketerMappings: agencyMappingRows.map((row) => ({
+          ...row,
+          confirmedAt: row.confirmedAt.toISOString(),
+          retiredAt: row.retiredAt?.toISOString() ?? null,
+        })),
+        providerWorkItems: workItemRows.map((row) => ({
+          ...row,
+          createdAt: row.createdAt.toISOString(),
+          updatedAt: row.updatedAt.toISOString(),
+        })),
       };
     }
   );
@@ -201,6 +324,11 @@ export async function createMCardsConnection(
     throw new MCardsIntegrationInvariantError('Connection name is invalid');
   }
   const apiBaseUrl = normalizeMCardsBaseUrl(input.apiBaseUrl);
+  if (!isAllowedMCardsOrigin(apiBaseUrl, input.environment)) {
+    throw new MCardsIntegrationInvariantError(
+      'Connection host is not approved for the selected environment'
+    );
+  }
   const credentialReference = normalizeCredentialReference(
     input.credentialReference
   );
@@ -289,7 +417,7 @@ export async function setMCardsConnectionStatus(
   input: {
     userId: string;
     connectionId: string;
-    status: Exclude<ExternalConnectionStatus, 'retired'>;
+    status: 'active' | 'disabled';
     idempotencyKey: string;
     requestId: string;
   }
@@ -316,13 +444,26 @@ export async function setMCardsConnectionStatus(
         return { connectionId: input.connectionId, status: input.status };
       }
       const before = await transaction
-        .select({ status: externalConnections.status })
+        .select({
+          status: externalConnections.status,
+          healthStatus: externalConnections.healthStatus,
+          credentialReference: externalConnections.credentialReference,
+        })
         .from(externalConnections)
         .where(eq(externalConnections.id, input.connectionId))
         .limit(1)
         .for('update');
       if (!before[0] || before[0].status === 'retired') {
         throw new MCardsIntegrationInvariantError('Connection is not mutable');
+      }
+      if (
+        input.status === 'active' &&
+        (before[0].healthStatus !== 'healthy' ||
+          !credentialReferenceIsConfigured(before[0].credentialReference))
+      ) {
+        throw new MCardsIntegrationInvariantError(
+          'A healthy connection with a configured server credential is required'
+        );
       }
       await transaction
         .update(externalConnections)
@@ -332,6 +473,51 @@ export async function setMCardsConnectionStatus(
           updatedByUserId: input.userId,
         })
         .where(eq(externalConnections.id, input.connectionId));
+      let affectedMappingCount = 0;
+      if (input.status === 'disabled') {
+        const now = new Date();
+        const affected = await transaction
+          .update(mCardsMappingSets)
+          .set({
+            status: 'degraded',
+            validationErrorCategory: 'configuration',
+            operatorGuidance:
+              'Enable and health-check the connection, then revalidate this mapping.',
+            updatedAt: now,
+            updatedByUserId: input.userId,
+          })
+          .where(
+            and(
+              eq(mCardsMappingSets.connectionId, input.connectionId),
+              eq(mCardsMappingSets.status, 'active')
+            )
+          )
+          .returning({
+            distributorOrganizationId:
+              mCardsMappingSets.distributorOrganizationId,
+          });
+        affectedMappingCount = affected.length;
+        if (affected.length) {
+          await transaction
+            .update(distributorLaunches)
+            .set({
+              state: 'suspended',
+              readinessStatus: 'blocked',
+              suspendedAt: now,
+              suspendedByUserId: input.userId,
+              updatedAt: now,
+              updatedByUserId: input.userId,
+            })
+            .where(
+              inArray(
+                distributorLaunches.distributorOrganizationId,
+                affected.map(({ distributorOrganizationId }) =>
+                  distributorOrganizationId
+                )
+              )
+            );
+        }
+      }
       await appendAuditEvent(transaction, {
         actorType: 'user',
         actorUserId: input.userId,
@@ -341,7 +527,7 @@ export async function setMCardsConnectionStatus(
         action: 'mcards.connection.status_changed',
         requestId: input.requestId,
         beforeMetadata: { status: before[0].status },
-        afterMetadata: { status: input.status },
+        afterMetadata: { status: input.status, affectedMappingCount },
       });
       const response = {
         connectionId: input.connectionId,
@@ -440,8 +626,10 @@ export async function createMCardsMappingSet(
       if (!distributor[0]) {
         throw new MCardsIntegrationInvariantError('Active Distributor not found');
       }
-      if (!connection[0] || connection[0].status === 'retired') {
-        throw new MCardsIntegrationInvariantError('Connection is unavailable');
+      if (!connection[0] || connection[0].status !== 'active') {
+        throw new MCardsIntegrationInvariantError(
+          'An active connection is required'
+        );
       }
       const version = Number(versionRows[0]?.version ?? 0) + 1;
       const mappingSetId = crypto.randomUUID();

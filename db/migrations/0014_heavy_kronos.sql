@@ -1,0 +1,2 @@
+ALTER TABLE "internal"."job_attempts" DROP CONSTRAINT "job_attempts_outcome_check";--> statement-breakpoint
+ALTER TABLE "internal"."job_attempts" ADD CONSTRAINT "job_attempts_outcome_check" CHECK ("internal"."job_attempts"."outcome" is null or "internal"."job_attempts"."outcome" in ('succeeded', 'cancelled', 'retry_scheduled', 'dead_letter'));

@@ -610,6 +610,19 @@ function AccessReviewReport({ model }: { model: OrganizationUserManagementModel 
         ))}
       </div>
       <div className="divide-y divide-zinc-200">
+        {review.cycles.slice(0, 3).map((cycle) => (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" key={cycle.id}>
+            <div>
+              <p className="text-sm font-medium capitalize">{cycle.status} review cycle</p>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Due {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(cycle.dueAt))}
+              </p>
+            </div>
+            <p className="text-xs text-zinc-500">
+              {cycle.pendingCount} pending · {cycle.changeCount} changes requested
+            </p>
+          </div>
+        ))}
         {review.findings.map((finding) => (
           <div className="flex gap-3 px-4 py-3" key={finding.key}>
             {finding.severity === 'critical' || finding.severity === 'warning' ? (

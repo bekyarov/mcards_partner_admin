@@ -6,6 +6,7 @@ import {
 } from '@/modules/organizations/infrastructure/db/schema';
 import type { OrganizationType } from '@/modules/organizations/domain/organization';
 import type { AccessPath } from '../domain/access';
+import { selectWorkspace } from '../domain/workspace-selection';
 import { resolveRequestContextInTransaction } from './request-context';
 import {
   loadMembershipAuthorizationGrant,
@@ -213,15 +214,5 @@ export function selectAccessibleWorkspace(
   workspaces: readonly AccessibleWorkspace[],
   input: { organizationId?: string | null; type?: OrganizationType }
 ) {
-  const candidates = input.type
-    ? workspaces.filter(({ type }) => type === input.type)
-    : [...workspaces];
-
-  return (
-    candidates.find(
-      ({ organizationId }) => organizationId === input.organizationId
-    ) ??
-    candidates[0] ??
-    null
-  );
+  return selectWorkspace(workspaces, input);
 }

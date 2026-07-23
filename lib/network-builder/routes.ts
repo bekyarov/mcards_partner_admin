@@ -11,6 +11,7 @@ export const routes = {
   partnerModeration: "/networks/admin/moderation",
   partnerTransactions: "/networks/admin/transactions",
   partnerAnalytics: "/networks/admin/analytics",
+  partnerProvider: "/networks/admin/provider",
   partnerUsers: "/networks/admin/users",
   partnerSettings: "/networks/admin/settings",
   b2bSignup: "/networks/sign-up",

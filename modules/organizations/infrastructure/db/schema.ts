@@ -3,7 +3,9 @@ import {
   check,
   boolean,
   index,
+  integer,
   jsonb,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -22,6 +24,8 @@ import {
   type TransferApprovalDecision,
   type TransferApprovalSide,
   type TransferPreflightStatus,
+  type TransferReconciliationComponent,
+  type TransferReconciliationStatus,
 } from '../../domain/organization';
 
 export const organizationTypeEnum = appSchema.enum(
@@ -192,6 +196,15 @@ export const distributorTransfers = appSchema.table(
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     failedAt: timestamp('failed_at', { withTimezone: true }),
     failureCode: varchar('failure_code', { length: 100 }),
+    reconciliationStatus: varchar('reconciliation_status', { length: 24 })
+      .$type<TransferReconciliationStatus>()
+      .notNull()
+      .default('not_started'),
+    providerWritesBlocked: boolean('provider_writes_blocked')
+      .notNull()
+      .default(false),
+    snapshotFrozenAt: timestamp('snapshot_frozen_at', { withTimezone: true }),
+    reconciledAt: timestamp('reconciled_at', { withTimezone: true }),
     reason: text('reason'),
     metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
     ...auditColumns(),
@@ -216,6 +229,14 @@ export const distributorTransfers = appSchema.table(
     check(
       'distributor_transfers_failed_shape_check',
       sql`(${table.status} = 'failed') = (${table.failedAt} is not null and ${table.failureCode} is not null)`
+    ),
+    check(
+      'distributor_transfers_reconciliation_status_check',
+      sql`${table.reconciliationStatus} in ('not_started', 'pending', 'resolved', 'action_required', 'failed')`
+    ),
+    check(
+      'distributor_transfers_reconciliation_shape_check',
+      sql`(${table.reconciliationStatus} = 'resolved') = (${table.reconciledAt} is not null)`
     ),
     uniqueIndex('distributor_transfers_open_distributor_unique')
       .on(table.distributorOrganizationId)
@@ -350,6 +371,91 @@ export const transferHistoryPolicies = appSchema.table(
     details: jsonb('details').$type<Record<string, unknown>>().notNull().default({}),
     ...auditColumns(),
   }
+);
+
+export const transferExecutionSnapshots = appSchema.table(
+  'transfer_execution_snapshots',
+  {
+    transferId: uuid('transfer_id')
+      .primaryKey()
+      .references(() => distributorTransfers.id, { onDelete: 'restrict' }),
+    sourceRelationshipId: uuid('source_relationship_id')
+      .notNull()
+      .references(() => organizationRelationships.id, {
+        onDelete: 'restrict',
+      }),
+    snapshotHash: varchar('snapshot_hash', { length: 64 }).notNull(),
+    snapshot: jsonb('snapshot')
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    frozenAt: timestamp('frozen_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    frozenByUserId: uuid('frozen_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+  },
+  (table) => [
+    check(
+      'transfer_execution_snapshots_hash_check',
+      sql`${table.snapshotHash} ~ '^[0-9a-f]{64}$'`
+    ),
+  ]
+);
+
+export const transferReconciliationItems = appSchema.table(
+  'transfer_reconciliation_items',
+  {
+    transferId: uuid('transfer_id')
+      .notNull()
+      .references(() => distributorTransfers.id, { onDelete: 'restrict' }),
+    component: varchar('component', { length: 48 })
+      .$type<TransferReconciliationComponent>()
+      .notNull(),
+    status: varchar('status', { length: 24 })
+      .$type<Exclude<TransferReconciliationStatus, 'not_started'>>()
+      .notNull()
+      .default('pending'),
+    blocksProviderWrites: boolean('blocks_provider_writes')
+      .notNull()
+      .default(false),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    details: jsonb('details')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    lastErrorCode: varchar('last_error_code', { length: 100 }),
+    checkedAt: timestamp('checked_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'transfer_reconciliation_items_pk',
+      columns: [table.transferId, table.component],
+    }),
+    check(
+      'transfer_reconciliation_items_component_check',
+      sql`${table.component} in ('entitlements', 'mappings', 'marketer_relationships', 'webhooks', 'provider_credentials', 'published_configuration', 'jobs', 'launch_state')`
+    ),
+    check(
+      'transfer_reconciliation_items_status_check',
+      sql`${table.status} in ('pending', 'resolved', 'action_required', 'failed')`
+    ),
+    check(
+      'transfer_reconciliation_items_attempts_check',
+      sql`${table.attemptCount} >= 0`
+    ),
+    check(
+      'transfer_reconciliation_items_resolution_check',
+      sql`(${table.status} = 'resolved') = (${table.resolvedAt} is not null)`
+    ),
+    index('transfer_reconciliation_items_status_idx').on(
+      table.status,
+      table.checkedAt
+    ),
+  ]
 );
 
 export const organizationsRelations = relations(organizations, ({ many, one }) => ({

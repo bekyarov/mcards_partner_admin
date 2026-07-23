@@ -1,17 +1,6 @@
-import { notFound } from "next/navigation";
-import { AdminFrame } from "@/components/admin/admin-frame";
-import { AutomatedJourneysLibrary } from "@/components/distributor/promote-hub";
-import { distributorAdminNav } from "@/lib/network-builder/admin-navigation";
-import { getDistributorBySlug } from "@/lib/network-builder/service";
+import { DistributorGatedModulePage } from '@/components/admin/gated-admin-module';
 
-export default async function DistributorJourneysPage({ params }: { params: Promise<{ distributor: string }> }) {
-  const { distributor: slug } = await params;
-  const distributor = getDistributorBySlug(slug);
-  if (!distributor) notFound();
-
-  return (
-    <AdminFrame scope={distributor.name} role="network_admin" navItems={distributorAdminNav(slug)} title="Automated journeys" description="Browse and activate premade journeys for every stage of the cardholder lifecycle.">
-      <AutomatedJourneysLibrary />
-    </AdminFrame>
-  );
+export default async function PromoteJourneysPage({ params }: { params: Promise<{ distributor: string }> }) {
+  const { distributor } = await params;
+  return <DistributorGatedModulePage capability="Communication journeys" organizationId={distributor} phase="Norma N07" title="Journeys" />;
 }

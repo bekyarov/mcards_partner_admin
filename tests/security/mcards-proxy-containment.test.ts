@@ -1,16 +1,19 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { disabledMCardsProxy } from '../../app/api/mcards/disabled';
 
-describe('disabledMCardsProxy', () => {
-  it('fails closed without exposing upstream details', async () => {
-    const response = disabledMCardsProxy();
-
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({
-      error: {
-        code: 'NOT_FOUND',
-        message: 'Resource not found',
-      },
-    });
+describe('legacy mCards proxy containment', () => {
+  it('removes every raw legacy proxy after modern route replacement', () => {
+    const root = process.cwd();
+    for (const path of [
+      'app/api/mcards/auth/route.ts',
+      'app/api/mcards/campaigns/route.ts',
+      'app/api/mcards/cardholders/route.ts',
+      'app/api/mcards/cards/route.ts',
+      'app/api/mcards/locations/route.ts',
+      'app/api/mcards/disabled.ts',
+    ]) {
+      expect(existsSync(resolve(root, path)), path).toBe(false);
+    }
   });
 });

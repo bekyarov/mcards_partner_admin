@@ -1,0 +1,1077 @@
+---
+openapi: 3.0.1
+info:
+  title: Admin API
+  version: v1
+  description: Admin API for managing marketer features, their images, distribution,
+    marketer syndications, and reference data. Requires a Developer Partner with the
+    admin_api role.
+components:
+  securitySchemes:
+    Authorization:
+      type: apiKey
+      name: Authorization
+      in: header
+  schemas:
+    pagination:
+      type: object
+      description: Pagination metadata for list responses.
+      properties:
+        page:
+          type: integer
+          example: 1
+          description: 1-based page number
+        per_page:
+          type: integer
+          example: 40
+          description: Records per page
+        count:
+          type: integer
+          example: 10
+          description: Records in this page
+        total_count:
+          type: integer
+          example: 137
+          description: Total records across all pages
+      required:
+      - page
+      - per_page
+      - count
+      - total_count
+    admin_banner_image:
+      type: object
+      description: A feature banner image.
+      properties:
+        uuid:
+          type: string
+          example: b1f2c3d4-...
+        url:
+          type: string
+          example: http://www.test.com/banner.png
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+    admin_feature:
+      type: object
+      description: Full admin-facing marketer feature resource.
+      properties:
+        feature_uuid:
+          type: string
+          example: f1a2b3c4-...
+        display_title:
+          type: string
+          nullable: true
+        display_subtitle:
+          type: string
+          nullable: true
+        display_description:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+          example: make_money
+        status:
+          type: string
+          example: active
+        type:
+          type: string
+          example: offers
+          description: Demodulized, underscored feature type
+        subtype:
+          type: string
+          nullable: true
+          example: seamless_rewards
+        sort_order:
+          type: integer
+          nullable: true
+        unrestricted:
+          type: boolean
+        display_icon_url:
+          type: string
+          nullable: true
+        secondary_display_icon_url:
+          type: string
+          nullable: true
+        display_icon_bg_color:
+          type: string
+          nullable: true
+        display_icon_to_use:
+          type: string
+          example: display_icon
+        feature_campaign_image_url:
+          type: string
+          nullable: true
+        display_activation_toggle_title:
+          type: string
+          nullable: true
+        distribution_mode:
+          type: string
+          example: all_users
+        marketer_assignment_mode:
+          type: string
+          nullable: true
+        info_page_url:
+          type: string
+          nullable: true
+        external_api_url:
+          type: string
+          nullable: true
+        redirect_url:
+          type: string
+          nullable: true
+        offer_type:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        webkit_url:
+          type: string
+          nullable: true
+        include_fm_token:
+          type: string
+          nullable: true
+        sso_aud:
+          type: string
+          nullable: true
+        free_money_enabled:
+          type: boolean
+          nullable: true
+        banner_images:
+          type: array
+          items:
+            type: object
+            properties:
+              uuid:
+                type: string
+              url:
+                type: string
+        marketer_uuid:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    admin_syndication:
+      type: object
+      description: A marketer syndication of a feature to a business.
+      properties:
+        syndication_uuid:
+          type: string
+        feature_uuid:
+          type: string
+          nullable: true
+        business_uuid:
+          type: string
+          nullable: true
+        business_name:
+          type: string
+          nullable: true
+        assignment_mode:
+          type: string
+          example: selected_distributors
+        status:
+          type: string
+          example: active
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    admin_distribution:
+      type: object
+      description: Distribution settings for a feature.
+      properties:
+        feature_uuid:
+          type: string
+        distribution_mode:
+          type: string
+          example: all_users
+        marketer_assignment_mode:
+          type: string
+          nullable: true
+    admin_image_upload:
+      type: object
+      description: Result of an image upload.
+      properties:
+        url:
+          type: string
+          example: http://www.test.com/icon.png
+      required:
+      - url
+    image_file_upload:
+      type: string
+      format: binary
+      description: Raw image bytes (PNG, JPEG, or GIF; 5 MB max).
+    admin_marketer_reference:
+      type: object
+      description: Reference data for a marketer (Business).
+      properties:
+        uuid:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+    admin_distributor_reference:
+      type: object
+      description: Reference data for a distributor (Marketer).
+      properties:
+        uuid:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+        business_uuid:
+          type: string
+          nullable: true
+    admin_distributor_card_reference:
+      type: object
+      description: Reference data for a distributor card (MarketerCard).
+      properties:
+        uuid:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+        distributor_uuid:
+          type: string
+          nullable: true
+    error_response:
+      type: object
+      description: Error envelope.
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              detail:
+                type: string
+                example: Invalid Developer Partner
+              status:
+                type: string
+                example: '401'
+              source:
+                type: object
+                properties:
+                  parameter:
+                    type: string
+servers:
+- url: https://uat-us.mcards.com
+  variables:
+    defaultHost:
+      default: https://uat-us.mcards.com
+paths:
+  "/api/admin_api/v1/features/{feature_uuid}/banner_images":
+    post:
+      summary: Create banner image
+      description: Create banner image
+      tags:
+      - Feature Banner Images
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - banner_image
+                properties:
+                  banner_image:
+                    "$ref": "#/components/schemas/admin_banner_image"
+        '400':
+          description: bad request - file missing
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              "$ref": "#/components/schemas/image_file_upload"
+        required: true
+    get:
+      summary: List banner images
+      description: List banner images
+      tags:
+      - Feature Banner Images
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - banner_images
+                properties:
+                  banner_images:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/admin_banner_image"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/admin_api/v1/features/{feature_uuid}/banner_images/{banner_image_uuid}":
+    delete:
+      summary: Remove banner image
+      description: Remove banner image
+      tags:
+      - Feature Banner Images
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: banner_image_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: no content
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/admin_api/v1/features/{feature_uuid}/distribution":
+    put:
+      summary: Update distribution settings
+      description: Update distribution settings
+      tags:
+      - Feature Distribution
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/admin_distribution"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - distribution_mode
+              - marketer_assignment_mode
+              properties:
+                distribution_mode:
+                  type: string
+                marketer_assignment_mode:
+                  type: string
+  "/api/admin_api/v1/features/{feature_uuid}/display_icon":
+    post:
+      summary: Upload display icon
+      description: Upload display icon
+      tags:
+      - Feature Images
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/admin_image_upload"
+        '400':
+          description: bad request - file missing
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              "$ref": "#/components/schemas/image_file_upload"
+        required: true
+  "/api/admin_api/v1/features/{feature_uuid}/feature_campaign_image":
+    post:
+      summary: Upload feature campaign image
+      description: Upload feature campaign image
+      tags:
+      - Feature Images
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/admin_image_upload"
+        '400':
+          description: bad request - file missing
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              "$ref": "#/components/schemas/image_file_upload"
+        required: true
+  "/api/admin_api/v1/features/{feature_uuid}/secondary_display_icon":
+    post:
+      summary: Upload secondary display icon
+      description: Upload secondary display icon
+      tags:
+      - Feature Images
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/admin_image_upload"
+        '400':
+          description: bad request - file missing
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              "$ref": "#/components/schemas/image_file_upload"
+        required: true
+  "/api/admin_api/v1/features/{feature_uuid}/syndications":
+    post:
+      summary: Create syndication
+      description: Create syndication
+      tags:
+      - Feature Syndications
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - syndication
+                properties:
+                  syndication:
+                    "$ref": "#/components/schemas/admin_syndication"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - business_uuid
+              properties:
+                business_uuid:
+                  type: string
+                assignment_mode:
+                  type: string
+    get:
+      summary: List syndications
+      description: List syndications
+      tags:
+      - Feature Syndications
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - syndications
+                properties:
+                  syndications:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/admin_syndication"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/admin_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}":
+    delete:
+      summary: Remove syndication
+      description: Remove syndication
+      tags:
+      - Feature Syndications
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: no content
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    patch:
+      summary: Update syndication
+      description: Update syndication
+      tags:
+      - Feature Syndications
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: syndication_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - syndication
+                properties:
+                  syndication:
+                    "$ref": "#/components/schemas/admin_syndication"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                assignment_mode:
+                  type: string
+                status:
+                  type: string
+  "/api/admin_api/v1/features":
+    post:
+      summary: Create feature
+      description: Create feature
+      tags:
+      - Features
+      security:
+      - Authorization: []
+      parameters: []
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - feature
+                properties:
+                  feature:
+                    "$ref": "#/components/schemas/admin_feature"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - marketer_uuid
+              - type
+              - subtype
+              - offer_type
+              - display_title
+              - status
+              - category
+              properties:
+                marketer_uuid:
+                  type: string
+                type:
+                  type: string
+                subtype:
+                  type: string
+                display_title:
+                  type: string
+                display_subtitle:
+                  type: string
+                display_description:
+                  type: string
+                category:
+                  type: string
+                status:
+                  type: string
+                sort_order:
+                  type: integer
+                unrestricted:
+                  type: boolean
+                display_icon_bg_color:
+                  type: string
+                display_icon_to_use:
+                  type: string
+                display_activation_toggle_title:
+                  type: string
+                distribution_mode:
+                  type: string
+                marketer_assignment_mode:
+                  type: string
+                info_page_url:
+                  type: string
+                external_api_url:
+                  type: string
+                redirect_url:
+                  type: string
+                offer_type:
+                  type: string
+                url:
+                  type: string
+                webkit_url:
+                  type: string
+                include_fm_token:
+                  type: boolean
+                sso_aud:
+                  type: string
+                free_money_enabled:
+                  type: boolean
+    get:
+      summary: List features
+      description: List features
+      tags:
+      - Features
+      security:
+      - Authorization: []
+      parameters:
+      - name: marketer_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Filter by marketer UUID
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Filter by status
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Filter by category
+      - name: distribution_mode
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Filter by distribution mode
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Free-text search
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+        description: Page number
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+        description: Results per page
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - features
+                - pagination
+                properties:
+                  features:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/admin_feature"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/admin_api/v1/features/{feature_uuid}":
+    get:
+      summary: Show feature
+      description: Show feature
+      tags:
+      - Features
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/admin_feature"
+        '404':
+          description: feature not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+    patch:
+      summary: Update feature
+      description: Update feature
+      tags:
+      - Features
+      security:
+      - Authorization: []
+      parameters:
+      - name: feature_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - feature
+                properties:
+                  feature:
+                    "$ref": "#/components/schemas/admin_feature"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_title:
+                  type: string
+                display_subtitle:
+                  type: string
+                display_description:
+                  type: string
+                category:
+                  type: string
+                status:
+                  type: string
+                sort_order:
+                  type: integer
+                unrestricted:
+                  type: boolean
+                display_icon_bg_color:
+                  type: string
+                display_icon_to_use:
+                  type: string
+                display_activation_toggle_title:
+                  type: string
+                distribution_mode:
+                  type: string
+                marketer_assignment_mode:
+                  type: string
+                info_page_url:
+                  type: string
+                external_api_url:
+                  type: string
+                redirect_url:
+                  type: string
+                offer_type:
+                  type: string
+                url:
+                  type: string
+                webkit_url:
+                  type: string
+                include_fm_token:
+                  type: boolean
+                sso_aud:
+                  type: string
+                free_money_enabled:
+                  type: boolean
+  "/api/admin_api/v1/distributor_cards":
+    get:
+      summary: List distributor cards
+      description: List distributor cards
+      tags:
+      - Reference Data
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - distributor_cards
+                - pagination
+                properties:
+                  distributor_cards:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/admin_distributor_card_reference"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/admin_api/v1/distributors":
+    get:
+      summary: List distributors
+      description: List distributors
+      tags:
+      - Reference Data
+      security:
+      - Authorization: []
+      parameters:
+      - name: marketer_uuid
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - distributors
+                - pagination
+                properties:
+                  distributors:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/admin_distributor_reference"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/admin_api/v1/marketers":
+    get:
+      summary: List marketers
+      description: List marketers
+      tags:
+      - Reference Data
+      security:
+      - Authorization: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - marketers
+                - pagination
+                properties:
+                  marketers:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/admin_marketer_reference"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request

@@ -1,5 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database, DatabaseTransaction } from '@/lib/db';
+import { users } from '@/lib/db/schema/auth';
 import { findCurrentGoverningPartner } from '@/modules/organizations/infrastructure/db/queries';
 import { organizations } from '@/modules/organizations/infrastructure/db/schema';
 import {
@@ -178,6 +179,18 @@ export async function resolveRequestContextInTransaction(
   transaction: DatabaseTransaction,
   input: { userId: string; selectedOrganizationId: string }
 ): Promise<RequestContext> {
+  const activeIdentities = await transaction
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, input.userId),
+        eq(users.identityStatus, 'active')
+      )
+    )
+    .limit(1);
+  if (!activeIdentities[0]) throw new RequestAccessDeniedError();
+
   const selectedOrganizations = await transaction
     .select({
       id: organizations.id,

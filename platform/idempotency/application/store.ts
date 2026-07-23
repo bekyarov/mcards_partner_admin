@@ -1,9 +1,12 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt } from 'drizzle-orm';
 import type { DatabaseExecutor } from '@/lib/db';
+import type { Clock } from '@/platform/runtime/identity';
+import { systemClock } from '@/platform/runtime/identity';
 import { canonicalSha256 } from '../canonical';
 import {
   IdempotencyKeyConflictError,
   IdempotencyRequestInProgressError,
+  validateIdempotencyClaim,
 } from '../domain/idempotency';
 import { idempotencyKeys } from '../infrastructure/db/schema';
 
@@ -30,8 +33,10 @@ export type IdempotencyClaim =
 
 export async function claimIdempotencyKey(
   database: DatabaseExecutor,
-  input: ClaimIdempotencyInput
+  input: ClaimIdempotencyInput,
+  clock: Clock = systemClock
 ): Promise<IdempotencyClaim> {
+  validateIdempotencyClaim({ ...input, now: clock() });
   const requestHash = await canonicalSha256(input.request);
   const actorUserId = input.actorUserId ?? null;
   const organizationId = input.organizationId ?? null;
@@ -106,8 +111,10 @@ export async function completeIdempotencyKey(
     responseEnvelope?: Record<string, unknown> | null;
     resourceType?: string | null;
     resourceId?: string | null;
-  }
+  },
+  clock: Clock = systemClock
 ) {
+  const completedAt = clock();
   const rows = await database
     .update(idempotencyKeys)
     .set({
@@ -116,8 +123,8 @@ export async function completeIdempotencyKey(
       responseEnvelope: input.responseEnvelope ?? null,
       resourceType: input.resourceType ?? null,
       resourceId: input.resourceId ?? null,
-      completedAt: new Date(),
-      updatedAt: new Date(),
+      completedAt,
+      updatedAt: completedAt,
     })
     .where(
       and(
@@ -130,4 +137,23 @@ export async function completeIdempotencyKey(
   if (!rows[0]) {
     throw new IdempotencyRequestInProgressError(input.id);
   }
+}
+
+/**
+ * Retention cleanup intentionally excludes `in_progress` records. An expired
+ * in-flight command remains ambiguous until reconciliation proves its result.
+ */
+export async function pruneExpiredIdempotencyKeys(
+  database: DatabaseExecutor,
+  clock: Clock = systemClock
+) {
+  return database
+    .delete(idempotencyKeys)
+    .where(
+      and(
+        inArray(idempotencyKeys.state, ['completed', 'failed']),
+        lt(idempotencyKeys.expiresAt, clock())
+      )
+    )
+    .returning({ id: idempotencyKeys.id });
 }

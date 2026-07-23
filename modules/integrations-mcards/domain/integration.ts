@@ -33,10 +33,59 @@ export type MCardsMappingSetStatus =
 
 export const mCardsResourceTypes = [
   'distributor',
+  'marketer',
+  'distributor_card',
+  'currency',
+  'currency_provider',
+  'gateway',
+] as const;
+export type MCardsResourceType = (typeof mCardsResourceTypes)[number];
+
+export const providerResourceNamespaces = [
+  'cards.distributor_card',
+  'cards.cardholder_card',
+  'cards.payment_account',
+  'cards.card_transaction',
+  'cards.payment_account_transaction',
+  'cards.linked_bank_transaction',
+  'payment.gateway',
+  'payment.account',
+] as const;
+export type ProviderResourceNamespace =
+  (typeof providerResourceNamespaces)[number];
+
+export const manualProviderResourceTypes = [
+  'distributor',
   'distributor_card',
   'currency',
 ] as const;
-export type MCardsResourceType = (typeof mCardsResourceTypes)[number];
+export type ManualProviderResourceType =
+  (typeof manualProviderResourceTypes)[number];
+
+export const providerWorkItemStatuses = [
+  'requested',
+  'in_progress',
+  'blocked',
+  'completed',
+  'cancelled',
+] as const;
+export type ProviderWorkItemStatus =
+  (typeof providerWorkItemStatuses)[number];
+
+export const mappingValidationErrorCategories = [
+  'configuration',
+  'authentication',
+  'authorization',
+  'not_found',
+  'relationship_mismatch',
+  'provider_error',
+  'timeout',
+  'unavailable',
+  'malformed_response',
+  'unexpected',
+] as const;
+export type MappingValidationErrorCategory =
+  (typeof mappingValidationErrorCategories)[number];
 
 export const validationRunStatuses = [
   'pending',
@@ -121,6 +170,12 @@ export function assertMappingResourceSet(
     ({ resourceType }) => resourceType === 'distributor_card'
   );
   const primaryCards = cards.filter(({ isPrimary }) => isPrimary);
+  const singularTypes: readonly MCardsResourceType[] = [
+    'distributor',
+    'marketer',
+    'currency_provider',
+    'gateway',
+  ];
   if (distributors.length !== 1) {
     throw new MCardsIntegrationInvariantError(
       'A mapping set requires exactly one mCards Distributor'
@@ -129,6 +184,26 @@ export function assertMappingResourceSet(
   if (cards.length === 0 || primaryCards.length !== 1) {
     throw new MCardsIntegrationInvariantError(
       'A mapping set requires at least one card and exactly one primary card'
+    );
+  }
+  for (const resourceType of singularTypes) {
+    if (
+      resources.filter((resource) => resource.resourceType === resourceType)
+        .length > 1
+    ) {
+      throw new MCardsIntegrationInvariantError(
+        `A mapping set can contain at most one ${resourceType} resource`
+      );
+    }
+  }
+  if (
+    resources.some(
+      ({ isPrimary, resourceType }) =>
+        isPrimary && resourceType !== 'distributor_card'
+    )
+  ) {
+    throw new MCardsIntegrationInvariantError(
+      'Only a distributor card can be primary'
     );
   }
   const identities = new Set(

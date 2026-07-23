@@ -4,10 +4,19 @@ import {
   completeOutboxJob,
   type ClaimedOutboxJob,
 } from './worker';
+import { NonRetryableJobError } from '../domain/job';
 
 export type OutboxJobHandler = (
   job: ClaimedOutboxJob
-) => Promise<{ outcome: 'succeeded' | 'cancelled' }>;
+) => Promise<
+  | { outcome: 'succeeded' | 'cancelled' }
+  | {
+      outcome: 'failed';
+      errorCode: string;
+      errorDetail?: string;
+      retryable?: boolean;
+    }
+>;
 
 export async function processOutboxJobs(
   database: Database,
@@ -28,19 +37,31 @@ export async function processOutboxJobs(
   const results = await Promise.all(
     jobs.map(async (job) => {
       const handler = input.handlers.get(job.type)!;
+      let result:
+        | { outcome: 'succeeded' | 'cancelled' }
+        | {
+            outcome: 'failed';
+            errorCode: string;
+            errorDetail?: string;
+            retryable?: boolean;
+          };
       try {
-        const result = await handler(job);
-        await completeOutboxJob(database, job, result);
-        return { id: job.id, outcome: result.outcome };
+        result = await handler(job);
       } catch (error) {
-        const errorName = error instanceof Error ? error.name : 'UnknownError';
-        await completeOutboxJob(database, job, {
+        const nonRetryable = error instanceof NonRetryableJobError;
+        const errorName = nonRetryable
+          ? error.code
+          : error instanceof Error
+            ? error.name
+            : 'UnknownError';
+        result = {
           outcome: 'failed',
           errorCode: errorName,
-          errorDetail: error instanceof Error ? error.message : undefined,
-        });
-        return { id: job.id, outcome: 'failed' as const };
+          retryable: !nonRetryable,
+        };
       }
+      await completeOutboxJob(database, job, result);
+      return { id: job.id, outcome: result.outcome };
     })
   );
 

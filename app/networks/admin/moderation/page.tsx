@@ -1,22 +1,11 @@
-import { AdminFrame } from "@/components/admin/admin-frame";
-import { ModerationManager } from "@/components/admin/moderation-manager";
-import { partnerAdminNav } from "@/lib/network-builder/admin-navigation";
-import { getDistributors, getNetwork } from "@/lib/network-builder/service";
+import { PartnerGatedModulePage } from '@/components/admin/gated-admin-module';
 
-export default function GroupModerationPage() {
-  const network = getNetwork();
-  const distributors = getDistributors();
-
+export default function ModerationPage() {
   return (
-    <AdminFrame
-      scope={network.name}
-      role="partner_admin"
-      navItems={partnerAdminNav()}
-      eyebrow="Moderation"
-      title="Review queue"
-      description="Review distributor-submitted content and configuration changes before they go live across the network."
-    >
-      <ModerationManager distributors={distributors} />
-    </AdminFrame>
+    <PartnerGatedModulePage
+      capability="Configuration moderation"
+      phase="Mensa M01"
+      title="Moderation"
+    />
   );
 }

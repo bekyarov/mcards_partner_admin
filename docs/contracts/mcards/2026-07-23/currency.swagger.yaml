@@ -1,0 +1,1360 @@
+---
+openapi: 3.0.1
+info:
+  title: Currency API
+  version: v2
+  description: Description for Currency API
+components:
+  securitySchemes:
+    Authorization:
+      type: apiKey
+      name: Authorization
+      in: header
+  schemas:
+    currency:
+      type: object
+      properties:
+        currency_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the currency.
+        currency_icon:
+          type: string
+          format: uri
+          description: URL to a square icon for the currency.
+          nullable: true
+        currency_name:
+          type: string
+          description: Human-readable currency display name.
+        currency_status:
+          type: string
+          description: Operational status of the currency.
+          enum:
+          - active
+          - inactive
+        currency_type:
+          type: string
+          description: Whether the currency is used for payment or nonpayment use
+            cases.
+          default: nonpayment
+          enum:
+          - payment
+          - nonpayment
+        balance_operating_mode:
+          type: string
+          description: Balance operating mode of the nonpayment currency.
+          enum:
+          - mcards_system_of_record
+          - currency_provider_system_of_record
+          nullable: true
+      required:
+      - currency_uuid
+      - currency_name
+      - currency_status
+      - currency_type
+    update_currency_location_restriction:
+      type: object
+      properties:
+        match_filter:
+          type: string
+          description: Whether the restriction allows or disallows the value.
+          enum:
+          - allow
+          - disallow
+        value:
+          type: string
+          description: The restriction value (e.g. merchant trade name, MCC code).
+    currency_provider:
+      type: object
+      properties:
+        currency_provider_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the currency provider.
+        currency_provider_name:
+          type: string
+          description: Human-readable name of the currency provider.
+        currency_provider_operations_account:
+          type: object
+          properties:
+            account_status:
+              type: string
+              description: Status of the account.
+              enum:
+              - active
+              - inactive
+            available_balance:
+              type: number
+              format: float
+              description: Available balance amount.
+            current_balance:
+              type: number
+              format: float
+              description: Current balance amount.
+      required:
+      - currency_provider_uuid
+      - currency_provider_name
+      - currency_provider_operations_account
+    distributor_card:
+      type: object
+      properties:
+        distributor_card_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the distributor card.
+        distributor_card_image_url:
+          type: string
+          format: uri
+          description: Image URL representing the distributor card.
+        distributor_card_title:
+          type: string
+          description: Display name of the distributor card.
+      required:
+      - distributor_card_image_url
+      - distributor_card_title
+      - distributor_card_uuid
+    balance:
+      type: object
+      properties:
+        currency_uuid:
+          type: string
+          format: uuid
+          description: UUID of the currency represented by this balance.
+        available_balance:
+          type: number
+          format: float
+          description: Available balance amount.
+        current_balance:
+          type: number
+          format: float
+          description: Current balance amount.
+      required:
+      - currency_uuid
+      - available_balance
+    cardholder_card:
+      type: object
+      properties:
+        cardholder_card_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the cardholder card.
+      required:
+      - cardholder_card_uuid
+    currency_cardholder_card_transaction:
+      type: object
+      required:
+      - cardholder_card_transaction_uuid
+      - total_amount
+      - created_at
+      - updated_at
+      properties:
+        cardholder_card_transaction_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the card transaction
+        transaction_title:
+          type: string
+          nullable: true
+          description: Merchant trade name from ISO 8583 message
+        transaction_icon_url:
+          type: string
+          format: uri
+          nullable: true
+        total_amount:
+          type: number
+          format: float
+          description: Authorized transaction amount
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        merchant:
+          type: object
+          nullable: true
+          properties:
+            merchant_trade_name:
+              type: string
+            merchant_category_code:
+              type: string
+            merchant_id:
+              type: string
+        location:
+          type: object
+          nullable: true
+          properties:
+            location_uuid:
+              type: string
+              format: uuid
+            name:
+              type: string
+            full_address:
+              type: string
+            latitude:
+              type: string
+            longitude:
+              type: string
+    currency_location_restriction:
+      type: object
+      properties:
+        location_restriction_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the location restriction.
+        restriction_type:
+          type: string
+          description: Type of location restriction.
+          enum:
+          - location_restriction
+          - merchant_trade_name_restriction
+          - location_group_restriction
+          - mcc_restriction
+          - google_place_id_restriction
+        match_filter:
+          type: string
+          description: Whether this restriction allows or disallows the match.
+          enum:
+          - allow
+          - disallow
+        value:
+          type: string
+          description: The restriction value (e.g. merchant trade name, MCC code,
+            or restrictable UUID).
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when the restriction was created.
+        updated_at:
+          type: string
+          format: date-time
+          description: Timestamp when the restriction was last updated.
+      required:
+      - location_restriction_uuid
+      - restriction_type
+      - match_filter
+      - value
+      - created_at
+      - updated_at
+    pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: Number of items in this page.
+        page:
+          type: integer
+          description: 1-based page index returned.
+        per_page:
+          type: integer
+          description: Page size limit.
+        total_count:
+          type: integer
+          description: Total number of items across all pages.
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+servers:
+- url: https://uat-us.mcards.com
+  variables:
+    defaultHost:
+      default: https://uat-us.mcards.com
+paths:
+  "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances/{currency_uuid}/convert":
+    post:
+      summary: Convert a specific currency on a cardholder card
+      description: Converts an amount in the specified currency on a cardholder card.
+      tags:
+      - Balances
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Conversion result
+          content:
+            application/json:
+              examples:
+                currency_balance:
+                  value:
+                    cardholder_card_uuid: 987e6543-e21b-12d3-a456-426614174999
+                    converted_amount: 25
+                    balance:
+                      currency_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      available_balance: 75
+                      current_balance: 85
+              schema:
+                type: object
+                properties:
+                  cardholder_card_uuid:
+                    type: string
+                    format: uuid
+                  converted_amount:
+                    type: number
+                  balance:
+                    "$ref": "#/components/schemas/balance"
+                required:
+                - cardholder_card_uuid
+                - converted_amount
+                - balance
+        '400':
+          description: bad request
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                converted_amount:
+                  type: number
+                  example: 25
+                  format: float
+                  description: The amount of mCash resulting from the currency conversion
+                update_to_available_balance:
+                  type: number
+                  example: 75
+                  format: float
+                  description: Set the available balance to this value. Required when
+                    balance_operating_mode is currency_provider_system_of_record.
+                update_to_current_balance:
+                  type: number
+                  example: 10
+                  format: float
+                  description: Set the current balance to this value. Required when
+                    balance_operating_mode is currency_provider_system_of_record.
+                increment_to_available_balance:
+                  type: number
+                  example: 20
+                  format: float
+                  description: Increment the available balance by this value. Required
+                    when balance_operating_mode is mcards_system_of_record.
+                increment_to_current_balance:
+                  type: number
+                  example: 5
+                  format: float
+                  description: Increment the current balance by this value. Required
+                    when balance_operating_mode is mcards_system_of_record.
+              required:
+              - converted_amount
+        required: true
+  "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances/{currency_uuid}/increment":
+    post:
+      summary: Increment balance for a specific currency
+      description: Increments the balance for the specified currency on a cardholder
+        card.
+      tags:
+      - Balances
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: balance updated
+          content:
+            application/json:
+              examples:
+                currency_balance:
+                  value:
+                    cardholder_card_uuid: 987e6543-e21b-12d3-a456-426614174999
+                    balance:
+                      currency_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      available_balance: 10
+                      current_balance: 25
+              schema:
+                type: object
+                properties:
+                  cardholder_card_uuid:
+                    type: string
+                    format: uuid
+                  balance:
+                    "$ref": "#/components/schemas/balance"
+                required:
+                - cardholder_card_uuid
+                - balance
+        '404':
+          description: not found
+        '400':
+          description: bad request
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                increment_to_current_balance:
+                  type: number
+                  example: 75
+                  format: float
+                  description: Increment the current balance by this value.
+                increment_to_available_balance:
+                  type: number
+                  example: 10
+                  format: float
+                  description: Increment the available balance by this value.
+                card_transaction_uuid:
+                  type: string
+                  format: uuid
+                  example: 41329c33-a6cc-4100-a7f5-78c6fddb0e53
+                  description: The unique identifier of the card transaction related
+                    to the balance increment.
+              required:
+              - increment_to_current_balance
+              - increment_to_available_balance
+              - card_transaction_uuid
+        required: true
+  "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances":
+    get:
+      summary: Get balances for a cardholder card
+      description: Returns balances for all currencies on a cardholder card.
+      tags:
+      - Balances
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Returns balances
+          content:
+            application/json:
+              examples:
+                balances:
+                  value:
+                    balances:
+                    - currency_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      available_balance: 10
+                    pagination:
+                      count: 1
+                      page: 1
+                      per_page: 20
+                      total_count: 1
+              schema:
+                type: object
+                properties:
+                  balances:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/balance"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - balances
+                - pagination
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances/{currency_uuid}":
+    get:
+      summary: Get balance for a specific currency
+      description: Returns the balance for the specified currency on a cardholder
+        card.
+      tags:
+      - Balances
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A balance
+          content:
+            application/json:
+              examples:
+                balance:
+                  value:
+                    currency_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                    available_balance: 10
+                    current_balance: 10
+              schema:
+                "$ref": "#/components/schemas/balance"
+        '404':
+          description: not found
+        '400':
+          description: bad request
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/cardholder_cards/{cardholder_card_uuid}/balances/{currency_uuid}/update":
+    put:
+      summary: Update balance for a specific currency
+      description: Updates the balance for the specified currency on a cardholder
+        card.
+      tags:
+      - Balances
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: balance updated
+          content:
+            application/json:
+              examples:
+                currency_balance:
+                  value:
+                    cardholder_card_uuid: 987e6543-e21b-12d3-a456-426614174999
+                    balance:
+                      currency_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      available_balance: 10
+                      current_balance: 10
+              schema:
+                type: object
+                properties:
+                  cardholder_card_uuid:
+                    type: string
+                    format: uuid
+                  balance:
+                    "$ref": "#/components/schemas/balance"
+                required:
+                - cardholder_card_uuid
+                - balance
+        '404':
+          description: not found
+        '400':
+          description: bad request
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                update_to_available_balance:
+                  type: number
+                  example: '75'
+                  format: float
+                  description: Available balance amount.
+                update_to_current_balance:
+                  type: number
+                  example: '10'
+                  format: float
+                  description: Current balance amount.
+              required:
+              - update_to_available_balance
+              - update_to_current_balance
+        required: true
+  "/api/currency/cardholder_cards/{cardholder_card_uuid}/transactions":
+    get:
+      summary: Get cardholder card transactions via Currency library
+      description: Returns paginated mCard transactions for a cardholder card. Uses
+        currency provider access validation. Does not include payment_account_transactions.
+      tags:
+      - Transactions
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      - name: start_date
+        in: query
+        required: false
+        description: Return transactions created on or after this date (YYYY-MM-DD)
+        schema:
+          type: string
+          format: date
+      - name: end_date
+        in: query
+        required: false
+        description: Return transactions created on or before this date (YYYY-MM-DD)
+        schema:
+          type: string
+          format: date
+      - name: updated_since
+        in: query
+        required: false
+        description: Return transactions updated after this timestamp (ISO 8601)
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        description: Sort order
+        schema:
+          type: string
+          enum:
+          - created_at_desc
+          - created_at_asc
+          default: created_at_desc
+      responses:
+        '200':
+          description: Returns transactions sorted ascending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactions:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/currency_cardholder_card_transaction"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - transactions
+                - pagination
+        '404':
+          description: not found
+        '400':
+          description: Developer Partner does not have currency access
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/currencies":
+    get:
+      summary: Get currencies
+      description: Returns a paginated list of currencies available in the system.
+      tags:
+      - Currencies
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: list currencies
+          content:
+            application/json:
+              examples:
+                currencies:
+                  value:
+                    currencies:
+                    - currency_icon: https://example.com/icons/usd.png
+                      currency_name: US Dollar
+                      currency_status: active
+                      currency_type: payment
+                      currency_uuid: 123e4567-e89b-12d3-a456-426614174000
+                      balance_operating_mode: mcards_system_of_record
+                      currency_location_restrictions:
+                      - currency_location_restriction_uuid: 123e4567-e89b-12d3-a456-426614174000
+                        type: location_restriction
+                        restrictable_type: location
+                        restrictable_identifier: 123e4567-e89b-12d3-a456-426614174000
+                        restrictable_identifier_type: uuid
+                    pagination:
+                      page: 1
+                      per_page: 20
+                      count: 20
+                      total_count: 20
+              schema:
+                type: object
+                properties:
+                  currencies:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/currency"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - currencies
+                - pagination
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/currencies/{currency_uuid}":
+    get:
+      summary: Get currency details
+      description: Returns the details for the specified currency.
+      tags:
+      - Currencies
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A currency
+          content:
+            application/json:
+              examples:
+                currency:
+                  value:
+                    currency_uuid: 123e4567-e89b-12d3-a456-426614174000
+                    currency_icon: https://example.com/icons/usd.png
+                    currency_name: US Dollar
+                    currency_status: active
+                    currency_type: payment
+                    balance_operating_mode: mcards_system_of_record
+                    currency_location_restrictions:
+                    - currency_location_restriction_uuid: 123e4567-e89b-12d3-a456-426614174000
+                      type: location_restriction
+                      restrictable_type: location
+                      restrictable_identifier: 123e4567-e89b-12d3-a456-426614174000
+                      restrictable_identifier_type: uuid
+              schema:
+                "$ref": "#/components/schemas/currency"
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/currencies/{currency_uuid}/location_restrictions":
+    get:
+      summary: List location restrictions for a currency
+      description: Returns a paginated list of location restrictions belonging to
+        the specified payment-type currency.
+      tags:
+      - Currency Location Restrictions
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 40)
+        schema:
+          default: 40
+          minimum: 1
+          maximum: 40
+          type: integer
+      responses:
+        '200':
+          description: paginated list of location restrictions
+          content:
+            application/json:
+              examples:
+                location_restrictions:
+                  value:
+                    location_restrictions:
+                    - location_restriction_uuid: abc-123
+                      restriction_type: merchant_trade_name_restriction
+                      match_filter: allow
+                      value: ACME COFFEE
+                      created_at: '2026-05-18T00:00:00.000Z'
+                      updated_at: '2026-05-18T00:00:00.000Z'
+                    pagination:
+                      page: 1
+                      per_page: 40
+                      count: 1
+                      total_count: 1
+              schema:
+                type: object
+                properties:
+                  location_restrictions:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/currency_location_restriction"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - location_restrictions
+                - pagination
+        '404':
+          description: currency not found
+        '403':
+          description: forbidden request
+        '422':
+          description: currency is not a payment type
+        '401':
+          description: unauthorized request
+    post:
+      summary: Append location restrictions to a currency
+      description: Appends 1–500 location restrictions to an existing payment-type
+        currency. Existing restrictions are preserved (append-only).
+      tags:
+      - Currency Location Restrictions
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - location_restrictions
+              properties:
+                location_restrictions:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required:
+                    - restriction_type
+                    - value
+                    properties:
+                      restriction_type:
+                        type: string
+                        description: Type of location restriction
+                        enum:
+                        - location_restriction
+                        - location_group_restriction
+                        - merchant_trade_name_restriction
+                        - mcc_restriction
+                        - google_place_id_restriction
+                      match_filter:
+                        type: string
+                        description: Whether the restriction allows or disallows
+                        enum:
+                        - allow
+                        - disallow
+                        default: allow
+                      value:
+                        type: string
+                        description: The restriction value (location UUID, group UUID,
+                          merchant trade name, MCC code, or Google Place ID)
+                      identifier_type:
+                        type: string
+                        description: How the value should be resolved for location_restriction
+                          and location_group_restriction types. Ignored for other
+                          restriction types.
+                        enum:
+                        - uuid
+                        - originator_identifier
+                        - namespace
+                        default: uuid
+      responses:
+        '201':
+          description: location restrictions created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - location_restrictions
+                properties:
+                  location_restrictions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        location_restriction_uuid:
+                          type: string
+                          format: uuid
+                        restriction_type:
+                          type: string
+                        match_filter:
+                          type: string
+                          enum:
+                          - allow
+                          - disallow
+                        value:
+                          type: string
+                        created_at:
+                          type: string
+                          format: date-time
+                        updated_at:
+                          type: string
+                          format: date-time
+              examples:
+                location_restrictions:
+                  value:
+                    location_restrictions:
+                    - location_restriction_uuid: abc-123
+                      restriction_type: merchant_trade_name_restriction
+                      match_filter: allow
+                      value: ACME COFFEE
+                      created_at: '2026-05-18T00:00:00Z'
+                      updated_at: '2026-05-18T00:00:00Z'
+        '404':
+          description: currency not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+        '422':
+          description: unprocessable entity (non-payment currency or invalid restrictions)
+  "/api/currency/currencies/{currency_uuid}/location_restrictions/{location_restriction_uuid}":
+    put:
+      summary: Update a location restriction on a currency
+      description: Updates a single existing location restriction's match_filter and/or
+        value on a payment-type currency.
+      tags:
+      - Currency Location Restrictions
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      - name: location_restriction_uuid
+        in: path
+        required: true
+        description: UUID of the location restriction
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/update_currency_location_restriction"
+            example:
+              match_filter: disallow
+              value: NEW MERCHANT NAME
+      responses:
+        '200':
+          description: location restriction updated
+          content:
+            application/json:
+              examples:
+                location_restriction:
+                  value:
+                    location_restriction:
+                      location_restriction_uuid: abc-123
+                      restriction_type: merchant_trade_name_restriction
+                      match_filter: disallow
+                      value: NEW MERCHANT NAME
+                      created_at: '2026-05-18T00:00:00.000Z'
+                      updated_at: '2026-05-18T00:00:00.000Z'
+              schema:
+                type: object
+                properties:
+                  location_restriction:
+                    "$ref": "#/components/schemas/currency_location_restriction"
+                required:
+                - location_restriction
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+        '422':
+          description: unprocessable entity (currency is not a payment type)
+    delete:
+      summary: Remove a location restriction from a currency
+      description: Deletes a single location restriction from the specified payment-type
+        currency.
+      tags:
+      - Currency Location Restrictions
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        description: UUID of the currency
+        schema:
+          type: string
+      - name: location_restriction_uuid
+        in: path
+        required: true
+        description: UUID of the location restriction
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Deleted location restriction
+          content:
+            application/json:
+              examples:
+                location_restriction:
+                  value:
+                    location_restriction:
+                      location_restriction_uuid: abc-123
+                      restriction_type: merchant_trade_name_restriction
+                      match_filter: disallow
+                      value: ACME COFFEE
+                      created_at: '2026-05-18T00:00:00.000Z'
+                      updated_at: '2026-05-18T00:00:00.000Z'
+              schema:
+                type: object
+                properties:
+                  location_restriction:
+                    "$ref": "#/components/schemas/currency_location_restriction"
+                required:
+                - location_restriction
+        '422':
+          description: unprocessable entity
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/currency_providers":
+    get:
+      summary: Get currency providers
+      description: Returns all currency providers.
+      tags:
+      - Currency Providers
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Returns currency providers
+          content:
+            application/json:
+              examples:
+                currency_providers:
+                  value:
+                    currency_providers:
+                    - currency_provider_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                      currency_provider_name: Currency Provider Name
+                      currency_provider_operations_account:
+                        account_status: active
+                        available_balance: 10
+                        current_balance: 0
+                    pagination:
+                      count: 1
+                      page: 1
+                      per_page: 20
+                      total_count: 1
+              schema:
+                type: object
+                properties:
+                  currency_providers:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/currency_provider"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - currency_providers
+                - pagination
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/currency_providers/{currency_provider_uuid}":
+    get:
+      summary: Get currency provider details
+      description: Returns the details for the specified currency provider.
+      tags:
+      - Currency Providers
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_provider_uuid
+        in: path
+        required: true
+        description: UUID of the currency provider
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A currency provider
+          content:
+            application/json:
+              examples:
+                currency_provider:
+                  value:
+                    currency_provider_uuid: b9a1c2d3-4e5f-6789-aaaa-bbbbccccdddd
+                    currency_provider_name: Currency Provider Name
+                    currency_provider_operations_account:
+                      account_status: active
+                      available_balance: 10
+                      current_balance: 0
+              schema:
+                type: object
+                properties:
+                  currency_provider:
+                    "$ref": "#/components/schemas/currency_provider"
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/distributor_cards/{distributor_card_uuid}/cardholder_cards":
+    get:
+      summary: Get cardholder cards for a distributor card
+      description: Returns cardholder cards issued from a distributor card.
+      tags:
+      - Cardholder cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: list cardholder cards
+          content:
+            application/json:
+              examples:
+                currencies:
+                  value:
+                    cardholder_cards:
+                    - cardholder_card_uuid: 987e6543-e21b-12d3-a456-426614174999
+                    pagination:
+                      page: 1
+                      per_page: 20
+                      count: 20
+                      total_count: 20
+              schema:
+                type: object
+                properties:
+                  cardholder_cards:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/cardholder_card"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - cardholder_cards
+                - pagination
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/currency/currencies/{currency_uuid}/distributor_cards":
+    get:
+      summary: Get distributor cards for a currency
+      description: Returns distributor cards associated with the specified currency.
+      tags:
+      - Distributor Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: currency_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: list distributor cards
+          content:
+            application/json:
+              examples:
+                distributor_cards:
+                  value:
+                    distributor_cards:
+                    - distributor_card_image_url: https://example.com/image.png
+                      distributor_card_title: Rewards Card
+                      distributor_card_uuid: 123e4567-e89b-12d3-a456-426614174000
+                    pagination:
+                      page: 1
+                      per_page: 20
+                      count: 20
+                      total_count: 20
+              schema:
+                type: object
+                properties:
+                  distributor_cards:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/distributor_card"
+                  pagination:
+                    "$ref": "#/components/schemas/pagination"
+                required:
+                - distributor_cards
+                - pagination
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request

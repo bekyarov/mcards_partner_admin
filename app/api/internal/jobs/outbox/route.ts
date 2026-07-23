@@ -4,12 +4,34 @@ import { createInvitationDeliveryHandler } from '@/modules/identity-access/appli
 import { processOutboxJobs } from '@/platform/jobs';
 import { getInvitationTokenService } from '@/platform/security/invitation-token-config';
 import { createDistributorTransferExecutionHandler } from '@/modules/organizations/application/execute-transfer-job';
+import {
+  EnvironmentConfigurationError,
+  loadJobRunnerConfig,
+} from '@/platform/config/environment';
+import { constantTimeEqual } from '@/platform/security/constant-time';
+import { recordServiceHeartbeat } from '@/platform/health';
+import { runInvitationMaintenance } from '@/modules/identity-access/application/identity-maintenance';
+import {
+  createOperationalExportHandler,
+  createTransactionSyncHandler,
+  expireOperationalExports,
+} from '@/modules/operational-data';
 
 export async function POST(request: Request) {
-  const configuredSecret = process.env.JOB_RUNNER_SECRET;
+  let configuredSecret: string;
+  try {
+    configuredSecret = loadJobRunnerConfig(process.env).secret;
+  } catch (error) {
+    if (error instanceof EnvironmentConfigurationError) {
+      return NextResponse.json(
+        { error: 'job_runner_unavailable' },
+        { status: 503 }
+      );
+    }
+    throw error;
+  }
   const suppliedSecret = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (
-    !configuredSecret ||
     !suppliedSecret ||
     !constantTimeEqual(configuredSecret, suppliedSecret)
   ) {
@@ -17,29 +39,56 @@ export async function POST(request: Request) {
   }
 
   const workerId = `http:${crypto.randomUUID()}`;
-  const result = await processOutboxJobs(db, {
-    workerId,
-    handlers: new Map([
-      [
-        'identity.invitation.deliver',
-        createInvitationDeliveryHandler(db, getInvitationTokenService()),
-      ],
-      [
-        'organization.distributor.transfer_execute',
-        createDistributorTransferExecutionHandler(db),
-      ],
-    ]),
-    limit: 20,
+  await recordServiceHeartbeat(db, {
+    serviceName: 'jobs.outbox_http',
+    instanceId: workerId,
+    state: 'starting',
   });
-  return NextResponse.json(result);
-}
-
-function constantTimeEqual(left: string, right: string) {
-  const length = Math.max(left.length, right.length);
-  let difference = left.length ^ right.length;
-  for (let index = 0; index < length; index += 1) {
-    difference |=
-      (left.charCodeAt(index) || 0) ^ (right.charCodeAt(index) || 0);
+  try {
+    const maintenance = await runInvitationMaintenance(db);
+    const expiredExports = await expireOperationalExports(db);
+    const result = await processOutboxJobs(db, {
+      workerId,
+      handlers: new Map([
+        [
+          'identity.invitation.deliver',
+          createInvitationDeliveryHandler(db, getInvitationTokenService()),
+        ],
+        [
+          'organization.distributor.transfer_execute',
+          createDistributorTransferExecutionHandler(db),
+        ],
+        [
+          'mcards.transactions.sync',
+          createTransactionSyncHandler(db),
+        ],
+        [
+          'analytics.operational_export.generate',
+          createOperationalExportHandler(db),
+        ],
+      ]),
+      limit: 20,
+    });
+    await recordServiceHeartbeat(db, {
+      serviceName: 'jobs.outbox_http',
+      instanceId: workerId,
+      state: 'healthy',
+      details: { claimed: result.claimed },
+    });
+    return NextResponse.json({
+      ...result,
+      maintenance,
+      expiredExports: expiredExports.length,
+    });
+  } catch (error) {
+    await recordServiceHeartbeat(db, {
+      serviceName: 'jobs.outbox_http',
+      instanceId: workerId,
+      state: 'degraded',
+      details: {
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      },
+    });
+    throw error;
   }
-  return difference === 0;
 }

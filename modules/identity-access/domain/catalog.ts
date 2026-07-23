@@ -44,6 +44,7 @@ export const permissionCatalog = [
   { key: 'distributor.analytics.read', risk: 'medium' },
   { key: 'distributor.analytics.export', risk: 'high' },
   { key: 'distributor.transactions.read', risk: 'high' },
+  { key: 'distributor.linked_bank.read', risk: 'critical' },
   { key: 'distributor.transactions.export', risk: 'critical' },
   { key: 'distributor.transactions.adjust', risk: 'critical' },
   { key: 'distributor.moderation.read', risk: 'medium' },
@@ -55,6 +56,7 @@ export const permissionCatalog = [
   { key: 'platform.organizations.manage', risk: 'critical' },
   { key: 'platform.users.read', risk: 'high' },
   { key: 'platform.users.manage', risk: 'critical' },
+  { key: 'platform.governance.read', risk: 'high' },
   { key: 'platform.governance.override_transfer', risk: 'critical' },
   { key: 'platform.access.manage', risk: 'critical' },
   { key: 'platform.support.request_elevation', risk: 'high' },
@@ -104,6 +106,7 @@ const partnerAdminPermissions = permissionCatalog
       key !== 'partner.governance.request_transfer' &&
       key !== 'partner.governance.approve_transfer' &&
       key !== 'distributor.members.assign_owner' &&
+      key !== 'distributor.linked_bank.read' &&
       key !== 'distributor.transactions.adjust'
   );
 
@@ -113,6 +116,7 @@ const distributorAdminPermissions = permissionCatalog
     (key): key is PermissionKey =>
       key.startsWith('distributor.') &&
       key !== 'distributor.members.assign_owner' &&
+      key !== 'distributor.linked_bank.read' &&
       key !== 'distributor.transactions.adjust'
   );
 
@@ -148,6 +152,7 @@ export const systemRoleCatalog = [
       'platform.organizations.read',
       'platform.users.read',
       'platform.integrations.read',
+      'platform.governance.read',
       'platform.support.request_elevation',
       'platform.audit.read',
     ],

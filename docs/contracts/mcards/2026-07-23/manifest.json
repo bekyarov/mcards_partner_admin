@@ -1,0 +1,131 @@
+{
+  "snapshotDate": "2026-07-23",
+  "generatedAt": "deterministic-from-pinned-contracts",
+  "contracts": [
+    {
+      "api": "admin",
+      "label": "Admin",
+      "file": "admin.swagger.yaml",
+      "sourceUrl": "https://staging-us.mcards.com/api-docs/admin/swagger.yaml",
+      "retrievedAt": "2026-07-23",
+      "sha256": "aed4b25cdec83e888987f848b62c5ba6d18c85b5d48bc470c72064ec85d0cdea",
+      "openapi": "3.0.1",
+      "declaredVersion": "v1",
+      "servers": [
+        "https://uat-us.mcards.com"
+      ],
+      "operations": 18,
+      "componentSchemas": 11
+    },
+    {
+      "api": "card_distribution",
+      "label": "Card Distribution",
+      "file": "card-distribution.swagger.yaml",
+      "sourceUrl": "https://staging-us.mcards.com/api-docs/card_distribution/swagger.yaml",
+      "retrievedAt": "2026-07-23",
+      "sha256": "f20e6a298d0c36b670c42758b74c36ca0bd9c18b2b555a11cd0f1949aec716ed",
+      "openapi": "3.0.1",
+      "declaredVersion": "v1",
+      "servers": [
+        "https://mcards.com"
+      ],
+      "operations": 19,
+      "componentSchemas": 23
+    },
+    {
+      "api": "cards",
+      "label": "Cards",
+      "file": "cards.swagger.yaml",
+      "sourceUrl": "https://staging-us.mcards.com/api-docs/cards/swagger.yaml",
+      "retrievedAt": "2026-07-23",
+      "sha256": "294befc569b7a713412dd1fd12489fe8436d2817ca1382ebe88dbd1e6a5fba30",
+      "openapi": "3.0.1",
+      "declaredVersion": "v1",
+      "servers": [
+        "https://mcards.com"
+      ],
+      "operations": 10,
+      "componentSchemas": 15
+    },
+    {
+      "api": "currency",
+      "label": "Currency",
+      "file": "currency.swagger.yaml",
+      "sourceUrl": "https://staging-us.mcards.com/api-docs/currency/swagger.yaml",
+      "retrievedAt": "2026-07-23",
+      "sha256": "5416648ea684dd9c683e325285dbb9bb811b976611e24a9f742efb4256495d40",
+      "openapi": "3.0.1",
+      "declaredVersion": "v2",
+      "servers": [
+        "https://uat-us.mcards.com"
+      ],
+      "operations": 16,
+      "componentSchemas": 9
+    },
+    {
+      "api": "distributors",
+      "label": "Distributors",
+      "file": "distributors.swagger.yaml",
+      "sourceUrl": "https://staging-us.mcards.com/api-docs/distributors/swagger.yaml",
+      "retrievedAt": "2026-07-23",
+      "sha256": "b41019a7ca8860875ed10503d8279a1e8f24e0ad9681e7752a522128936560f3",
+      "openapi": "3.0.1",
+      "declaredVersion": "v1",
+      "servers": [
+        "https://uat-us.mcards.com"
+      ],
+      "operations": 71,
+      "componentSchemas": 44
+    },
+    {
+      "api": "marketer",
+      "label": "Marketer",
+      "file": "marketer.swagger.yaml",
+      "sourceUrl": "https://staging-us.mcards.com/api-docs/marketer/swagger.yaml",
+      "retrievedAt": "2026-07-23",
+      "sha256": "a643d66af775330122cf3c496b0e25d20856e508db820297920484d07264f746",
+      "openapi": "3.0.1",
+      "declaredVersion": "v1",
+      "servers": [
+        "https://uat-us.mcards.com"
+      ],
+      "operations": 13,
+      "componentSchemas": 10
+    },
+    {
+      "api": "payment",
+      "label": "Payment",
+      "file": "payment.swagger.yaml",
+      "sourceUrl": "https://staging-us.mcards.com/api-docs/payment/swagger.yaml",
+      "retrievedAt": "2026-07-23",
+      "sha256": "4a38133f43cf7b054c827d25cf9d97c88001bc8ec1efd89ef5941fa22a00365e",
+      "openapi": "3.0.1",
+      "declaredVersion": "v2",
+      "servers": [
+        "https://uat-us.mcards.com"
+      ],
+      "operations": 6,
+      "componentSchemas": 4
+    },
+    {
+      "api": "webhooks",
+      "label": "Webhooks",
+      "file": "webhooks.swagger.yaml",
+      "sourceUrl": "https://staging-us.mcards.com/api-docs/webhooks/swagger.yaml",
+      "retrievedAt": "2026-07-23",
+      "sha256": "8b1dcc54d6775d284518f368d59ecd10b1efcceb734d3bd53e485e920d711ada",
+      "openapi": "3.0.1",
+      "declaredVersion": "v2",
+      "servers": [
+        "https://uat-us.mcards.com"
+      ],
+      "operations": 6,
+      "componentSchemas": 8
+    }
+  ],
+  "totals": {
+    "contracts": 8,
+    "operations": 159,
+    "componentSchemas": 124
+  }
+}

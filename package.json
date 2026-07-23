@@ -17,7 +17,10 @@
     "db:studio": "drizzle-kit studio",
     "docs:flow:build": "node scripts/build-static-doc-flow-viewer.mjs",
     "docs:api:render": "node scripts/render-mcards-api-requirements-html.mjs",
-    "docs:build": "npm run docs:flow:build && npm run docs:api:render"
+    "docs:contracts:generate": "node scripts/generate-mcards-contract-registry.mjs",
+    "docs:implementation:validate": "node scripts/validate-implementation-specs.mjs",
+    "docs:authorization:generate": "node --import tsx scripts/generate-authorization-matrix.ts",
+    "docs:build": "npm run docs:flow:build && npm run docs:api:render && npm run docs:contracts:generate && npm run docs:authorization:generate && npm run docs:implementation:validate"
   },
   "dependencies": {
     "@ai-sdk/gateway": "^3.0.15",
@@ -33,22 +36,24 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "drizzle-orm": "^0.45.2",
+    "geist": "^1.7.2",
     "jose": "^6.1.3",
     "lexical": "^0.45.0",
     "lucide-react": "^0.562.0",
-    "next": "16.2.10",
-    "next-themes": "^0.4.6",
+    "next": "^16.2.11",
     "openai": "^6.16.0",
     "postgres": "^3.4.8",
     "qrcode": "^1.5.4",
     "radix-ui": "^1.4.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",
+    "server-only": "^0.0.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.4.0",
     "zod": "^4.3.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.4",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -57,10 +62,18 @@
     "drizzle-kit": "^0.31.10",
     "esbuild": "^0.28.1",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "^16.2.11",
+    "js-yaml": "^5.2.1",
     "tailwindcss": "^4.1.18",
     "tw-animate-css": "^1.4.0",
     "typescript": "^5",
     "vitest": "^4.1.10"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    },
+    "postcss": "8.5.20",
+    "sharp": "0.35.0"
   }
 }

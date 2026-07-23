@@ -1,32 +1,42 @@
-import { notFound } from "next/navigation";
-import { AdminFrame, AdminSection } from "@/components/admin/admin-frame";
-import { distributorAdminNav } from "@/lib/network-builder/admin-navigation";
-import { getAuditEvents, getDistributorBySlug } from "@/lib/network-builder/service";
+import { notFound } from 'next/navigation';
+import { AdminFrame } from '@/components/admin/admin-frame';
+import { AuditHistory } from '@/components/admin/audit-history';
+import { requirePortalWorkspace } from '@/lib/auth/workspaces';
+import { db } from '@/lib/db';
+import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
+import { loadOrganizationAuditHistory } from '@/modules/governance-audit';
 
-export default async function DistributorHistoryPage({ params }: { params: Promise<{ distributor: string }> }) {
-  const { distributor: slug } = await params;
-  const distributor = getDistributorBySlug(slug);
-  if (!distributor) notFound();
-  const events = getAuditEvents();
-
+export default async function DistributorAuditPage({
+  params,
+}: {
+  params: Promise<{ distributor: string }>;
+}) {
+  const { distributor: organizationId } = await params;
+  const { session, selectedWorkspace } = await requirePortalWorkspace(
+    'distributor',
+    organizationId
+  );
+  if (
+    !selectedWorkspace ||
+    selectedWorkspace.organizationId !== organizationId
+  ) {
+    notFound();
+  }
+  const model = await loadOrganizationAuditHistory(db, {
+    userId: session.user.id,
+    organizationId,
+    organizationType: 'distributor',
+    requestId: crypto.randomUUID(),
+  });
   return (
     <AdminFrame
-      scope={distributor.name}
+      description="Privileged Distributor activity from the append-only local audit trail."
+      navItems={distributorAdminNav(organizationId)}
       role="network_admin"
-      navItems={distributorAdminNav(distributor.slug)}
-      eyebrow="Distributor Admin"
-      title="History"
-      description="Review recent configuration and operational events for accountability."
+      scope={selectedWorkspace.name}
+      title="Audit history"
     >
-        <AdminSection>
-          {events.map((event) => (
-            <div key={event.id} className="grid gap-1 border-b p-4 last:border-b-0 md:grid-cols-[180px_minmax(0,1fr)_220px]">
-              <p className="text-sm text-zinc-500">{event.createdAt}</p>
-              <p className="font-medium">{event.action}</p>
-              <p className="text-sm text-zinc-600">{event.actor} · {event.target}</p>
-            </div>
-          ))}
-        </AdminSection>
+      <AuditHistory model={model} />
     </AdminFrame>
   );
 }

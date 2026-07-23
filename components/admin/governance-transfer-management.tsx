@@ -232,6 +232,11 @@ export function GovernanceTransferManagement({
                     Executes {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(transfer.scheduledFor))}
                   </p>
                 ) : null}
+                {transfer.status === 'completed' ? (
+                  <p className={transfer.providerWritesBlocked ? 'mt-1 text-xs font-medium text-red-700' : 'mt-1 text-xs text-emerald-700'}>
+                    Reconciliation {transfer.reconciliationStatus.replaceAll('_', ' ')}
+                  </p>
+                ) : null}
               </div>
               {canApproveSource || canApproveTarget || canCancel ? (
                 <div className="flex gap-1">

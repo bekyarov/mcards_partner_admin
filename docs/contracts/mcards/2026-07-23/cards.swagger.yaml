@@ -1,0 +1,970 @@
+---
+openapi: 3.0.1
+info:
+  title: Cards API
+  version: v1
+  description: Description for Cards API
+components:
+  securitySchemes:
+    Authorization:
+      type: apiKey
+      name: Authorization
+      in: header
+  schemas:
+    cardholder_card_transaction:
+      type: object
+      required:
+      - cardholder_card_transaction_uuid
+      - total_amount
+      - created_at
+      - updated_at
+      properties:
+        cardholder_card_transaction_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the card transaction
+        transaction_title:
+          type: string
+          nullable: true
+          description: Merchant trade name from ISO 8583 message
+        transaction_icon_url:
+          type: string
+          format: uri
+          nullable: true
+        total_amount:
+          type: number
+          format: float
+          description: Authorized transaction amount
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        merchant:
+          type: object
+          nullable: true
+          properties:
+            merchant_trade_name:
+              type: string
+              example: STARBUCKS STORE 2335
+            merchant_category_code:
+              type: string
+              example: '5814'
+            merchant_id:
+              type: string
+              example: '991000000034031'
+        location:
+          type: object
+          nullable: true
+          properties:
+            location_uuid:
+              type: string
+              format: uuid
+            name:
+              type: string
+            full_address:
+              type: string
+            latitude:
+              type: number
+              format: float
+              example: 26.218844
+            longitude:
+              type: number
+              format: float
+              example: -98.232236
+        payment_account_transactions:
+          type: array
+          items:
+            type: object
+            properties:
+              payment_account_transaction_uuid:
+                type: string
+                format: uuid
+                nullable: true
+              payment_account_uuid:
+                type: string
+                format: uuid
+              amount:
+                type: number
+                format: float
+              created_at:
+                type: string
+                format: date-time
+              updated_at:
+                type: string
+                format: date-time
+              cardholder_card_transaction_uuid:
+                type: string
+                format: uuid
+                nullable: true
+    cardholder_card_transaction_pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+    linked_bank_account_transaction:
+      type: object
+      required:
+      - transaction_id
+      - amount
+      - date
+      properties:
+        transaction_id:
+          type: string
+        amount:
+          type: number
+          format: float
+        currency:
+          type: string
+          description: ISO 4217 currency code
+          nullable: true
+        date:
+          type: string
+          format: date
+        authorized_date:
+          type: string
+          format: date
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        merchant_name:
+          type: string
+          nullable: true
+        merchant_logo_url:
+          type: string
+          format: uri
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        subcategory:
+          type: string
+          nullable: true
+        pending:
+          type: boolean
+        transaction_type:
+          type: string
+          nullable: true
+        location:
+          type: object
+          nullable: true
+          properties:
+            city:
+              type: string
+              nullable: true
+            region:
+              type: string
+              nullable: true
+            country:
+              type: string
+              nullable: true
+    linked_bank_account_transaction_pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+    distributor_card:
+      type: object
+      required:
+      - distributor_card_uuid
+      - distributor_card_title
+      properties:
+        distributor_card_uuid:
+          type: string
+          format: uuid
+          description: Unique identifier for the distributor card
+        distributor_card_title:
+          type: string
+          description: Title of the distributor card
+        distributor_card_image_url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL of the distributor card image
+    distributor_card_pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+    cards_v1_cardholder_card:
+      type: object
+      required:
+      - cardholder_card_uuid
+      properties:
+        cardholder_card_uuid:
+          type: string
+          format: uuid
+        distributor_card_uuid:
+          type: string
+          format: uuid
+        title:
+          type: string
+        card_image_url:
+          type: string
+          format: uri
+        created_at:
+          type: string
+          format: date-time
+        locked:
+          type: boolean
+    cards_v1_cardholder_card_pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+    mcards_currency:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Display name of the mCards currency balance
+        image:
+          type: string
+          format: uri
+          nullable: true
+          description: Icon URL for the currency
+        mcards_currency_balance_type:
+          type: string
+          enum:
+          - prepaid_balance
+          - campaign_balance
+          - mcash_balance
+          description: Type of mCards currency balance
+        available_balance:
+          type: number
+          format: float
+          description: Available balance amount
+    partner_currency:
+      type: object
+      properties:
+        payment_currency_type:
+          type: string
+          example: partner_currency
+        available_balance:
+          type: number
+          format: float
+          description: Available balance amount
+    payment_gateway:
+      type: object
+      properties:
+        payment_currency_type:
+          type: string
+          example: payment_gateway
+        payment_gateway_type:
+          type: string
+          enum:
+          - linked_bank_account
+          - linked_payment_card
+          - crypto
+          - dda
+          - heloc
+          - hsa
+          description: Type of payment gateway
+        available_balance:
+          type: number
+          format: float
+          description: Available balance amount
+    payment_account_summary:
+      type: object
+      required:
+      - payment_account_uuid
+      - payment_account_type
+      properties:
+        payment_account_uuid:
+          type: string
+          format: uuid
+        payment_account_type:
+          type: string
+          enum:
+          - mcards_payment_currency
+          - partner_payment_currency
+          - payment_gateway
+        mcards_currency:
+          "$ref": "#/components/schemas/mcards_currency"
+        partner_currency:
+          "$ref": "#/components/schemas/partner_currency"
+        payment_gateway:
+          "$ref": "#/components/schemas/payment_gateway"
+    payment_account_transaction:
+      type: object
+      required:
+      - payment_account_transaction_uuid
+      - amount
+      - created_at
+      - updated_at
+      properties:
+        payment_account_transaction_uuid:
+          type: string
+          format: uuid
+        payment_account_uuid:
+          type: string
+          format: uuid
+          nullable: true
+        amount:
+          type: number
+          format: float
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        cardholder_card_transaction_uuid:
+          type: string
+          format: uuid
+          nullable: true
+    payment_accounts_pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+    payment_account_transactions_pagination:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+      required:
+      - count
+      - page
+      - per_page
+      - total_count
+paths:
+  "/api/cards/v1/distributor_cards/{distributor_card_uuid}/cardholder_cards":
+    get:
+      summary: Get cardholder cards for a distributor card
+      description: Returns paginated cardholder cards issued from a distributor card.
+      tags:
+      - Cardholder Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Returns cardholder cards with page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cardholder_cards:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/cards_v1_cardholder_card"
+                  pagination:
+                    "$ref": "#/components/schemas/cards_v1_cardholder_card_pagination"
+                required:
+                - cardholder_cards
+                - pagination
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}":
+    get:
+      summary: Get a cardholder card
+      description: Returns a single cardholder card by UUID.
+      tags:
+      - Cardholder Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns cardholder card
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cardholder_card:
+                    "$ref": "#/components/schemas/cards_v1_cardholder_card"
+                required:
+                - cardholder_card
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/distributor_cards":
+    get:
+      summary: Get distributor cards
+      description: Returns paginated distributor cards associated with the developer
+        partner.
+      tags:
+      - Distributor Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: list distributor cards
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distributor_cards:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/distributor_card"
+                  pagination:
+                    "$ref": "#/components/schemas/distributor_card_pagination"
+                required:
+                - distributor_cards
+                - pagination
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/distributor_cards/{distributor_card_uuid}":
+    get:
+      summary: Get a distributor card
+      description: Returns a single distributor card by UUID.
+      tags:
+      - Distributor Cards
+      security:
+      - Authorization: []
+      parameters:
+      - name: distributor_card_uuid
+        in: path
+        required: true
+        description: UUID of the distributor card
+        schema:
+          type: string
+      responses:
+        '200':
+          description: distributor card found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/distributor_card"
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}/transactions/linked_bank_account_transactions":
+    get:
+      summary: Get linked bank account transactions
+      description: Returns paginated linked bank account transactions for a payment
+        account.
+      tags:
+      - Payment Accounts
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      - name: payment_account_uuid
+        in: path
+        required: true
+        description: UUID of the payment account (must be a linked bank account)
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      - name: start_date
+        in: query
+        required: false
+        description: Return transactions on or after this date (YYYY-MM-DD)
+        schema:
+          type: string
+          format: date
+      - name: end_date
+        in: query
+        required: false
+        description: Return transactions on or before this date (YYYY-MM-DD)
+        schema:
+          type: string
+          format: date
+      - name: updated_since
+        in: query
+        required: false
+        description: Return transactions updated after this timestamp (ISO 8601)
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        description: Sort order
+        schema:
+          type: string
+          enum:
+          - created_at_desc
+          - created_at_asc
+          default: created_at_desc
+      responses:
+        '200':
+          description: Returns transactions sorted ascending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  linked_bank_account_transactions:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/linked_bank_account_transaction"
+                  pagination:
+                    "$ref": "#/components/schemas/linked_bank_account_transaction_pagination"
+                required:
+                - linked_bank_account_transactions
+                - pagination
+        '404':
+          description: payment account not found for different user
+        '400':
+          description: Business Partner is not enabled
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}/transactions":
+    get:
+      summary: List payment account transactions
+      description: Returns paginated transactions for a payment account.
+      tags:
+      - Payment Accounts
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      - name: payment_account_uuid
+        in: path
+        required: true
+        description: UUID of the payment account
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      - name: start_date
+        in: query
+        required: false
+        description: Return transactions created on or after this date (YYYY-MM-DD)
+        schema:
+          type: string
+          format: date
+      - name: end_date
+        in: query
+        required: false
+        description: Return transactions created on or before this date (YYYY-MM-DD)
+        schema:
+          type: string
+          format: date
+      - name: updated_since
+        in: query
+        required: false
+        description: Return transactions updated after this timestamp (ISO 8601)
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        description: Sort order
+        schema:
+          type: string
+          enum:
+          - created_at_desc
+          - created_at_asc
+          default: created_at_desc
+      responses:
+        '200':
+          description: Returns transactions sorted ascending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment_account_transactions:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/payment_account_transaction"
+                  pagination:
+                    "$ref": "#/components/schemas/payment_account_transactions_pagination"
+                required:
+                - payment_account_transactions
+                - pagination
+        '404':
+          description: payment account not found
+        '400':
+          description: Business Partner is not enabled
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts":
+    get:
+      summary: List payment accounts
+      description: Returns all payment accounts for a cardholder card.
+      tags:
+      - Payment Accounts
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      responses:
+        '200':
+          description: Returns FundingSourceBalance with FundingSource uuid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment_accounts:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/payment_account_summary"
+                  pagination:
+                    "$ref": "#/components/schemas/payment_accounts_pagination"
+                required:
+                - payment_accounts
+                - pagination
+        '404':
+          description: not found
+        '400':
+          description: Business Partner is not enabled
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts/{payment_account_uuid}":
+    get:
+      summary: Show payment account
+      description: Returns a single payment account for a cardholder card.
+      tags:
+      - Payment Accounts
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      - name: payment_account_uuid
+        in: path
+        required: true
+        description: UUID of the payment account
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns FundingSourceBalance via FundingSource uuid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment_account:
+                    "$ref": "#/components/schemas/payment_account_summary"
+                required:
+                - payment_account
+        '404':
+          description: not found
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/transactions/{cardholder_card_transaction_uuid}":
+    get:
+      summary: Get a single cardholder card transaction
+      description: Returns a single card program transaction for a cardholder card.
+      tags:
+      - Transactions
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      - name: cardholder_card_transaction_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card transaction
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns a transaction
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/cardholder_card_transaction"
+        '404':
+          description: transaction not found for this card
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+  "/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/transactions":
+    get:
+      summary: Get cardholder card transactions
+      description: Returns paginated card program transactions for a cardholder card.
+      tags:
+      - Transactions
+      security:
+      - Authorization: []
+      parameters:
+      - name: cardholder_card_uuid
+        in: path
+        required: true
+        description: UUID of the cardholder card
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: 1-based page number
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Results per page (max 100)
+        schema:
+          default: 20
+          minimum: 1
+          maximum: 100
+          type: integer
+      - name: start_date
+        in: query
+        required: false
+        description: Return transactions created on or after this date (YYYY-MM-DD)
+        schema:
+          type: string
+          format: date
+      - name: end_date
+        in: query
+        required: false
+        description: Return transactions created on or before this date (YYYY-MM-DD)
+        schema:
+          type: string
+          format: date
+      - name: updated_since
+        in: query
+        required: false
+        description: Return transactions updated after this timestamp (ISO 8601)
+        schema:
+          type: string
+          format: date-time
+      - name: sort
+        in: query
+        required: false
+        description: Sort order
+        schema:
+          type: string
+          enum:
+          - created_at_desc
+          - created_at_asc
+          default: created_at_desc
+      responses:
+        '200':
+          description: Returns transactions sorted ascending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactions:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/cardholder_card_transaction"
+                  pagination:
+                    "$ref": "#/components/schemas/cardholder_card_transaction_pagination"
+                required:
+                - transactions
+                - pagination
+        '404':
+          description: not found
+        '400':
+          description: Business Partner is not enabled
+        '403':
+          description: forbidden request
+        '401':
+          description: unauthorized request
+servers:
+- url: https://mcards.com
+  variables:
+    defaultHost:
+      default: https://mcards.com

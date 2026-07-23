@@ -1,0 +1,2 @@
+ALTER TABLE "app"."distributor_launch_events" ALTER COLUMN "request_id" SET DATA TYPE varchar(128);--> statement-breakpoint
+ALTER TABLE "internal"."mapping_validation_runs" ALTER COLUMN "request_id" SET DATA TYPE varchar(128);

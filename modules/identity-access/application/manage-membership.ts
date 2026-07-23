@@ -1,5 +1,6 @@
 import { and, eq, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
+import { sessions } from '@/lib/db/schema/auth';
 import {
   appendAuditEvent,
   auditActorFromAuthorization,
@@ -77,6 +78,7 @@ export async function updateMembershipStatus(
       const rows = await transaction
         .select({
           id: organizationMemberships.id,
+          userId: organizationMemberships.userId,
           status: organizationMemberships.status,
           validFrom: organizationMemberships.validFrom,
           validUntil: organizationMemberships.validUntil,
@@ -191,6 +193,11 @@ export async function updateMembershipStatus(
           updatedByUserId: input.userId,
         })
         .where(eq(organizationMemberships.id, input.membershipId));
+      if (input.status !== 'active') {
+        await transaction
+          .delete(sessions)
+          .where(eq(sessions.userId, rows[0].userId));
+      }
       await appendAuditEvent(transaction, {
         ...auditActorFromAuthorization(input.userId, effectiveDecision),
         selectedOrganizationId: input.organizationId,

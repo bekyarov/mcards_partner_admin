@@ -1,28 +1,18 @@
-import { notFound } from "next/navigation";
-import { AdminFrame } from "@/components/admin/admin-frame";
-import { CardDesigner } from "@/components/distributor/card-designer";
-import { distributorAdminNav } from "@/lib/network-builder/admin-navigation";
-import { getDistributorVerticalProfile } from "@/lib/network-builder/distributor-profiles";
-import { getDistributorBySlug, getPrototypeStateForDistributor } from "@/lib/network-builder/service";
+import { DistributorOperationalPage } from '@/components/admin/distributor-operational-page';
 
-export default async function DistributorCardPage({ params }: { params: Promise<{ distributor: string }> }) {
-  const { distributor: slug } = await params;
-  const distributor = getDistributorBySlug(slug);
-  if (!distributor) notFound();
-  const profile = getDistributorVerticalProfile(distributor.type);
-  const prototypeState = getPrototypeStateForDistributor(distributor.id);
-  if (!prototypeState) notFound();
-
+export default async function DistributorCardPage({
+  params,
+}: {
+  params: Promise<{ distributor: string }>;
+}) {
+  const { distributor } = await params;
   return (
-    <AdminFrame
-      scope={distributor.name}
-      role="network_admin"
-      navItems={distributorAdminNav(distributor.slug)}
-      eyebrow="Distributor Admin"
-      title={`${profile.cardLabel} design and terms`}
-      description={`Edit ${profile.cardLabel.toLowerCase()} visuals, label, preview number, and program terms from one focused workspace.`}
-    >
-      <CardDesigner slug={distributor.slug} initialState={prototypeState} />
-    </AdminFrame>
+    <DistributorOperationalPage
+      description="Read-only mapped programs, issued cards, payment accounts, and gateways. Styling writes remain gated."
+      organizationId={distributor}
+      permission="distributor.cardholders.read"
+      surfaces={['cards']}
+      title="Cards & accounts"
+    />
   );
 }
