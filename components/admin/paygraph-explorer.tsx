@@ -30,25 +30,49 @@ import {
   ArrowRight,
   ArrowUpRight,
   BadgeDollarSign,
+  BarChart3,
+  Bell,
+  Bot,
+  BrainCircuit,
   CalendarDays,
+  ChevronRight,
+  CircleGauge,
   CircleDollarSign,
+  Compass,
   CreditCard,
+  Eye,
   GitBranch,
+  HandCoins,
+  HeartPulse,
   Lightbulb,
   Maximize2,
   Minus,
   Network,
   Plus,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Shuffle,
   Sparkles,
   Store,
   Target,
   TrendingUp,
   UserRound,
   UsersRound,
+  WalletCards,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -113,6 +137,15 @@ type PartnerInsights = {
   } | null;
 };
 
+type IntelligenceLens = "overview" | "merchants" | "members" | "platform";
+
+type MemberGraphOption = {
+  participant: PaygraphParticipant;
+  merchantCount: number;
+  transactionCount: number;
+  volume: number;
+};
+
 export type PaygraphActivitySummary = {
   distributorId: string;
   transactionCount: number;
@@ -122,6 +155,40 @@ export type PaygraphActivitySummary = {
   currency: string;
   datasetBaseUrl?: string;
 };
+
+function getMemberGraphOptions(
+  transactions: Transaction[],
+  participants: PaygraphParticipant[],
+): MemberGraphOption[] {
+  const transactionsByCardholder = groupBy(
+    transactions,
+    (transaction) => transaction.cardholderId,
+  );
+
+  return participants
+    .map((participant) => {
+      const memberTransactions =
+        transactionsByCardholder.get(participant.id) ?? [];
+      return {
+        participant,
+        merchantCount: new Set(
+          memberTransactions.map((transaction) => transaction.merchantId),
+        ).size,
+        transactionCount: memberTransactions.length,
+        volume: memberTransactions.reduce(
+          (sum, transaction) => sum + transaction.amount,
+          0,
+        ),
+      };
+    })
+    .filter((option) => option.transactionCount > 0)
+    .sort(
+      (left, right) =>
+        right.merchantCount - left.merchantCount ||
+        right.transactionCount - left.transactionCount ||
+        right.volume - left.volume,
+    );
+}
 
 const categoryColors: Record<TransactionCategory, string> = {
   Earn: "#0f766e",
@@ -181,6 +248,11 @@ export function PaygraphExplorer({
     Record<string, PaygraphDataset>
   >({});
   const [datasetError, setDatasetError] = useState<string | null>(null);
+  const [intelligenceLens, setIntelligenceLens] =
+    useState<IntelligenceLens>("platform");
+  const [focusedParticipantId, setFocusedParticipantId] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     if (
@@ -275,6 +347,16 @@ export function PaygraphExplorer({
     selectedTransactions,
     selectedMerchants,
   );
+  const memberGraphOptions = getMemberGraphOptions(
+    selectedTransactions,
+    selectedParticipants,
+  );
+  const activeParticipantId =
+    memberGraphOptions.some(
+      ({ participant }) => participant.id === focusedParticipantId,
+    )
+      ? focusedParticipantId
+      : memberGraphOptions[0]?.participant.id ?? null;
 
   if (!selectedDistributor) {
     return (
@@ -318,22 +400,98 @@ export function PaygraphExplorer({
         />
       </section>
 
+      <IntelligenceLensNav
+        value={intelligenceLens}
+        onChange={(value) => {
+          setIntelligenceLens(value);
+          if (value === "members") {
+            setFocusedParticipantId(
+              pickRandomConnectedParticipant(memberGraphOptions),
+            );
+          }
+        }}
+      />
+
       {partnerInsights.cardholderCount ? (
-        <PartnerIntelligence
+        intelligenceLens === "overview" ? (
+          <PartnerIntelligence
+            distributor={selectedDistributor}
+            insights={partnerInsights}
+          />
+        ) : intelligenceLens === "merchants" ? (
+          <MerchantIntelligence
+            distributor={selectedDistributor}
+            insights={partnerInsights}
+            transactions={selectedTransactions}
+            merchants={selectedMerchants}
+            currency={currency}
+          />
+        ) : intelligenceLens === "members" ? (
+          <MemberIntelligence
+            distributor={selectedDistributor}
+            insights={partnerInsights}
+            transactions={selectedTransactions}
+            participants={selectedParticipants}
+            merchants={selectedMerchants}
+            currency={currency}
+            focusedParticipantId={activeParticipantId}
+            onFocusedParticipantChange={setFocusedParticipantId}
+            onShuffleParticipant={() =>
+              setFocusedParticipantId(
+                pickRandomConnectedParticipant(
+                  memberGraphOptions,
+                  activeParticipantId,
+                ),
+              )
+            }
+          />
+        ) : (
+          <PlatformIntelligence
+            distributor={selectedDistributor}
+            insights={partnerInsights}
+            transactions={selectedTransactions}
+            merchants={selectedMerchants}
+            currency={currency}
+          />
+        )
+      ) : null}
+
+      {partnerInsights.cardholderCount ? (
+        <AskPaygraph
           distributor={selectedDistributor}
           insights={partnerInsights}
+          currency={currency}
+          volume={volume}
         />
       ) : null}
 
       <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
         <div className="flex flex-col gap-4 border-b border-zinc-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold">Transaction network</p>
+            <p className="text-sm font-semibold">
+              {intelligenceLens === "members"
+                ? "Member Paygraph"
+                : "Transaction network"}
+            </p>
             <p className="mt-0.5 text-xs text-zinc-500">
-              Every relationship runs from an anonymized user through a transaction to a merchant.
+              {intelligenceLens === "members"
+                ? "Explore one anonymized member at the center of their connected merchant network."
+                : "Every relationship runs from an anonymized user through a transaction to a merchant."}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {intelligenceLens === "members" && activeParticipantId ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-600">
+                <UserRound className="size-3" />
+                {
+                  memberGraphOptions.find(
+                    ({ participant }) =>
+                      participant.id === activeParticipantId,
+                  )?.participant.alias
+                }{" "}
+                centered
+              </span>
+            ) : null}
             <span className="hidden text-xs font-medium text-zinc-500 sm:inline">
               Distributor
             </span>
@@ -342,6 +500,7 @@ export function PaygraphExplorer({
               onValueChange={(value) => {
                 setDatasetError(null);
                 setDistributorId(value);
+                setFocusedParticipantId(null);
               }}
             >
               <SelectTrigger
@@ -375,11 +534,14 @@ export function PaygraphExplorer({
 
         {selectedDataset && selectedTransactions.length ? (
           <GraphCanvas
-            key={selectedDistributor.id}
+            key={`${selectedDistributor.id}-${intelligenceLens}-${activeParticipantId ?? "network"}`}
             distributor={selectedDistributor}
             transactions={selectedTransactions}
             participants={selectedParticipants}
             merchants={selectedMerchants}
+            focusedParticipantId={
+              intelligenceLens === "members" ? activeParticipantId : null
+            }
           />
         ) : datasetError ? (
           <GraphState
@@ -417,15 +579,44 @@ function GraphCanvas({
   transactions,
   participants,
   merchants,
+  focusedParticipantId,
 }: {
   distributor: Distributor;
   transactions: Transaction[];
   participants: PaygraphParticipant[];
   merchants: Merchant[];
+  focusedParticipantId?: string | null;
 }) {
   const [focusedMerchantId, setFocusedMerchantId] = useState<string | null>(
     null,
   );
+  const focusedParticipant = focusedParticipantId
+    ? participants.find(
+        (participant) => participant.id === focusedParticipantId,
+      )
+    : undefined;
+
+  if (focusedParticipant) {
+    const memberTransactions = transactions.filter(
+      (transaction) => transaction.cardholderId === focusedParticipant.id,
+    );
+    const memberMerchantIds = new Set(
+      memberTransactions.map((transaction) => transaction.merchantId),
+    );
+    const memberMerchants = merchants.filter((merchant) =>
+      memberMerchantIds.has(merchant.id),
+    );
+
+    return (
+      <CardGraphCanvas
+        distributor={distributor}
+        transactions={memberTransactions}
+        participants={[focusedParticipant]}
+        merchants={memberMerchants}
+        focusedParticipantId={focusedParticipant.id}
+      />
+    );
+  }
 
   if (transactions.length > 120 && !focusedMerchantId) {
     return (
@@ -473,16 +664,21 @@ function CardGraphCanvas({
   participants,
   merchants,
   onBack,
+  focusedParticipantId,
 }: {
   distributor: Distributor;
   transactions: Transaction[];
   participants: PaygraphParticipant[];
   merchants: Merchant[];
   onBack?: () => void;
+  focusedParticipantId?: string;
 }) {
   const graph = useMemo(
-    () => buildGraph(transactions, participants, merchants),
-    [merchants, participants, transactions],
+    () =>
+      focusedParticipantId && participants[0]
+        ? buildMemberRadialGraph(transactions, participants[0], merchants)
+        : buildGraph(transactions, participants, merchants),
+    [focusedParticipantId, merchants, participants, transactions],
   );
   const [nodes, , onNodesChange] = useNodesState<PaygraphNode>(graph.nodes);
   const [edges, , onEdgesChange] = useEdgesState(graph.edges);
@@ -538,6 +734,12 @@ function CardGraphCanvas({
       </ReactFlow>
 
       <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap gap-2">
+        {focusedParticipantId ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/95 px-2.5 py-1 text-[11px] font-medium text-zinc-700 shadow-sm backdrop-blur">
+            <UserRound className="size-3 text-zinc-500" />
+            Member-centered view
+          </span>
+        ) : null}
         {onBack ? (
           <Button
             type="button"
@@ -2000,6 +2202,188 @@ function buildDenseGraph(
   return { nodes, edges };
 }
 
+function buildMemberRadialGraph(
+  transactions: Transaction[],
+  participant: PaygraphParticipant,
+  merchants: Merchant[],
+): { nodes: PaygraphNode[]; edges: Edge[] } {
+  const nodes: PaygraphNode[] = [];
+  const edges: Edge[] = [];
+  const userId = `user-${participant.id}`;
+  const totalVolume = transactions.reduce(
+    (sum, transaction) => sum + transaction.amount,
+    0,
+  );
+  const transactionsByMerchant = groupBy(
+    transactions,
+    (transaction) => transaction.merchantId,
+  );
+
+  nodes.push({
+    id: userId,
+    type: "paygraph",
+    position: { x: 0, y: 0 },
+    origin: [0.5, 0.5],
+    zIndex: 5,
+    data: {
+      kind: "user",
+      label: participant.alias,
+      caption: `${merchants.length} merchants · ${transactions.length} transactions`,
+      color: "#52525b",
+      sourcePosition: Position.Right,
+      details: [
+        { label: "Status", value: capitalize(participant.status) },
+        { label: "Merchants", value: String(merchants.length) },
+        { label: "Transactions", value: String(transactions.length) },
+        {
+          label: "Observed spend",
+          value: formatMoney(
+            totalVolume,
+            transactions[0]?.currency ?? "USD",
+          ),
+        },
+      ],
+    },
+    ariaLabel: `${participant.alias}, centered anonymized member`,
+  });
+
+  merchants.forEach((merchant, merchantIndex) => {
+    const angle =
+      -Math.PI / 2 +
+      (merchantIndex * Math.PI * 2) / Math.max(merchants.length, 1);
+    const merchantPosition = {
+      x: Math.cos(angle) * 560,
+      y: Math.sin(angle) * 320,
+    };
+    const merchantTransactions =
+      transactionsByMerchant.get(merchant.id) ?? [];
+    const merchantId = `merchant-${merchant.id}`;
+    const merchantColor = merchantCategoryColors[merchant.category];
+
+    nodes.push({
+      id: merchantId,
+      type: "paygraph",
+      position: merchantPosition,
+      origin: [0.5, 0.5],
+      zIndex: 4,
+      data: {
+        kind: "merchant",
+        label: merchant.name,
+        caption: `${capitalize(merchant.category).replaceAll("_", " ")} · ${merchant.location}`,
+        color: merchantColor,
+        targetPosition: inwardHandlePosition(angle),
+        details: [
+          { label: "Category", value: capitalize(merchant.category) },
+          { label: "Location", value: merchant.location },
+          { label: "Transactions", value: String(merchantTransactions.length) },
+          {
+            label: "Member spend",
+            value: formatMoney(
+              merchantTransactions.reduce(
+                (sum, transaction) => sum + transaction.amount,
+                0,
+              ),
+              merchantTransactions[0]?.currency ?? "USD",
+            ),
+          },
+        ],
+      },
+      ariaLabel: `${merchant.name}, connected merchant`,
+    });
+
+    merchantTransactions.forEach((transaction, transactionIndex) => {
+      const category = getCategory(transaction.description);
+      const color = categoryColors[category];
+      const tangentX = -Math.sin(angle);
+      const tangentY = Math.cos(angle);
+      const spread =
+        (transactionIndex - (merchantTransactions.length - 1) / 2) * 92;
+      const progress =
+        0.44 +
+        (transactionIndex % 2) * 0.1 +
+        Math.floor(transactionIndex / 2) * 0.025;
+      const transactionPosition = {
+        x: merchantPosition.x * progress + tangentX * spread,
+        y: merchantPosition.y * progress + tangentY * spread * 0.68,
+      };
+      const transactionId = `transaction-${transaction.id}`;
+
+      nodes.push({
+        id: transactionId,
+        type: "paygraph",
+        position: transactionPosition,
+        origin: [0.5, 0.5],
+        zIndex: 3,
+        data: {
+          kind: "transaction",
+          label: formatMoney(transaction.amount, transaction.currency),
+          caption: transaction.description,
+          color,
+          category,
+          amount: transaction.amount,
+          currency: transaction.currency,
+          targetPosition: inwardHandlePosition(angle),
+          sourcePosition: outwardHandlePosition(angle),
+          details: [
+            { label: "Type", value: category },
+            { label: "Date", value: formatDate(transaction.createdAt) },
+            { label: "Reference", value: transaction.id.toUpperCase() },
+            {
+              label: "Amount",
+              value: formatMoney(transaction.amount, transaction.currency),
+            },
+            { label: "User", value: participant.alias },
+            { label: "Merchant", value: merchant.name },
+          ],
+        },
+        ariaLabel: `${category} transaction for ${formatMoney(transaction.amount, transaction.currency)}`,
+      });
+
+      edges.push(
+        {
+          id: `user-${transaction.id}`,
+          source: userId,
+          target: transactionId,
+          type: "straight",
+          selectable: false,
+          style: {
+            stroke: color,
+            strokeWidth: 1.15,
+            opacity: 0.5,
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color,
+            width: 10,
+            height: 10,
+          },
+        },
+        {
+          id: `merchant-${transaction.id}`,
+          source: transactionId,
+          target: merchantId,
+          type: "straight",
+          animated: true,
+          selectable: false,
+          style: {
+            stroke: color,
+            strokeWidth: 1.4,
+            opacity: 0.66,
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color,
+            width: 11,
+            height: 11,
+          },
+        },
+      );
+    });
+  });
+
+  return { nodes, edges };
+}
+
 function buildMerchantRadialGraph(
   transactions: Transaction[],
   participants: PaygraphParticipant[],
@@ -2484,6 +2868,105 @@ function Metric({
   );
 }
 
+function IntelligenceLensNav({
+  value,
+  onChange,
+}: {
+  value: IntelligenceLens;
+  onChange: (value: IntelligenceLens) => void;
+}) {
+  const lenses: {
+    id: IntelligenceLens;
+    label: string;
+    description: string;
+    icon: LucideIcon;
+  }[] = [
+    // The original Overview implementation is intentionally retained in this
+    // prototype, but removed from active navigation while Platform leads.
+    {
+      id: "platform",
+      label: "Platform",
+      description: "Network health",
+      icon: CircleGauge,
+    },
+    {
+      id: "merchants",
+      label: "Merchants",
+      description: "Growth and retention",
+      icon: Store,
+    },
+    {
+      id: "members",
+      label: "Members",
+      description: "Personal Brain",
+      icon: UserRound,
+    },
+  ];
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
+      <div className="flex flex-col gap-3 border-b border-zinc-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-zinc-950">
+            Paygraph intelligence
+          </p>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Explore the same commerce graph through each stakeholder lens.
+          </p>
+        </div>
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-600">
+          <BrainCircuit className="size-3" />
+          Personal + shared brain
+        </span>
+      </div>
+      <div
+        className="grid grid-cols-3 gap-px bg-zinc-200"
+        role="tablist"
+        aria-label="Paygraph intelligence lenses"
+      >
+        {lenses.map((lens) => {
+          const Icon = lens.icon;
+          const selected = lens.id === value;
+          return (
+            <button
+              key={lens.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => onChange(lens.id)}
+              className={cn(
+                "flex items-center gap-3 bg-white px-4 py-3 text-left transition-colors hover:bg-zinc-50",
+                selected && "bg-zinc-100 text-zinc-950 hover:bg-zinc-100",
+              )}
+            >
+              <span
+                className={cn(
+                  "grid size-8 shrink-0 place-items-center rounded-lg bg-zinc-100 text-zinc-500",
+                  selected &&
+                    "border border-zinc-200 bg-white text-zinc-700 shadow-sm",
+                )}
+              >
+                <Icon className="size-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold">{lens.label}</span>
+                <span
+                  className={cn(
+                    "mt-0.5 block truncate text-[10px] text-zinc-500",
+                    selected && "text-zinc-600",
+                  )}
+                >
+                  {lens.description}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function PartnerIntelligence({
   distributor,
   insights,
@@ -2731,9 +3214,1053 @@ function PartnerIntelligence({
         <Lightbulb className="mt-0.5 size-3 shrink-0" />
         These mock signals demonstrate what Paygraph could surface from
         anonymized transaction relationships. Validate audience sizes,
-        causality, and consent rules before activating a campaign.
+        causality, and consent rules before acting on them.
       </div>
     </section>
+  );
+}
+
+function AskPaygraph({
+  distributor,
+  insights,
+  currency,
+  volume,
+}: {
+  distributor: Distributor;
+  insights: PartnerInsights;
+  currency: string;
+  volume: number;
+}) {
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState<string | null>(null);
+  const suggestions = [
+    "Where is money leaving the network?",
+    "Which members need attention?",
+    "What should we do next?",
+  ];
+
+  const ask = (nextQuestion: string) => {
+    const normalized = nextQuestion.toLowerCase();
+    const leadOverlap = insights.merchantOverlaps[0];
+    if (normalized.includes("leaving") || normalized.includes("money")) {
+      setAnswer(
+        `A modeled ${formatMoney(volume * 0.22, currency)} in adjacent demand may be leaving the ${distributor.name} ecosystem. The strongest first expansion signal is ${insights.categoryBridge?.label ?? "an emerging adjacent category"}.`,
+      );
+    } else if (
+      normalized.includes("attention") ||
+      normalized.includes("member") ||
+      normalized.includes("retention")
+    ) {
+      setAnswer(
+        `${Math.max(1, Math.round(insights.cardholderCount * 0.12))} cardholders form an illustrative attention cohort based on recency and declining activity. Prioritize previously repeat, reward-engaged members first.`,
+      );
+    } else if (normalized.includes("reward")) {
+      setAnswer(
+        `${insights.rewardReturnRate}% of reward-engaged cardholders returned within the observed window. Test a next-best offer immediately after earn or redemption activity.`,
+      );
+    } else {
+      setAnswer(
+        leadOverlap
+          ? `Start with the ${leadOverlap.first.name} and ${leadOverlap.second.name} journey, then protect the top-value cohort responsible for ${insights.highValueSpendShare}% of spend.`
+          : `Focus on creating a second merchant relationship for active cardholders, then measure whether it improves retention and network spend.`,
+      );
+    }
+  };
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="fixed bottom-4 right-20 z-40 grid size-14 place-items-center rounded-full border border-zinc-300 bg-white text-zinc-700 shadow-xl shadow-zinc-300/60 transition-transform hover:scale-105 hover:bg-zinc-50 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-200"
+          aria-label="Open Ask Paygraph"
+        >
+          <Bot className="size-5" />
+        </button>
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        overlayClassName="!bg-zinc-400/25 backdrop-blur-[1px]"
+        className="!left-auto !right-0 !top-0 !flex !h-dvh !w-full !max-w-[440px] !translate-x-0 !translate-y-0 !flex-col !gap-0 !rounded-none !border-y-0 !border-r-0 !border-zinc-200 !bg-white !p-0 !text-zinc-950 shadow-2xl sm:!max-w-[440px]"
+      >
+        <DialogHeader className="border-b border-zinc-200 px-5 py-5 pr-16 text-left">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-100 text-zinc-700">
+              <Bot className="size-5" />
+            </span>
+            <div>
+              <DialogTitle className="text-base">Ask Paygraph</DialogTitle>
+              <DialogDescription className="mt-1 text-xs">
+                Query the shared commerce brain in plain language.
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+        <DialogClose asChild>
+          <button
+            type="button"
+            className="absolute right-5 top-5 grid size-8 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-500 shadow-sm hover:bg-zinc-50 hover:text-zinc-950"
+            aria-label="Close Ask Paygraph"
+          >
+            <X className="size-4" />
+          </button>
+        </DialogClose>
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+              Suggested questions
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {suggestions.map((suggestion) => (
+                <button
+                  type="button"
+                  key={suggestion}
+                  onClick={() => {
+                    setQuestion(suggestion);
+                    ask(suggestion);
+                  }}
+                  className="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-left text-[11px] text-zinc-700 shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form
+            className="mt-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (question.trim()) ask(question.trim());
+            }}
+          >
+            <label
+              htmlFor="ask-paygraph-input"
+              className="text-xs font-semibold text-zinc-800"
+            >
+              What would you like to understand?
+            </label>
+            <div className="relative mt-2">
+              <Search className="absolute left-3 top-3 size-4 text-zinc-400" />
+              <textarea
+                id="ask-paygraph-input"
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                className="min-h-28 w-full resize-none rounded-lg border border-zinc-200 bg-white py-2.5 pl-9 pr-3 text-sm text-zinc-950 outline-none placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100"
+                placeholder="Ask about members, merchants, rewards, network health, or growth…"
+              />
+            </div>
+            <Button
+              type="submit"
+              variant="outline"
+              className="mt-2 w-full border-zinc-300 bg-zinc-100 text-zinc-900 hover:bg-zinc-200"
+            >
+              Generate finding
+              <Sparkles className="size-3.5" />
+            </Button>
+          </form>
+
+          <div className="mt-5 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="grid size-7 place-items-center rounded-lg bg-zinc-100 text-zinc-700">
+                <Bot className="size-3.5" />
+              </span>
+              <p className="text-xs font-semibold text-zinc-950">
+                Paygraph finding
+              </p>
+            </div>
+            {answer ? (
+              <p className="mt-3 text-xs leading-5 text-zinc-700">{answer}</p>
+            ) : (
+              <p className="mt-3 text-xs leading-5 text-zinc-500">
+                Ask a question to generate an explainable, action-oriented
+                finding from this prototype dataset.
+              </p>
+            )}
+          </div>
+
+          <div className="mt-auto pt-6">
+            <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+              <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+              <p className="text-[11px] leading-4 text-zinc-500">
+                Responses use anonymized graph relationships and illustrative
+                models. Validate findings before taking action.
+              </p>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MerchantIntelligence({
+  distributor,
+  insights,
+  transactions,
+  merchants,
+  currency,
+}: {
+  distributor: Distributor;
+  insights: PartnerInsights;
+  transactions: Transaction[];
+  merchants: Merchant[];
+  currency: string;
+}) {
+  const performance = getMerchantPerformance(transactions, merchants);
+  const topMerchant = performance[0];
+  const transactionsByCardholder = groupBy(
+    transactions,
+    (transaction) => transaction.cardholderId,
+  );
+  const repeatCardholders = [...transactionsByCardholder.values()].filter(
+    (items) => items.length > 1,
+  ).length;
+  const repeatRate = Math.round(
+    (repeatCardholders / Math.max(transactionsByCardholder.size, 1)) * 100,
+  );
+  const atRiskCount = estimateAttentionCohort(transactions);
+  const whitespace = Math.max(
+    0,
+    insights.cardholderCount - (topMerchant?.customers ?? 0),
+  );
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
+      <IntelligenceViewHeader
+        icon={Store}
+        title="Merchant intelligence"
+        description="Understand customer quality, merchant performance, journeys, and untapped demand."
+        color={distributor.brand.primary}
+      />
+      <div className="grid gap-px border-b border-zinc-200 bg-zinc-200 sm:grid-cols-2 xl:grid-cols-4">
+        <IntelligenceMetric
+          icon={UsersRound}
+          label="Repeat customer rate"
+          value={`${repeatRate}%`}
+          detail={`${repeatCardholders} customers returned in the observed period`}
+        />
+        <IntelligenceMetric
+          icon={HeartPulse}
+          label="Attention cohort"
+          value={String(atRiskCount)}
+          detail="Previously active customers showing weaker recency"
+        />
+        <IntelligenceMetric
+          icon={Compass}
+          label="Audience whitespace"
+          value={String(whitespace)}
+          detail={`Network cardholders not yet reached by ${topMerchant?.merchant.name ?? "the top merchant"}`}
+        />
+        <IntelligenceMetric
+          icon={BadgeDollarSign}
+          label="Reward return"
+          value={`${insights.rewardReturnRate}%`}
+          detail="Reward-engaged members who returned within the window"
+        />
+      </div>
+
+      <div className="grid lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
+        <div className="overflow-hidden border-b border-zinc-200 lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-sm font-semibold text-zinc-950">
+                Merchant performance
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Ranked by observed transaction volume
+              </p>
+            </div>
+            <BarChart3 className="size-4 text-zinc-400" />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] border-t border-zinc-200 text-left">
+              <thead className="bg-zinc-50 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                <tr>
+                  <th className="px-5 py-2.5">Merchant</th>
+                  <th className="px-3 py-2.5">Customers</th>
+                  <th className="px-3 py-2.5">Transactions</th>
+                  <th className="px-3 py-2.5">Avg. value</th>
+                  <th className="px-5 py-2.5 text-right">Volume</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {performance.slice(0, 6).map((row) => (
+                  <tr key={row.merchant.id} className="hover:bg-zinc-50/70">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="size-2 rounded-full"
+                          style={{
+                            backgroundColor:
+                              merchantCategoryColors[row.merchant.category],
+                          }}
+                        />
+                        <span>
+                          <span className="block text-xs font-medium text-zinc-900">
+                            {row.merchant.name}
+                          </span>
+                          <span className="mt-0.5 block text-[10px] text-zinc-500">
+                            {capitalize(row.merchant.category).replaceAll(
+                              "_",
+                              " ",
+                            )}{" "}
+                            · {row.merchant.location}
+                          </span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-xs tabular-nums text-zinc-700">
+                      {row.customers}
+                    </td>
+                    <td className="px-3 py-3 text-xs tabular-nums text-zinc-700">
+                      {row.transactionCount}
+                    </td>
+                    <td className="px-3 py-3 text-xs tabular-nums text-zinc-700">
+                      {formatMoney(
+                        row.volume / Math.max(row.transactionCount, 1),
+                        currency,
+                      )}
+                    </td>
+                    <td className="px-5 py-3 text-right text-xs font-semibold tabular-nums text-zinc-950">
+                      {formatMoney(row.volume, currency)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="p-5">
+          <p className="text-sm font-semibold text-zinc-950">
+            Recommended merchant actions
+          </p>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Ranked by modeled reach and urgency
+          </p>
+          <div className="mt-4 space-y-3">
+            <ActionFinding
+              icon={UserRound}
+              eyebrow="Retention"
+              title={`Reconnect ${atRiskCount} slipping customers`}
+              description="Prioritize customers with previous repeat behavior and recent reward engagement."
+              action="Build audience"
+              color="#be185d"
+            />
+            <ActionFinding
+              icon={ShoppingBag}
+              eyebrow="Acquisition"
+              title={`${whitespace} customers remain in whitespace`}
+              description={`Introduce ${topMerchant?.merchant.name ?? "the leading merchant"} to relevant members who have not visited yet.`}
+              action="View segment"
+              color="#2563eb"
+            />
+            <ActionFinding
+              icon={GitBranch}
+              eyebrow="Journey"
+              title={insights.categoryBridge?.label ?? "Category bridge emerging"}
+              description="Turn this observed affinity into a next-best-merchant journey instead of a one-off promotion."
+              action="Explore journey"
+              color="#c2410c"
+            />
+          </div>
+        </div>
+      </div>
+      <IllustrativeFooter>
+        Merchant findings combine observed transactions with modeled retention,
+        audience, and demand opportunities.
+      </IllustrativeFooter>
+    </section>
+  );
+}
+
+function MemberIntelligence({
+  distributor,
+  insights,
+  transactions,
+  participants,
+  merchants,
+  currency,
+  focusedParticipantId,
+  onFocusedParticipantChange,
+  onShuffleParticipant,
+}: {
+  distributor: Distributor;
+  insights: PartnerInsights;
+  transactions: Transaction[];
+  participants: PaygraphParticipant[];
+  merchants: Merchant[];
+  currency: string;
+  focusedParticipantId: string | null;
+  onFocusedParticipantChange: (participantId: string) => void;
+  onShuffleParticipant: () => void;
+}) {
+  const profiles = getMemberProfiles(transactions, participants, merchants);
+  const memberOptions = getMemberGraphOptions(transactions, participants);
+  const member =
+    profiles.find(
+      ({ participant }) => participant.id === focusedParticipantId,
+    ) ?? profiles[0];
+  const merchantPerformance = getMerchantPerformance(transactions, merchants);
+  const nextMerchant =
+    merchantPerformance.find(
+      (row) => !member?.merchantIds.has(row.merchant.id),
+    )?.merchant ?? merchantPerformance[0]?.merchant;
+  const savingsOpportunity = (member?.volume ?? 0) * 0.07;
+  const rewardActivity =
+    member?.transactions.filter((transaction) =>
+      ["Earn", "Redemption"].includes(getCategory(transaction.description)),
+    ).length ?? 0;
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
+      <div className="flex flex-col gap-4 border-b border-zinc-200 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-3">
+          <span
+            className="grid size-9 shrink-0 place-items-center rounded-lg"
+            style={{
+              color: distributor.brand.primary,
+              backgroundColor: `${distributor.brand.primary}14`,
+            }}
+          >
+            <UserRound className="size-4" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-zinc-950">
+              Member intelligence
+            </p>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Select a member to update their Personal Brain preview and the
+              centered graph below.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-800">
+            <Lightbulb className="size-3" />
+            Illustrative findings
+          </span>
+          {member ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+              <span className="hidden text-[11px] font-medium text-zinc-500 xl:inline">
+                Viewing
+              </span>
+              <Select
+                value={member.participant.id}
+                onValueChange={onFocusedParticipantChange}
+              >
+                <SelectTrigger
+                  aria-label="Select an anonymized member to analyze"
+                  className="min-w-0 flex-1 bg-white sm:w-72 sm:flex-none"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  {memberOptions.map((option) => (
+                    <SelectItem
+                      key={option.participant.id}
+                      value={option.participant.id}
+                    >
+                      <UserRound className="size-3.5 text-zinc-400" />
+                      <span>{option.participant.alias}</span>
+                      <span className="ml-auto text-xs text-zinc-400">
+                        {option.merchantCount} merchants
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="bg-white"
+                onClick={onShuffleParticipant}
+                aria-label="Show another highly connected member"
+              >
+                <Shuffle className="size-4" />
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-[minmax(320px,0.72fr)_minmax(0,1.28fr)]">
+        <div className="border-b border-zinc-200 bg-zinc-50 p-5 text-zinc-950 lg:border-b-0 lg:border-r">
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-full border border-zinc-200 bg-white shadow-sm">
+                <UserRound className="size-4 text-orange-600" />
+              </span>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                  Personal Brain preview
+                </p>
+                <p className="mt-1 text-sm font-semibold">
+                  {member?.participant.alias ?? "Anonymized member"}
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700">
+              Permissioned
+            </span>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-zinc-200 bg-zinc-200">
+            <DarkMetric
+              label="Observed spend"
+              value={formatMoney(member?.volume ?? 0, currency)}
+            />
+            <DarkMetric
+              label="Transactions"
+              value={String(member?.transactions.length ?? 0)}
+            />
+            <DarkMetric
+              label="Merchants"
+              value={String(member?.merchantIds.size ?? 0)}
+            />
+            <DarkMetric
+              label="Reward events"
+              value={String(rewardActivity)}
+            />
+          </div>
+          <div className="mt-5">
+            <p className="text-xs font-semibold">Connected knowledge</p>
+            <div className="mt-3 space-y-2">
+              <ConnectionRow label="Purchases and merchants" status="Connected" />
+              <ConnectionRow label="Rewards and loyalty" status="Connected" />
+              <ConnectionRow label="Wallets and accounts" status="Ready to connect" />
+              <ConnectionRow label="Social graph" status="Permission required" />
+            </div>
+          </div>
+          <div className="mt-5 flex items-start gap-2 rounded-lg border border-zinc-200 bg-white p-3">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+            <p className="text-[11px] leading-5 text-zinc-600">
+              Partners see anonymized patterns. Personal recommendations remain
+              inside the member’s permissioned Paygraph.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-zinc-950">
+                What Paygraph can do for this member
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Explainable recommendations grounded in connected financial
+                behavior
+              </p>
+            </div>
+            <BrainCircuit className="size-4 text-zinc-400" />
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <MemberRecommendation
+              icon={HandCoins}
+              title="Find monthly savings"
+              value={`${formatMoney(savingsOpportunity, currency)} potential`}
+              description="Review recurring behavior, unused benefits, and lower-cost network alternatives."
+              color="#0f766e"
+            />
+            <MemberRecommendation
+              icon={BadgeDollarSign}
+              title="Optimize rewards"
+              value={`${rewardActivity} reward signals`}
+              description="Recommend the best earn, redemption, and payment decision before value expires."
+              color="#7c3aed"
+            />
+            <MemberRecommendation
+              icon={Compass}
+              title="Discover the next merchant"
+              value={nextMerchant?.name ?? "Personalized discovery"}
+              description="Recommend a relevant participating merchant and explain why it fits."
+              color="#2563eb"
+            />
+            <MemberRecommendation
+              icon={Target}
+              title="Plan toward a goal"
+              value="Goal-aware optimization"
+              description="Coordinate spending, savings, and rewards for a project, trip, or major purchase."
+              color="#c2410c"
+            />
+          </div>
+          <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+            <div className="flex items-start gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-zinc-600 shadow-sm">
+                <Bell className="size-4" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold text-zinc-950">
+                  Example proactive guidance
+                </p>
+                <p className="mt-1 text-xs leading-5 text-zinc-600">
+                  “You frequently spend in{" "}
+                  {insights.categoryBridge?.label ?? "connected categories"}.
+                  A participating merchant can meet your likely next need, and
+                  your existing reward balance may reduce the cost.”
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <IllustrativeFooter>
+        This lens demonstrates the member experience using anonymized data; it
+        does not expose a member’s Personal Brain to the partner.
+      </IllustrativeFooter>
+    </section>
+  );
+}
+
+function PlatformIntelligence({
+  distributor,
+  insights,
+  transactions,
+  merchants,
+  currency,
+}: {
+  distributor: Distributor;
+  insights: PartnerInsights;
+  transactions: Transaction[];
+  merchants: Merchant[];
+  currency: string;
+}) {
+  const performance = getMerchantPerformance(transactions, merchants);
+  const hub = performance[0];
+  const categories = new Set(merchants.map((merchant) => merchant.category));
+  const allCategories: Merchant["category"][] = [
+    "donation",
+    "entertainment",
+    "events",
+    "food_and_beverage",
+    "grocery",
+    "retail",
+    "services",
+  ];
+  const missingCategory =
+    allCategories.find((category) => !categories.has(category)) ?? "events";
+  const memberConnectionCounts = [
+    ...groupBy(transactions, (transaction) => transaction.cardholderId).values(),
+  ].map(
+    (items) =>
+      new Set(items.map((transaction) => transaction.merchantId)).size,
+  );
+  const relationships = memberConnectionCounts.reduce(
+    (sum, connectionCount) => sum + connectionCount,
+    0,
+  );
+  const totalVolume = transactions.reduce(
+    (sum, transaction) => sum + transaction.amount,
+    0,
+  );
+  const retainedShare = Math.min(
+    91,
+    Math.round(58 + insights.multiMerchantRate * 0.2),
+  );
+  const healthScore = Math.min(
+    96,
+    Math.round(
+      56 +
+        insights.multiMerchantRate * 0.18 +
+        insights.rewardReturnRate * 0.12 +
+        Math.min(merchants.length, 10),
+    ),
+  );
+  const degreeDistribution = [
+    {
+      label: "1",
+      description: "merchant",
+      value: memberConnectionCounts.filter((count) => count === 1).length,
+    },
+    {
+      label: "2",
+      description: "merchants",
+      value: memberConnectionCounts.filter((count) => count === 2).length,
+    },
+    {
+      label: "3",
+      description: "merchants",
+      value: memberConnectionCounts.filter((count) => count === 3).length,
+    },
+    {
+      label: "4+",
+      description: "merchants",
+      value: memberConnectionCounts.filter((count) => count >= 4).length,
+    },
+  ];
+  const largestDegreeCohort = Math.max(
+    ...degreeDistribution.map(({ value }) => value),
+    1,
+  );
+  const averageDegree =
+    relationships / Math.max(memberConnectionCounts.length, 1);
+  const graphDensity =
+    (relationships /
+      Math.max(memberConnectionCounts.length * merchants.length, 1)) *
+    100;
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
+      <IntelligenceViewHeader
+        icon={CircleGauge}
+        title="Platform intelligence"
+        description="Measure ecosystem strength, money flow, merchant coverage, and network growth opportunities."
+        color={distributor.brand.primary}
+      />
+      <div className="grid gap-px border-b border-zinc-200 bg-zinc-200 sm:grid-cols-2 xl:grid-cols-4">
+        <IntelligenceMetric
+          icon={HeartPulse}
+          label="Network health"
+          value={`${healthScore}/100`}
+          detail="Modeled from reach, engagement, coverage, and retention"
+        />
+        <IntelligenceMetric
+          icon={WalletCards}
+          label="Money retained"
+          value={`${retainedShare}%`}
+          detail={`${formatMoney(totalVolume * (retainedShare / 100), currency)} modeled in-network`}
+        />
+        <IntelligenceMetric
+          icon={GitBranch}
+          label="Graph relationships"
+          value={String(relationships)}
+          detail="Unique cardholder-to-merchant connections"
+        />
+        <IntelligenceMetric
+          icon={Store}
+          label="Category coverage"
+          value={`${categories.size}/${allCategories.length}`}
+          detail="Commerce categories represented by active merchants"
+        />
+      </div>
+
+      <div className="grid lg:grid-cols-2">
+        <div className="border-b border-zinc-200 p-5 lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-semibold text-zinc-950">
+                Member connection density
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Distribution of unique merchant relationships per cardholder
+              </p>
+            </div>
+            <Network className="size-4 text-zinc-400" />
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5">
+              <p className="text-[10px] text-zinc-500">Average degree</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-zinc-950">
+                {averageDegree.toFixed(1)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5">
+              <p className="text-[10px] text-zinc-500">Unique edges</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-zinc-950">
+                {relationships}
+              </p>
+            </div>
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5">
+              <p className="text-[10px] text-zinc-500">Graph density</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-zinc-950">
+                {graphDensity.toFixed(1)}%
+              </p>
+            </div>
+          </div>
+          <div className="relative mt-5">
+            <div className="pointer-events-none absolute inset-x-0 bottom-12 top-0 flex flex-col justify-between">
+              {[0, 1, 2].map((line) => (
+                <span
+                  key={line}
+                  className="block border-t border-dashed border-zinc-200"
+                />
+              ))}
+            </div>
+            <div className="relative grid h-44 grid-cols-4 gap-3">
+              {degreeDistribution.map((bucket, index) => {
+                const percentage = Math.round(
+                  (bucket.value /
+                    Math.max(memberConnectionCounts.length, 1)) *
+                    100,
+                );
+                const height = Math.max(
+                  7,
+                  Math.round((bucket.value / largestDegreeCohort) * 100),
+                );
+                return (
+                  <div
+                    key={bucket.label}
+                    className="group flex min-w-0 cursor-default flex-col justify-end rounded-lg px-1 text-center transition-colors hover:bg-zinc-50"
+                    title={`${bucket.value} cardholders connect to ${bucket.label} ${bucket.description}`}
+                  >
+                    <p className="mb-1 text-[10px] font-semibold tabular-nums text-zinc-700 transition-colors group-hover:text-zinc-950">
+                      {bucket.value}
+                      <span className="ml-1 font-normal text-zinc-400">
+                        {percentage}%
+                      </span>
+                    </p>
+                    <div className="flex h-24 items-end justify-center">
+                      <div
+                        className="w-full max-w-12 origin-bottom rounded-t-md shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:scale-x-105 group-hover:shadow-md"
+                        style={{
+                          height: `${height}%`,
+                          backgroundColor: [
+                            "#bfdbfe",
+                            "#93c5fd",
+                            "#60a5fa",
+                            "#2563eb",
+                          ][index],
+                        }}
+                      />
+                    </div>
+                    <p className="mt-2 text-xs font-semibold text-zinc-800 transition-colors group-hover:text-zinc-950">
+                      {bucket.label}
+                    </p>
+                    <p className="truncate text-[9px] text-zinc-500">
+                      {bucket.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5">
+          <p className="text-sm font-semibold text-zinc-950">
+            Platform opportunities
+          </p>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Where the shared brain can strengthen the ecosystem
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <PlatformOpportunity
+              icon={Compass}
+              label="Demand gap"
+              value={capitalize(missingCategory).replaceAll("_", " ")}
+              description="Recruit or activate supply in this underrepresented category."
+            />
+            <PlatformOpportunity
+              icon={Network}
+              label="Network hub"
+              value={hub?.merchant.name ?? "Emerging"}
+              description={`${hub?.customers ?? 0} customers make this merchant an important connector.`}
+            />
+            <PlatformOpportunity
+              icon={TrendingUp}
+              label="Value concentration"
+              value={`${insights.highValueSpendShare}%`}
+              description="Protect the highest-value cohort while broadening participation."
+            />
+            <PlatformOpportunity
+              icon={Eye}
+              label="Explainability"
+              value="Evidence attached"
+              description="Show the source, confidence, and affected audience for every finding."
+            />
+          </div>
+        </div>
+      </div>
+      <IllustrativeFooter>
+        Platform health and retained-spend figures are modeled examples; graph
+        relationships and observed transaction totals come from the selected
+        dataset.
+      </IllustrativeFooter>
+    </section>
+  );
+}
+
+function IntelligenceViewHeader({
+  icon: Icon,
+  title,
+  description,
+  color,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  color: string;
+}) {
+  return (
+    <div className="flex flex-col gap-3 border-b border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-3">
+        <span
+          className="grid size-9 shrink-0 place-items-center rounded-lg"
+          style={{ color, backgroundColor: `${color}14` }}
+        >
+          <Icon className="size-4" />
+        </span>
+        <div>
+          <p className="text-sm font-semibold text-zinc-950">{title}</p>
+          <p className="mt-0.5 text-xs text-zinc-500">{description}</p>
+        </div>
+      </div>
+      <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-800">
+        <Lightbulb className="size-3" />
+        Illustrative findings
+      </span>
+    </div>
+  );
+}
+
+function IntelligenceMetric({
+  icon: Icon,
+  label,
+  value,
+  detail,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  detail: string;
+}) {
+  return (
+    <div className="bg-white p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-zinc-500">{label}</p>
+        <Icon className="size-3.5 text-zinc-400" />
+      </div>
+      <p className="mt-2 text-xl font-semibold tabular-nums text-zinc-950">
+        {value}
+      </p>
+      <p className="mt-1 text-[11px] leading-4 text-zinc-500">{detail}</p>
+    </div>
+  );
+}
+
+function ActionFinding({
+  icon: Icon,
+  eyebrow,
+  title,
+  description,
+  action,
+  color,
+}: {
+  icon: LucideIcon;
+  eyebrow: string;
+  title: string;
+  description: string;
+  action: string;
+  color: string;
+}) {
+  return (
+    <div className="rounded-lg border border-zinc-200 p-3">
+      <div className="flex items-start gap-3">
+        <span
+          className="grid size-7 shrink-0 place-items-center rounded-md"
+          style={{ color, backgroundColor: `${color}12` }}
+        >
+          <Icon className="size-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+            {eyebrow}
+          </p>
+          <p className="mt-1 text-xs font-semibold text-zinc-900">{title}</p>
+          <p className="mt-1 text-[11px] leading-4 text-zinc-500">
+            {description}
+          </p>
+          <button
+            type="button"
+            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-700 hover:text-zinc-950"
+          >
+            {action}
+            <ChevronRight className="size-3" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DarkMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-white p-3">
+      <p className="text-[10px] text-zinc-500">{label}</p>
+      <p className="mt-1 text-sm font-semibold tabular-nums text-zinc-950">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function ConnectionRow({ label, status }: { label: string; status: string }) {
+  const connected = status === "Connected";
+  return (
+    <div className="flex items-center justify-between gap-3 text-[11px]">
+      <span className="text-zinc-700">{label}</span>
+      <span className={connected ? "text-emerald-700" : "text-zinc-500"}>
+        {status}
+      </span>
+    </div>
+  );
+}
+
+function MemberRecommendation({
+  icon: Icon,
+  title,
+  value,
+  description,
+  color,
+}: {
+  icon: LucideIcon;
+  title: string;
+  value: string;
+  description: string;
+  color: string;
+}) {
+  return (
+    <div className="rounded-lg border border-zinc-200 p-4">
+      <span
+        className="grid size-8 place-items-center rounded-lg"
+        style={{ color, backgroundColor: `${color}12` }}
+      >
+        <Icon className="size-4" />
+      </span>
+      <p className="mt-3 text-xs font-medium text-zinc-500">{title}</p>
+      <p className="mt-1 truncate text-sm font-semibold text-zinc-950">
+        {value}
+      </p>
+      <p className="mt-1 text-[11px] leading-4 text-zinc-500">{description}</p>
+    </div>
+  );
+}
+
+function PlatformOpportunity({
+  icon: Icon,
+  label,
+  value,
+  description,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  description: string;
+}) {
+  return (
+    <div className="rounded-lg border border-zinc-200 p-3">
+      <div className="flex items-center gap-2">
+        <span className="grid size-7 place-items-center rounded-md bg-zinc-100 text-zinc-500">
+          <Icon className="size-3.5" />
+        </span>
+        <p className="text-[10px] font-medium text-zinc-500">{label}</p>
+      </div>
+      <p className="mt-3 truncate text-sm font-semibold text-zinc-950">
+        {value}
+      </p>
+      <p className="mt-1 text-[11px] leading-4 text-zinc-500">{description}</p>
+    </div>
+  );
+}
+
+function IllustrativeFooter({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 border-t border-zinc-200 bg-zinc-50 px-5 py-3 text-[11px] leading-4 text-zinc-500">
+      <Lightbulb className="mt-0.5 size-3 shrink-0" />
+      {children}
+    </div>
   );
 }
 
@@ -2759,6 +4286,140 @@ function GraphState({
       </div>
     </div>
   );
+}
+
+type MerchantPerformanceRow = {
+  merchant: Merchant;
+  customers: number;
+  transactionCount: number;
+  volume: number;
+};
+
+type MemberProfile = {
+  participant: PaygraphParticipant;
+  transactions: Transaction[];
+  merchantIds: Set<string>;
+  volume: number;
+};
+
+function pickRandomConnectedParticipant(
+  options: MemberGraphOption[],
+  excludedId?: string | null,
+) {
+  if (!options.length) return null;
+  const minimumDegree = Math.max(2, (options[0]?.merchantCount ?? 2) - 1);
+  const connectedPool = options
+    .filter(
+      (option) =>
+        option.merchantCount >= minimumDegree &&
+        option.participant.id !== excludedId,
+    )
+    .slice(0, 24);
+  const pool = connectedPool.length ? connectedPool : options;
+  return pool[Math.floor(Math.random() * pool.length)]?.participant.id ?? null;
+}
+
+function getMerchantPerformance(
+  transactions: Transaction[],
+  merchants: Merchant[],
+): MerchantPerformanceRow[] {
+  const transactionsByMerchant = groupBy(
+    transactions,
+    (transaction) => transaction.merchantId,
+  );
+
+  return merchants
+    .map((merchant) => {
+      const merchantTransactions =
+        transactionsByMerchant.get(merchant.id) ?? [];
+      return {
+        merchant,
+        customers: new Set(
+          merchantTransactions.map((transaction) => transaction.cardholderId),
+        ).size,
+        transactionCount: merchantTransactions.length,
+        volume: merchantTransactions.reduce(
+          (sum, transaction) => sum + transaction.amount,
+          0,
+        ),
+      };
+    })
+    .filter((row) => row.transactionCount > 0)
+    .sort(
+      (left, right) =>
+        right.volume - left.volume ||
+        right.transactionCount - left.transactionCount,
+    );
+}
+
+function getMemberProfiles(
+  transactions: Transaction[],
+  participants: PaygraphParticipant[],
+  merchants: Merchant[],
+): MemberProfile[] {
+  const merchantIds = new Set(merchants.map((merchant) => merchant.id));
+  const transactionsByCardholder = groupBy(
+    transactions,
+    (transaction) => transaction.cardholderId,
+  );
+
+  return participants
+    .map((participant) => {
+      const memberTransactions = (
+        transactionsByCardholder.get(participant.id) ?? []
+      ).filter((transaction) => merchantIds.has(transaction.merchantId));
+      return {
+        participant,
+        transactions: memberTransactions,
+        merchantIds: new Set(
+          memberTransactions.map((transaction) => transaction.merchantId),
+        ),
+        volume: memberTransactions.reduce(
+          (sum, transaction) => sum + transaction.amount,
+          0,
+        ),
+      };
+    })
+    .filter((profile) => profile.transactions.length > 0)
+    .sort((left, right) => right.volume - left.volume);
+}
+
+function estimateAttentionCohort(transactions: Transaction[]) {
+  if (!transactions.length) return 0;
+  const latestTimestamp = Math.max(
+    ...transactions.map((transaction) =>
+      new Date(`${transaction.createdAt}T00:00:00Z`).getTime(),
+    ),
+  );
+  const threshold = latestTimestamp - 10 * 24 * 60 * 60 * 1000;
+  const latestByCardholder = new Map<string, number>();
+  transactions.forEach((transaction) => {
+    const timestamp = new Date(
+      `${transaction.createdAt}T00:00:00Z`,
+    ).getTime();
+    latestByCardholder.set(
+      transaction.cardholderId,
+      Math.max(latestByCardholder.get(transaction.cardholderId) ?? 0, timestamp),
+    );
+  });
+  const observedCount = [...latestByCardholder.values()].filter(
+    (timestamp) => timestamp < threshold,
+  ).length;
+  return Math.max(
+    observedCount,
+    Math.max(1, Math.round(latestByCardholder.size * 0.08)),
+  );
+}
+
+function groupBy<T>(items: T[], getKey: (item: T) => string) {
+  const groups = new Map<string, T[]>();
+  items.forEach((item) => {
+    const key = getKey(item);
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  });
+  return groups;
 }
 
 function countBy<T>(items: T[], getKey: (item: T) => string) {
