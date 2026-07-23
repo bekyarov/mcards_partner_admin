@@ -1,4 +1,4 @@
-# ADR 0004: Keep Distributor-Owned Records Independent of Current Partner
+# ADR 0004: Keep Distributor-Owned Records Independent of Current Agency
 
 - Status: Accepted
 - Date: July 16, 2026
@@ -6,20 +6,20 @@
 
 ## Context
 
-Copying the current Partner ID onto every Distributor-owned record would require mass updates during a transfer and could rewrite historical meaning.
+Copying the current Agency ID onto every Distributor-owned record would require mass updates during a transfer and could rewrite historical meaning.
 
 ## Decision
 
-Distributor-owned mutable state stores only the stable Distributor organization ID. Partner-owned state stores the Partner ID. Historical facts store immutable Distributor ID, attributed Partner ID, and occurrence time where Partner reporting requires attribution.
+Distributor-owned mutable state stores only the stable Distributor organization ID. Agency-owned state stores the Agency ID. Historical facts store immutable Distributor ID, attributed Agency ID, and occurrence time where Agency reporting requires attribution.
 
 ## Alternatives considered
 
-- Copy current `partner_id` to every tenant row.
-- Resolve all historical Partner attribution from the current relationship.
+- Copy current `agency_id` to every tenant row.
+- Resolve all historical Agency attribution from the current relationship.
 
 ## Consequences
 
 - Transfers do not rewrite Distributor-owned tables.
 - Current and historical access require explicit relationship/history policies.
-- Earlier site/domain schemas containing copied Partner ownership must be revised.
+- Earlier site/domain schemas containing copied Agency ownership must be revised.
 

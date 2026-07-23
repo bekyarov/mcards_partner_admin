@@ -2,16 +2,8 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { AUTH_ENABLED } from '@/lib/auth/config';
 
-// Allowed origins for CORS (mCards domains + own app)
+// Allowed browser origins. mCards credentials and sessions are never accepted here.
 const ALLOWED_ORIGINS = [
-  // mCards UAT
-  'https://uat-us.mcards.com',
-  'https://portal-uat-us.mcards.com',
-  'https://fm-uat.mcards.com',
-  // mCards production
-  'https://mcards.com',
-  'https://fm.mcards.com',
-  // Local development
   'http://localhost:3000',
 ];
 
@@ -102,50 +94,10 @@ export async function proxy(request: NextRequest) {
   if (!portal) return NextResponse.next();
   if (!AUTH_ENABLED) return continueToCanonicalRoute(request, canonicalPath);
 
-  // --- mCards SSO for page routes ---
-  const authHeader = request.headers.get('authorization');
-  const hasMCardsToken = authHeader?.startsWith('Bearer ');
-
   // Check if user already has a session
   const sessionCookie = request.cookies.get('mcards_app.session_token')
     ?? request.cookies.get('__Secure-mcards_app.session_token');
   const hasSession = Boolean(sessionCookie?.value);
-
-  // If mCards token is present and no session exists, trigger SSO
-  if (hasMCardsToken && !hasSession) {
-    const token = authHeader!.slice(7);
-
-    const baseUrl = request.nextUrl.origin;
-    const ssoUrl = new URL('/api/auth/mcards-sso/callback', baseUrl);
-
-    try {
-      const ssoResponse = await fetch(ssoUrl.toString(), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': authHeader!,
-        },
-        body: JSON.stringify({ token }),
-      });
-
-      if (ssoResponse.ok) {
-        const setCookieHeaders = ssoResponse.headers.getSetCookie();
-        const response = continueToCanonicalRoute(request, canonicalPath);
-
-        for (const cookie of setCookieHeaders) {
-          response.headers.append('Set-Cookie', cookie);
-        }
-
-        return response;
-      } else {
-        console.error('[mCards SSO] Failed:', {
-          status: ssoResponse.status,
-        });
-      }
-    } catch (error) {
-      console.error('[mCards SSO] Error:', error);
-    }
-  }
 
   // Send each protected surface back to its matching full-screen auth flow.
   if (!hasSession) {

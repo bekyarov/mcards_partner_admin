@@ -4,7 +4,7 @@
 
 - Status: Proposed implementation specification
 - Created: 2026-07-15 16:29:09 EEST
-- Scope: Partner and Distributor public-site builder
+- Scope: Agency and Distributor public-site builder
 - Primary focus: Distributor site pages, structured sections, branding, custom content, drafts, preview, and publishing
 - Intended audience: Product, UX, front-end, back-end, platform, QA, and security engineering
 
@@ -16,13 +16,13 @@ The current builder UX is product-design input only. Its hardcoded data structur
 
 The primary Distributor-site use case is:
 
-1. A Partner provisions a Distributor.
+1. A Agency provisions a Distributor.
 2. The system creates a Distributor site from an applicable preset.
 3. The Distributor customizes its logo, colors, typography, images, and permitted content.
 4. Structured sections can display either editorial content or approved operational data such as card details, benefits, offers, and campaigns.
 5. Changes autosave to a private working draft.
 6. The Distributor previews the complete draft safely.
-7. The draft is validated and either published directly or submitted for Partner approval.
+7. The draft is validated and either published directly or submitted for Agency approval.
 8. Publishing creates an immutable site version and atomically makes it public.
 9. Previous published versions remain available for audit and rollback.
 
@@ -39,7 +39,7 @@ Published versions control public output
 
 ## 2. Goals
 
-- Provide one builder engine for Partner and Distributor sites.
+- Provide one builder engine for Agency and Distributor sites.
 - Give each site type its own page presets, section catalog, rules, and publishing policy.
 - Support Distributor-specific branding without duplicating rendering implementations.
 - Support custom Distributor copy, imagery, navigation, metadata, and structured content.
@@ -49,7 +49,7 @@ Published versions control public output
 - Maintain a private autosaved draft independently of public content.
 - Render secure draft previews without exposing unpublished content.
 - Publish immutable, reproducible site-version snapshots.
-- Support direct publishing and Partner-moderated publishing.
+- Support direct publishing and Agency-moderated publishing.
 - Preserve previous versions and permit controlled rollback.
 - Provide stable public URLs, safe slug management, and future custom-domain support.
 - Make authorization, tenant ownership, validation, publishing, and audit behavior explicit.
@@ -91,7 +91,7 @@ The public site must never render directly from an in-progress mutable draft. It
 
 ### 4.5 Tenant boundaries are structural
 
-Every site, draft, asset, domain, publication, and content entry must be scoped to its Partner and, for Distributor sites, its Distributor.
+Every site, draft, asset, domain, publication, and content entry must be scoped to its Agency and, for Distributor sites, its Distributor.
 
 ### 4.6 Presets initialize; they do not retain ownership
 
@@ -101,9 +101,9 @@ Applying a preset creates concrete pages and section instances. Updating the pre
 
 ```text
 mCards Platform
-└── Partner
-    ├── Partner public site
-    ├── Partner builder policy
+└── Agency
+    ├── Agency public site
+    ├── Agency builder policy
     ├── Presets and governed content
     └── Distributors
         └── Distributor
@@ -156,7 +156,7 @@ A published version is an immutable snapshot of the validated site document plus
 ## 7. Site types
 
 ```ts
-type SiteType = "partner" | "distributor";
+type SiteType = "agency" | "distributor";
 ```
 
 The builder engine is shared, but each site type has an explicit capability profile:
@@ -220,7 +220,7 @@ Applying a preset must:
 2. Generate stable UUIDs for pages and section instances.
 3. Materialize preset content as editable site content.
 4. Record preset key and version as provenance.
-5. Apply Partner-governed fields using inheritance metadata.
+5. Apply Agency-governed fields using inheritance metadata.
 6. Validate the resulting site document.
 7. Save it as the first working draft.
 8. Audit the operation.
@@ -563,7 +563,7 @@ Operational records are not edited through the site builder. The builder selects
 ### 12.4 Governed content
 
 - Legal disclosures.
-- Partner or network attribution.
+- Agency or network attribution.
 - Mandatory support information.
 - Required eligibility language.
 - Regulated claims and terms.
@@ -677,9 +677,9 @@ type FieldOwnership =
 - Changing a field from inherited to overridden requires no upstream mutation.
 - Resetting an override restores the latest approved inherited value.
 
-### 15.3 Partner updates
+### 15.3 Agency updates
 
-When Partner-governed defaults change:
+When Agency-governed defaults change:
 
 1. Calculate affected site drafts.
 2. Identify inherited, overridden, and locked fields.
@@ -714,7 +714,7 @@ Supported initial binding types:
 
 Binding resolution must:
 
-- Enforce Partner and Distributor scope server-side.
+- Enforce Agency and Distributor scope server-side.
 - Return only public-safe fields.
 - Exclude drafts and inactive operational records.
 - Have deterministic ordering.
@@ -919,7 +919,7 @@ Do not move the pointer backward without creating an audit-visible publication e
 
 ```ts
 type PublishingPolicy = {
-  mode: "direct" | "partner_approval";
+  mode: "direct" | "agency_approval";
   requireApprovalFor: Array<
     "all_changes" | "branding" | "legal" | "forms" | "navigation" | "domains"
   >;
@@ -1075,7 +1075,7 @@ Internal navigation must be generated relative to the current public origin so i
 
 ### 26.2 Slug uniqueness
 
-If the public platform path is globally flat, Distributor slugs must be globally unique. If nested under a Partner, enforce uniqueness within the Partner. Do not leave this implicit in application logic; express it through a database constraint.
+If the public platform path is globally flat, Distributor slugs must be globally unique. If nested under an Agency, enforce uniqueness within the Agency. Do not leave this implicit in application logic; express it through a database constraint.
 
 ### 26.3 Aliases
 
@@ -1131,7 +1131,7 @@ Publishing invalidates the site pointer and relevant metadata/path caches. Immut
 
 ```text
 id                         uuid primary key
-partner_id                 uuid not null
+agency_id                 uuid not null
 distributor_id             uuid null
 site_type                  varchar not null
 slug                       varchar not null
@@ -1147,8 +1147,8 @@ updated_at                 timestamp not null
 
 Constraints:
 
-- Partner site has no Distributor ID.
-- Distributor site has a Distributor belonging to the same Partner.
+- Agency site has no Distributor ID.
+- Distributor site has a Distributor belonging to the same Agency.
 - At most one primary public site of a given type per tenant in the first release.
 - Slug uniqueness follows the chosen platform URL structure.
 
@@ -1292,7 +1292,7 @@ Recommended permissions:
 - `site.domain.manage`.
 - `site.asset.manage`.
 
-Every authorization check includes the actor, Partner scope, optional Distributor scope, resource state, and requested operation. A site ID from the browser is never proof of access.
+Every authorization check includes the actor, Agency scope, optional Distributor scope, resource state, and requested operation. A site ID from the browser is never proof of access.
 
 ## 32. Audit and observability
 
@@ -1453,9 +1453,9 @@ Test every supported section variant across:
 ### Phase 4: Functional data and governance
 
 - Add card, benefit, offer, campaign, eligibility, and metrics bindings.
-- Add Partner-governed content and theme inheritance.
+- Add Agency-governed content and theme inheritance.
 - Add required legal and attribution policies.
-- Add optional Partner approval workflow.
+- Add optional Agency approval workflow.
 
 ### Phase 5: URLs and production hardening
 
@@ -1487,11 +1487,11 @@ Test every supported section variant across:
 
 1. Which Distributor pages are mandatory in the first preset?
 2. Which exact section types and variants are included in the first release?
-3. Which content fields are Partner-locked, inherited, or Distributor-owned?
-4. Does the initial release use direct publishing, Partner approval, or configurable policy?
+3. Which content fields are Agency-locked, inherited, or Distributor-owned?
+4. Does the initial release use direct publishing, Agency approval, or configurable policy?
 5. Are offers and campaigns dynamically resolved or snapshotted when publishing?
 6. What platform public URL establishes Distributor slug uniqueness?
-7. May Distributors change their public slug, or only Partner administrators?
+7. May Distributors change their public slug, or only Agency administrators?
 8. Which font catalog and asset limits are supported?
 9. Which accessibility issues block publishing versus produce warnings?
 10. How long must historical section renderer versions remain supported?
@@ -1503,7 +1503,7 @@ Test every supported section variant across:
 - Use controlled page types and no arbitrary functional pages.
 - Include Hero, Program Introduction, Card Showcase, Benefits Grid, How It Works, Eligibility, Rewards/Perks, Statistics, FAQ, Signup Form, CTA Banner, Rich Content, Contact Information, and Legal Disclosure.
 - Use direct publishing for trusted Distributor administrators while retaining a policy model capable of approval.
-- Lock legal disclosures and network attribution; inherit selected Partner tokens; allow Distributor overrides for brand identity and editorial content.
+- Lock legal disclosures and network attribution; inherit selected Agency tokens; allow Distributor overrides for brand identity and editorial content.
 - Snapshot editorial content and branding; dynamically resolve only explicitly public, published operational bindings.
 - Use one mutable server draft with optimistic concurrency.
 - Use immutable published versions and rollback-by-republication.
@@ -1526,7 +1526,7 @@ Publish command
 Immutable published version
     │ rendered by
     ▼
-Public Partner or Distributor site
+Public Agency or Distributor site
 ```
 
 This boundary provides safe drafts, predictable publishing, reproducible public output, extensible presets, structured section functionality, Distributor-specific branding, and future support for moderation and custom domains without coupling the production system to the current hardcoded prototype.

@@ -1,19 +1,16 @@
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import * as schema from '@/lib/db/schema';
-import { mCardsSSOPlugin } from './auth/mcards-sso';
+import { sendAuthEmail } from './auth/email';
 
 export const auth = betterAuth({
   trustedOrigins: [
-    // mCards UAT
-    'https://uat-us.mcards.com',
-    'https://portal-uat-us.mcards.com',
-    'https://fm-uat.mcards.com',
-    // mCards production
-    'https://mcards.com',
-    'https://fm.mcards.com',
-  ],
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.BETTER_AUTH_URL,
+  ].filter((origin): origin is string => Boolean(origin)),
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: {
@@ -27,33 +24,22 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: false,
     sendResetPassword: async ({ user, url }) => {
-      const webhookUrl = process.env.AUTH_EMAIL_WEBHOOK_URL;
-
-      if (!webhookUrl) {
-        if (process.env.NODE_ENV !== 'production') {
-          console.info(`[auth] Password reset for ${user.email}: ${url}`);
-          return;
-        }
-        throw new Error('AUTH_EMAIL_WEBHOOK_URL is not configured');
-      }
-
-      const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(process.env.AUTH_EMAIL_WEBHOOK_TOKEN
-            ? { Authorization: `Bearer ${process.env.AUTH_EMAIL_WEBHOOK_TOKEN}` }
-            : {}),
-        },
-        body: JSON.stringify({
-          template: 'password-reset',
-          to: user.email,
-          name: user.name,
-          resetUrl: url,
-        }),
+      await sendAuthEmail({
+        template: 'password-reset',
+        to: user.email,
+        name: user.name,
+        actionUrl: url,
       });
-
-      if (!response.ok) throw new Error('Password reset email delivery failed');
+    },
+  },
+  emailVerification: {
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendAuthEmail({
+        template: 'email-verification',
+        to: user.email,
+        name: user.name,
+        actionUrl: url,
+      });
     },
   },
   session: {
@@ -72,7 +58,25 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [mCardsSSOPlugin()],
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          const identity = await db
+            .select({ status: schema.users.identityStatus })
+            .from(schema.users)
+            .where(eq(schema.users.id, session.userId))
+            .limit(1);
+          if (identity[0]?.status !== 'active') {
+            throw APIError.from('FORBIDDEN', {
+              code: 'IDENTITY_NOT_ACTIVE',
+              message: 'This account is not active.',
+            });
+          }
+        },
+      },
+    },
+  },
   advanced: {
     cookiePrefix: 'mcards_app',
     database: {

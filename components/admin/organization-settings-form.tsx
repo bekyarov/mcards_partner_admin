@@ -12,12 +12,17 @@ export function OrganizationSettingsForm({ model }: { model: OrganizationSetting
   const router = useRouter();
   const [form, setForm] = useState({
     name: model.name,
+    slug: model.slug ?? '',
     timeZone: model.timeZone,
     defaultCurrency: model.defaultCurrency,
     legalName: model.legalName ?? '',
     supportEmail: model.supportEmail ?? '',
     billingEmail: model.billingEmail ?? '',
     vertical: model.vertical ?? '',
+    contactEmail: model.contactEmail ?? '',
+    contactPhone: model.contactPhone ?? '',
+    websiteUrl: model.websiteUrl ?? '',
+    brandColor: model.brandColor ?? '',
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -57,6 +62,10 @@ export function OrganizationSettingsForm({ model }: { model: OrganizationSetting
           <Input disabled={!model.canUpdate} id="organization-name" onChange={(event) => field('name', event.target.value)} required value={form.name} />
         </div>
         <div className="grid gap-2">
+          <Label htmlFor="organization-slug">URL slug</Label>
+          <Input disabled={!model.canUpdate} id="organization-slug" onChange={(event) => field('slug', event.target.value.toLowerCase())} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required value={form.slug} />
+        </div>
+        <div className="grid gap-2">
           <Label htmlFor="organization-timezone">Time zone</Label>
           <Input disabled={!model.canUpdate} id="organization-timezone" onChange={(event) => field('timeZone', event.target.value)} required value={form.timeZone} />
         </div>
@@ -80,10 +89,13 @@ export function OrganizationSettingsForm({ model }: { model: OrganizationSetting
             </div>
           </>
         ) : (
-          <div className="grid gap-2">
-            <Label htmlFor="organization-vertical">Vertical</Label>
-            <Input disabled={!model.canUpdate} id="organization-vertical" onChange={(event) => field('vertical', event.target.value)} value={form.vertical} />
-          </div>
+          <>
+            <div className="grid gap-2"><Label htmlFor="organization-vertical">Vertical</Label><Input disabled={!model.canUpdate} id="organization-vertical" onChange={(event) => field('vertical', event.target.value)} value={form.vertical} /></div>
+            <div className="grid gap-2"><Label htmlFor="organization-contact-email">Contact email</Label><Input disabled={!model.canUpdate} id="organization-contact-email" onChange={(event) => field('contactEmail', event.target.value)} type="email" value={form.contactEmail} /></div>
+            <div className="grid gap-2"><Label htmlFor="organization-contact-phone">Contact phone</Label><Input disabled={!model.canUpdate} id="organization-contact-phone" onChange={(event) => field('contactPhone', event.target.value)} value={form.contactPhone} /></div>
+            <div className="grid gap-2"><Label htmlFor="organization-website">Website</Label><Input disabled={!model.canUpdate} id="organization-website" onChange={(event) => field('websiteUrl', event.target.value)} type="url" value={form.websiteUrl} /></div>
+            <div className="grid gap-2"><Label htmlFor="organization-brand-color">Brand color</Label><Input disabled={!model.canUpdate} id="organization-brand-color" onChange={(event) => field('brandColor', event.target.value.toUpperCase())} pattern="#[0-9A-Fa-f]{6}" placeholder="#122E42" value={form.brandColor} /></div>
+          </>
         )}
       </div>
       {model.canUpdate ? (

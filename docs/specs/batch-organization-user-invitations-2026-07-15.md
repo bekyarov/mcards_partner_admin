@@ -28,20 +28,20 @@ This specification builds on:
 
 ## Supported administrators
 
-### Partner administrators
+### Agency administrators
 
-An authorized partner member may invite users into the selected partner and assign:
+An authorized agency member may invite users into the selected agency and assign:
 
-- A partner role they are allowed to grant.
-- Partner-only access, all currently governed distributors, or selected distributors.
+- An agency role they are allowed to grant.
+- Agency-only access, all currently governed distributors, or selected distributors.
 
-`partner_owner` is always scoped to all currently governed distributors and cannot be restricted. Granting owner access should require owner-level permission and stronger confirmation.
+`agency_owner` is always scoped to all currently governed distributors and cannot be restricted. Granting owner access should require owner-level permission and stronger confirmation.
 
 ### Distributor administrators
 
 An authorized distributor member may invite users directly into the selected distributor and assign a distributor role they are allowed to grant.
 
-There is no distributor selector because the selected organization is already the complete scope. This direct membership remains attached to the distributor if its governing partner changes.
+There is no distributor selector because the selected organization is already the complete scope. This direct membership remains attached to the distributor if its governing agency changes.
 
 ## Entry points
 
@@ -136,8 +136,8 @@ Example:
 
 ```csv
 email,role,distributor_scope,distributor_slugs,message
-aria@example.com,partner_operator,selected_distributors,harbor-coffee;northside-academy,
-lena@example.com,partner_analyst,all_governed,,Welcome to the reporting team
+aria@example.com,agency_operator,selected_distributors,harbor-coffee;northside-academy,
+lena@example.com,agency_analyst,all_governed,,Welcome to the reporting team
 noah@example.com,,, ,
 ```
 
@@ -149,16 +149,16 @@ The administrator can continue when at least one syntactically valid, unique ema
 
 Defaults apply to every recipient unless a CSV value or later row override replaces them.
 
-### Partner invitation defaults
+### Agency invitation defaults
 
 ```text
 Organization role
-[ Partner operator                         ▾ ]
+[ Agency operator                         ▾ ]
 
 Distributor access
 ( ) All currently governed distributors
 (•) Selected distributors
-( ) Partner organization only
+( ) Agency organization only
 
 Selected distributors
 [ Search distributors                     ]
@@ -176,7 +176,7 @@ Personal message (optional)
 Show an effective-access summary directly below the settings:
 
 ```text
-Partner operator in mCards Partner Network
+Agency operator in mCards Agency Network
 Inherited access to 2 selected distributors.
 ```
 
@@ -186,7 +186,7 @@ Show role, expiry, and message. Replace distributor-scope controls with a short 
 
 ```text
 Direct membership in Harbor Coffee
-Access remains with this distributor through a partner transfer.
+Access remains with this distributor through an agency transfer.
 ```
 
 ### Permission-aware role selection
@@ -195,7 +195,7 @@ Only show roles the current administrator can grant. The backend must enforce th
 
 Sensitive role behavior:
 
-- `partner_owner` is not available to ordinary partner admins.
+- `agency_owner` is not available to ordinary agency admins.
 - When available, selecting it forces `all_governed` and disables scope choices.
 - High-privilege roles are visually labeled and repeated in the final confirmation.
 - An administrator may not grant a role or scope broader than their own effective authority unless an explicit policy permits it.
@@ -229,9 +229,9 @@ Desktop columns:
 
 | Recipient | Role | Distributor access | Status | Actions |
 |---|---|---|---|---|
-| Aria Santos / aria@example.com | Partner operator | 2 selected | Ready | Edit, remove |
-| lena@example.com | Partner analyst | All governed | Pending invitation | Resolve |
-| Noah Williams / noah@example.com | Partner operator | Partner only | Existing member | View access |
+| Aria Santos / aria@example.com | Agency operator | 2 selected | Ready | Edit, remove |
+| lena@example.com | Agency analyst | All governed | Pending invitation | Resolve |
+| Noah Williams / noah@example.com | Agency operator | Agency only | Existing member | View access |
 
 Mobile should use expandable recipient cards rather than compressing the table.
 
@@ -245,7 +245,7 @@ Each preflight row has one status:
 - `existing_member`: an active membership already exists.
 - `invalid`: malformed or incomplete data.
 - `unauthorized`: inviter cannot grant the requested role or scope.
-- `relationship_invalid`: selected distributor is not currently governed by the partner.
+- `relationship_invalid`: selected distributor is not currently governed by the agency.
 - `duplicate_in_batch`: repeated normalized email.
 
 User-facing labels should be short—Ready, Existing member, Needs decision, Error—while details explain the exact reason.
@@ -291,20 +291,20 @@ Show a concise, immutable summary of the operation about to happen:
 ```text
 Send 43 invitations?
 
-Organization           mCards Partner Network
+Organization           mCards Agency Network
 New invitations        40
 Existing invites resent 3
 Skipped                 4
 Excluded with errors    3
 
 Roles
-Partner operator       35
-Partner analyst         8
+Agency operator       35
+Agency analyst         8
 
 Distributor scope
 All governed           10
 Selected               31
-Partner only            2
+Agency only            2
 ```
 
 If the batch contains privileged roles, show a warning naming the recipients and require explicit acknowledgment. For owner invitations, require re-authentication or an equivalent step-up mechanism when available.
@@ -416,7 +416,7 @@ invitation_scope_distributors
   distributor_organization_id
 ```
 
-When accepted, create the organization membership, attach the role template, and copy the invitation scope into membership access-scope records in one transaction. Revalidate that selected distributors are still governed by the partner at acceptance time. If relationships changed, either reject acceptance with a clear recovery path or omit invalid distributors according to an explicit product policy; do not silently grant access outside current governance.
+When accepted, create the organization membership, attach the role template, and copy the invitation scope into membership access-scope records in one transaction. Revalidate that selected distributors are still governed by the agency at acceptance time. If relationships changed, either reject acceptance with a clear recovery path or omit invalid distributors according to an explicit product policy; do not silently grant access outside current governance.
 
 ### Batch rows
 
@@ -462,7 +462,7 @@ Request:
 {
   "source": "paste",
   "defaults": {
-    "roleTemplateId": "partner_operator",
+    "roleTemplateId": "agency_operator",
     "accessScope": "selected_distributors",
     "distributorIds": ["dist_harbor", "dist_northside"],
     "expiresInDays": 7,
@@ -470,7 +470,7 @@ Request:
   },
   "rows": [
     { "clientRowId": "row_1", "email": "aria@example.com" },
-    { "clientRowId": "row_2", "email": "lena@example.com", "roleTemplateId": "partner_analyst" }
+    { "clientRowId": "row_2", "email": "lena@example.com", "roleTemplateId": "agency_analyst" }
   ]
 }
 ```
@@ -492,7 +492,7 @@ Response:
       "clientRowId": "row_1",
       "normalizedEmail": "aria@example.com",
       "status": "ready_new_user",
-      "effectiveRoleTemplateId": "partner_operator",
+      "effectiveRoleTemplateId": "agency_operator",
       "effectiveAccessScope": "selected_distributors",
       "effectiveDistributorIds": ["dist_harbor", "dist_northside"]
     },
@@ -564,11 +564,11 @@ Only retryable failed rows are eligible.
 Every preflight and submission must validate:
 
 1. The requester has an active membership in the selected organization.
-2. The requester has `partner.members.manage` or `distributor.members.manage` as appropriate.
+2. The requester has `agency.members.manage` or `distributor.members.manage` as appropriate.
 3. The requested role is valid for the organization type and assignable by the requester.
 4. The requester is allowed to grant the requested level of privilege.
 5. The access-scope type is valid for the organization type.
-6. Every selected distributor is currently governed by the partner.
+6. Every selected distributor is currently governed by the agency.
 7. The requester may assign every selected distributor.
 8. The email is valid and normalized.
 9. An active membership or pending invitation is handled using an explicit decision.
@@ -643,7 +643,7 @@ Email should clearly state:
 - Inviting organization.
 - Inviter name when appropriate.
 - Assigned role in user-friendly language.
-- Whether access is partner-only, all governed distributors, selected distributors, or direct distributor access.
+- Whether access is agency-only, all governed distributors, selected distributors, or direct distributor access.
 - Expiration time.
 - Secure claim link.
 - What to do if the invitation was unexpected.
@@ -708,13 +708,13 @@ Do not send raw email addresses to product analytics.
 
 ## Acceptance criteria for Phase 1
 
-1. A partner administrator can paste up to 200 emails, select a grantable role and distributor scope, preview effective access, review server validation, and submit valid rows.
-2. A distributor administrator can perform the same flow without partner distributor-scope controls.
+1. An agency administrator can paste up to 200 emails, select a grantable role and distributor scope, preview effective access, review server validation, and submit valid rows.
+2. A distributor administrator can perform the same flow without agency distributor-scope controls.
 3. Duplicate emails are normalized and reported.
 4. Existing memberships are skipped by default and never modified silently.
 5. Pending invitations require an explicit keep, resend, or replace decision.
-6. Partner owners are forced to all-currently-governed scope and can only be invited by an authorized actor.
-7. Selected distributors are validated against the partner’s current governance relationship during preflight, submission, and acceptance.
+6. Agency owners are forced to all-currently-governed scope and can only be invited by an authorized actor.
+7. Selected distributors are validated against the agency’s current governance relationship during preflight, submission, and acceptance.
 8. Submission is idempotent and does not create duplicate active invitations.
 9. Emails are queued through the outbox after database commit.
 10. Every row has a durable result and relevant audit events.
@@ -723,7 +723,7 @@ Do not send raw email addresses to product analytics.
 
 ## Decisions to confirm before backend implementation
 
-1. Whether ordinary partner admins may invite other partner admins or only operators and analysts.
+1. Whether ordinary agency admins may invite other agency admins or only operators and analysts.
 2. Whether invitation replacement revokes the old token immediately or requires a second confirmation.
 3. Whether selected distributor scope that becomes invalid before acceptance should block the entire invitation or accept only still-valid distributors with explicit user acknowledgment.
 4. Whether custom expiry is allowed or fixed by organization policy.
@@ -731,4 +731,4 @@ Do not send raw email addresses to product analytics.
 6. Whether recent batch results have a retention period separate from audit-event retention.
 7. Whether the first release needs CSV, or whether paste plus review provides sufficient operational value.
 
-Recommended defaults are: partner admins may grant up to `partner_admin` but not `partner_owner`; replacement revokes the old token atomically; invalid selected scope blocks acceptance and directs the inviter to correct and resend; expiry is organization-policy controlled; Phase 1 uses one shared message; batch results retain for at least one year while audit retention follows the platform policy; and the first release starts with paste plus review before adding CSV.
+Recommended defaults are: agency admins may grant up to `agency_admin` but not `agency_owner`; replacement revokes the old token atomically; invalid selected scope blocks acceptance and directs the inviter to correct and resend; expiry is organization-policy controlled; Phase 1 uses one shared message; batch results retain for at least one year while audit retention follows the platform policy; and the first release starts with paste plus review before adding CSV.

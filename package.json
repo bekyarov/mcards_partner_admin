@@ -12,8 +12,12 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed:authorization": "node --import tsx db/seeds/run-authorization-catalog.ts",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "docs:flow:build": "node scripts/build-static-doc-flow-viewer.mjs",
+    "docs:api:render": "node scripts/render-mcards-api-requirements-html.mjs",
+    "docs:build": "npm run docs:flow:build && npm run docs:api:render"
   },
   "dependencies": {
     "@ai-sdk/gateway": "^3.0.15",
@@ -22,6 +26,7 @@
     "@supabase/supabase-js": "^2.91.0",
     "@tanstack/react-query": "^5.90.19",
     "@types/qrcode": "^1.5.6",
+    "@xyflow/react": "^12.11.2",
     "ai": "^6.0.37",
     "better-auth": "1.6.23",
     "class-variance-authority": "^0.7.1",
@@ -50,6 +55,7 @@
     "@types/react-dom": "^19",
     "dotenv": "^17.2.3",
     "drizzle-kit": "^0.31.10",
+    "esbuild": "^0.28.1",
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
     "tailwindcss": "^4.1.18",

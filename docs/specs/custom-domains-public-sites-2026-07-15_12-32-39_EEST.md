@@ -1,22 +1,22 @@
-# Custom domains for partner and distributor public sites
+# Custom domains for agency and distributor public sites
 
 ## Status
 
 - Draft implementation specification
 - Created: 2026-07-15
-- Scope: public sites produced by the Partner and Distributor site builders
+- Scope: public sites produced by the Agency and Distributor site builders
 - Assumed hosting provider: Vercel
 
 ## Summary
 
-Partners and distributors should be able to publish their site-builder websites on a branded hostname such as:
+Agencies and distributors should be able to publish their site-builder websites on a branded hostname such as:
 
 ```text
-cards.partner.com
+cards.agency.com
 rewards.distributor.com
 ```
 
-The feature will use one Next.js deployment. DNS directs the branded hostname to the deployment, and the application resolves the incoming hostname to the correct partner or distributor and renders that tenant's published site version.
+The feature will use one Next.js deployment. DNS directs the branded hostname to the deployment, and the application resolves the incoming hostname to the correct agency or distributor and renders that tenant's published site version.
 
 Custom domains apply only to public, published websites. Partner Admin, Distributor Admin, site-builder previews, authentication, API administration, and cardholder application routes remain on the canonical platform domain.
 
@@ -33,7 +33,7 @@ The application must never invent or hardcode provider DNS values. Vercel remain
 
 ## Goals
 
-- Serve Partner public sites on verified Partner-owned custom domains.
+- Serve Agency public sites on verified Agency-owned custom domains.
 - Serve Distributor public sites on verified Distributor-owned custom domains.
 - Keep a single application deployment and a single site-rendering implementation.
 - Automate provider registration, DNS instructions, verification, TLS provisioning status, activation, and removal.
@@ -58,13 +58,13 @@ The application must never invent or hardcode provider DNS values. Vercel remain
 The current public routes are path-based:
 
 ```text
-/networks/sign-up                    Partner public site
-/networks/sign-up/onboarding         Partner onboarding flow
+/networks/sign-up                    Agency public site
+/networks/sign-up/onboarding         Agency onboarding flow
 /networks/[distributor]              Distributor public site
 /networks/[distributor]/sign-up      Distributor signup flow
 ```
 
-The site builder already distinguishes `partner` and `distributor` site types. The production implementation should persist Partner, Distributor, Site, Site Version, and Domain records rather than resolve public websites from TypeScript fixtures or browser local storage.
+The site builder already distinguishes `agency` and `distributor` site types. The production implementation should persist Agency, Distributor, Site, Site Version, and Domain records rather than resolve public websites from TypeScript fixtures or browser local storage.
 
 The current prototype service also creates a local prototype distributor for unknown slugs. This behavior must not participate in production domain resolution. An unknown hostname or unknown production slug must result in a not-found response.
 
@@ -72,8 +72,8 @@ The current prototype service also creates a local prototype distributor for unk
 
 - **Canonical platform domain:** The domain hosting the administration application, for example `app.mcards.com`.
 - **Platform site URL:** A public site URL under a domain controlled by the platform.
-- **Default tenant domain:** A platform- or Partner-managed subdomain issued automatically to a tenant.
-- **Custom domain:** A hostname owned by a Partner or Distributor, such as `cards.customer.com`.
+- **Default tenant domain:** A platform- or Agency-managed subdomain issued automatically to a tenant.
+- **Custom domain:** A hostname owned by an Agency or Distributor, such as `cards.customer.com`.
 - **Apex domain:** A registrable root hostname such as `customer.com`.
 - **Subdomain:** A hostname below an apex, such as `cards.customer.com`.
 - **Published site version:** The immutable content snapshot currently visible to the public.
@@ -94,7 +94,7 @@ Example:
 
 ```text
 Platform URL:          app.mcards.com/sites/distributor/nova-market
-Default tenant domain: nova.cards.partner.com
+Default tenant domain: nova.cards.agency.com
 Custom domain:         rewards.novamarket.com
 Primary domain:        rewards.novamarket.com
 ```
@@ -107,7 +107,7 @@ Offer two clear options:
 
 ```text
 Instant branded address
-nova.cards.partner.com
+nova.cards.agency.com
 No DNS changes required
 
 Your own domain
@@ -115,7 +115,7 @@ rewards.novamarket.com
 Requires one DNS change
 ```
 
-Default tenant domains should use a wildcard domain already controlled by the platform or Partner. Fully custom customer domains require the owner to add the DNS records provided during onboarding.
+Default tenant domains should use a wildcard domain already controlled by the platform or Agency. Fully custom customer domains require the owner to add the DNS records provided during onboarding.
 
 ### Public URL behavior
 
@@ -152,7 +152,7 @@ Vercel terminates TLS and forwards the request to this project
 The request still contains Host: cards.customer.com
                     │
                     ▼
-The application resolves the host to a Partner or Distributor site
+The application resolves the host to an Agency or Distributor site
                     │
                     ▼
 The published site version renders the /about page
@@ -195,20 +195,20 @@ A later release can offer a `Connect DNS provider` action. After explicit author
 
 This work should remain separate from the initial Vercel domain-provider integration.
 
-### Delegated Partner subdomains
+### Delegated Agency subdomains
 
-Partners that want automatic Distributor addresses can delegate or point a wildcard domain once:
+Agencies that want automatic Distributor addresses can delegate or point a wildcard domain once:
 
 ```text
-*.cards.partner.com → the platform deployment
+*.cards.agency.com → the platform deployment
 ```
 
 The application can then issue addresses without per-Distributor DNS changes:
 
 ```text
-nova.cards.partner.com
-lumen.cards.partner.com
-river-city.cards.partner.com
+nova.cards.agency.com
+lumen.cards.agency.com
+river-city.cards.agency.com
 ```
 
 A wildcard DNS record only directs traffic to the platform. It does not authorize arbitrary subdomains. The application must still serve content only for hostnames explicitly assigned to an active Distributor.
@@ -219,9 +219,9 @@ A wildcard DNS record only directs traffic to the platform. It does not authoriz
 
 ```text
 id                       uuid primary key
-partner_id               uuid not null
+agency_id               uuid not null
 distributor_id           uuid null
-site_type                partner | distributor
+site_type                agency | distributor
 slug                     varchar not null
 draft_version_id         uuid null
 published_version_id     uuid null
@@ -231,8 +231,8 @@ updated_at               timestamp not null
 
 Constraints:
 
-- A Partner site has no `distributor_id`.
-- A Distributor site has a `distributor_id` belonging to `partner_id`.
+- A Agency site has no `distributor_id`.
+- A Distributor site has a `distributor_id` belonging to `agency_id`.
 - A tenant has at most one site of each supported public site type.
 
 ### `site_versions`
@@ -255,7 +255,7 @@ Site versions are immutable after publication. Publishing updates `sites.publish
 id                       uuid primary key
 hostname                 varchar not null unique
 site_id                  uuid not null
-partner_id               uuid not null
+agency_id               uuid not null
 distributor_id           uuid null
 domain_kind              platform | default_subdomain | custom
 status                   pending | awaiting_dns | verifying | active | failed | disabled
@@ -280,9 +280,9 @@ Required constraints:
 
 - `hostname` is globally unique after normalization.
 - Only one primary active domain is allowed per site.
-- `partner_id` and `distributor_id` must match the referenced site.
-- A Partner site domain must not have a Distributor owner.
-- A Distributor domain must reference a Distributor belonging to the same Partner.
+- `agency_id` and `distributor_id` must match the referenced site.
+- A Agency site domain must not have a Distributor owner.
+- A Distributor domain must reference a Distributor belonging to the same Agency.
 - Disabled domains remain reserved for a cooldown period before another tenant can claim them.
 
 ### `domain_events`
@@ -320,9 +320,9 @@ The UI may accept a pasted URL for convenience, but the server must extract and 
 
 ## Authorization
 
-- A Partner owner or appropriately privileged Partner administrator can manage the Partner site's domains.
+- A Agency owner or appropriately privileged Agency administrator can manage the Agency site's domains.
 - A Distributor owner or appropriately privileged Distributor administrator can request and manage that Distributor site's domains.
-- A Partner may require approval before a Distributor custom domain is registered or activated.
+- A Agency may require approval before a Distributor custom domain is registered or activated.
 - Platform support may inspect domain status but should not change tenant domain ownership without an audited elevation path.
 - Every mutation must verify the membership and resource scope on the server.
 
@@ -463,7 +463,7 @@ Mutation endpoints must be idempotent where possible and rate limited to avoid p
 The canonical database is the source of truth. Runtime routing should use a low-latency cache containing only active mappings:
 
 ```text
-hostname → site type, site ID, Partner ID, Distributor ID, primary hostname
+hostname → site type, site ID, Agency ID, Distributor ID, primary hostname
 ```
 
 Cache entries are written only after activation and removed immediately on disablement. Database changes and provider calls must not be performed on every page request.
@@ -499,13 +499,13 @@ Suggested structure:
 ```text
 app/
   _sites/
-    partner/[siteId]/[[...path]]/page.tsx
+    agency/[siteId]/[[...path]]/page.tsx
     distributor/[siteId]/[[...path]]/page.tsx
 ```
 
 If Next.js route naming or exposure makes `_sites` unsuitable, use another reserved internal prefix. Direct access to internal routes on the canonical host should return not found unless an explicit internal preview capability is present.
 
-Partner and Distributor renderers may share a generic published-site renderer, but tenant lookup and supported page definitions should remain explicit.
+Agency and Distributor renderers may share a generic published-site renderer, but tenant lookup and supported page definitions should remain explicit.
 
 ### Unknown hosts
 
@@ -535,13 +535,13 @@ Because the proxy rewrites a hostname to a stable internal site identifier, the 
 
 ## Builder user experience
 
-Both Partner and Distributor site builders should contain a `Domains` or `Publish and domains` panel.
+Both Agency and Distributor site builders should contain a `Domains` or `Publish and domains` panel.
 
 ### Empty state
 
 ```text
 Your site is currently available at:
-nova.cards.partner.com
+nova.cards.agency.com
 
 [Connect your own domain]
 ```
@@ -636,7 +636,7 @@ For each published site:
 ### Tenant isolation
 
 - Resolve an exact active hostname; do not infer a slug from hostname text.
-- Confirm the domain record and site share the same Partner and Distributor scope.
+- Confirm the domain record and site share the same Agency and Distributor scope.
 - Treat all incoming `Host` and forwarded-host values as untrusted until validated against deployment and application rules.
 - Trust proxy headers only when the hosting platform is known to overwrite and sanitize them.
 - Never accept a site ID from the browser as proof of hostname ownership.
@@ -705,7 +705,7 @@ Structured logs should include the domain record ID and site ID, but provider ac
 - Primary domain selection.
 - Public URL generation.
 - Alias redirect construction with path/query preservation.
-- Authorization for Partner and Distributor scopes.
+- Authorization for Agency and Distributor scopes.
 
 ### Integration tests
 
@@ -721,7 +721,7 @@ Structured logs should include the domain record ID and site ID, but provider ac
 
 ### Routing tests
 
-- Partner hostname renders only the assigned Partner's published site.
+- Agency hostname renders only the assigned Agency's published site.
 - Distributor hostname renders only the assigned Distributor's published site.
 - Unknown hostname returns a generic 404.
 - Pending and disabled domains do not render content.
@@ -736,15 +736,15 @@ Structured logs should include the domain record ID and site ID, but provider ac
 - Publish a new site version and observe updated public content.
 - Change the primary domain and verify redirects and metadata.
 - Disconnect a domain and verify that routing stops immediately.
-- Confirm that Partner and Distributor builders expose identical lifecycle behavior with correct tenant authorization.
+- Confirm that Agency and Distributor builders expose identical lifecycle behavior with correct tenant authorization.
 
-Local development can use hostnames such as `partner.localhost` and `nova.localhost`, or a configurable local host map, without calling Vercel.
+Local development can use hostnames such as `agency.localhost` and `nova.localhost`, or a configurable local host map, without calling Vercel.
 
 ## Rollout plan
 
 ### Phase 1: Published-site foundation
 
-- Persist Partner and Distributor sites.
+- Persist Agency and Distributor sites.
 - Persist immutable site versions and published pointers.
 - Create dedicated public-site renderers.
 - Remove prototype fallback behavior from production tenant resolution.
@@ -754,7 +754,7 @@ Local development can use hostnames such as `partner.localhost` and `nova.localh
 - Add the domain data model.
 - Add exact hostname resolution and internal rewrites.
 - Configure a platform wildcard domain.
-- Automatically assign default Partner and Distributor subdomains.
+- Automatically assign default Agency and Distributor subdomains.
 - Add primary-domain URL generation and cache invalidation.
 
 ### Phase 3: Guided custom domains
@@ -778,11 +778,11 @@ Local development can use hostnames such as `partner.localhost` and `nova.localh
 
 - Evaluate demand for DNS-provider integrations.
 - Add explicitly authorized provider connections one provider at a time.
-- Consider delegated Partner DNS zones for high-volume Distributor provisioning.
+- Consider delegated Agency DNS zones for high-volume Distributor provisioning.
 
 ## Acceptance criteria
 
-- A permitted Partner user can connect a hostname to the Partner's published public site.
+- A permitted Agency user can connect a hostname to the Agency's published public site.
 - A permitted Distributor user can connect a hostname to the Distributor's published public site.
 - The application obtains DNS instructions from Vercel and does not hardcode them.
 - A customer can complete setup by making the displayed DNS change and clicking `Check again`, without support intervention.
@@ -811,7 +811,7 @@ Local development can use hostnames such as `partner.localhost` and `nova.localh
 ## Open product and infrastructure decisions
 
 - What canonical platform domain and wildcard domain will be used in production?
-- Can Distributors activate custom domains directly, or must a Partner approve them?
+- Can Distributors activate custom domains directly, or must an Agency approve them?
 - Will the first UI support one custom domain or multiple aliases per site?
 - Should the platform URL redirect immediately after a custom domain becomes primary?
 - How long should disabled hostname tombstones be retained?

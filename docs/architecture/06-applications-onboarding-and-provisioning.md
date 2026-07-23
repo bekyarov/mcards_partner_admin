@@ -7,11 +7,11 @@
 
 ## Purpose
 
-Define the first complete production slice from an anonymous Distributor application through Partner review, Distributor provisioning, owner invitation, and launch readiness.
+Define the first complete production slice from an anonymous Distributor application through Agency review, Distributor provisioning, owner invitation, and launch readiness.
 
 ## Established decisions
 
-- Applications are Partner-owned records and remain with the originating Partner after a later Distributor transfer.
+- Applications are Agency-owned records and remain with the originating Agency after a later Distributor transfer.
 - Application and Distributor lifecycle changes use explicit state transitions.
 - Approving an application is one idempotent database transaction that records approval, creates the Distributor and governance relationship, establishes baseline entitlement grants/configuration roots, creates the owner invitation, writes audit events, and queues external work.
 - External provisioning and email delivery occur after commit through the outbox.

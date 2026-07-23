@@ -6,8 +6,8 @@ The central hierarchy should be:
 
 ```text
 mCards Platform
-└── Partner
-    ├── Partner users and applications
+└── Agency
+    ├── Agency users and applications
     └── Distributor programs
         ├── Distributor team
         ├── Brand, site, app, card, and entitlements
@@ -22,7 +22,7 @@ This closely matches the product already represented by the UI. Microservices wo
 
 The codebase contains a fairly complete product prototype:
 
-- Partner administration across distributors, applications, moderation, analytics, transactions, users, settings, and landing pages.
+- Agency administration across distributors, applications, moderation, analytics, transactions, users, settings, and landing pages.
 - Distributor administration for members, card design, app configuration, features, campaigns, perks, messaging, activity, analytics, and team access.
 - Public B2B application and distributor onboarding.
 - Distributor-owner invitations.
@@ -42,7 +42,7 @@ Next.js pages / API routes
           │
           ▼
 Authentication + RequestContext
-(user, partner, distributor, memberships)
+(user, agency, distributor, memberships)
           │
           ▼
 Policy engine
@@ -53,7 +53,7 @@ Application services
 (commands, queries, transactions)
           │
           ├── Identity & access
-          ├── Partner management
+          ├── Agency management
           ├── Distributor onboarding
           ├── Program configuration
           ├── Cardholders
@@ -76,7 +76,7 @@ Suggested internal structure:
 ```text
 lib/modules/
   identity/
-  partners/
+  agencies/
   distributors/
   onboarding/
   program-config/
@@ -97,7 +97,7 @@ lib/db/
   repositories/
 
 app/api/v1/
-  partners/
+  agencies/
   distributors/
   public/
   cardholder/
@@ -110,7 +110,7 @@ React components should call route handlers or server-side application services.
 
 Use PostgreSQL for:
 
-- Partners and distributors.
+- Agencies and distributors.
 - Memberships, roles, invitations, and access policy.
 - Applications and onboarding state.
 - Draft and published brand, card, site, and app configuration.
@@ -133,14 +133,14 @@ The first production schema should include:
 
 - `users`, `accounts`, `sessions`
 - `platform_memberships`
-- `partners`
-- `partner_memberships`
+- `agencies`
+- `agency_memberships`
 - `distributors`
 - `distributor_memberships`
 - `applications`
 - `invitations`
 - `feature_catalog`
-- `partner_entitlements`
+- `agency_entitlements`
 - `distributor_features`
 - `card_products`, `card_product_versions`
 - `sites`, `site_versions`
@@ -159,11 +159,11 @@ The first production schema should include:
 
 Important modeling choices:
 
-- Rename the current `Network` concept to `Partner`; reserve “network” for product language.
-- A `user.role` column must not determine tenant access. One user may administer Partner A, operate Distributor B, and be a cardholder in Distributor C.
-- Store roles on memberships, with `partner_id` or `distributor_id`.
-- Put `partner_id` on all tenant-owned records and `distributor_id` on distributor-owned records.
-- Use database constraints to ensure a distributor-scoped record belongs to the same partner.
+- Rename the current `Network` concept to `Agency`; reserve “network” for product language.
+- A `user.role` column must not determine tenant access. One user may administer Agency A, operate Distributor B, and be a cardholder in Distributor C.
+- Store roles on memberships, with `agency_id` or `distributor_id`.
+- Put `agency_id` on all tenant-owned records and `distributor_id` on distributor-owned records.
+- Use database constraints to ensure a distributor-scoped record belongs to the same agency.
 - Separate a person/cardholder from their `enrollment` in a distributor program.
 - Version publishable configuration rather than overwriting it. Keep one draft and one published version pointer.
 - Store invitation tokens hashed, expiring, single-use, and revocable.
@@ -175,15 +175,15 @@ Roles should be permission templates attached to a scope, not global user types.
 
 ### Platform roles
 
-- `platform_admin`: manages every partner, integration, entitlement, and support operation.
+- `platform_admin`: manages every agency, integration, entitlement, and support operation.
 - `platform_support`: tenant-wide read and diagnostics; no ordinary content publishing, user-role changes, or balance mutations. Any temporary elevation should be time-limited and audited.
 
-### Partner roles
+### Agency roles
 
-- `partner_owner`: full partner control, billing/security settings, admins, distributors, and entitlements.
-- `partner_admin`: full operational control except ownership transfer and the most sensitive integration/security settings.
-- `partner_operator`: applications, distributor onboarding, invitations, moderation, and operational member support.
-- `partner_analyst`: analytics, transactions, exports, and audit history; read-only elsewhere.
+- `agency_owner`: full agency control, billing/security settings, admins, distributors, and entitlements.
+- `agency_admin`: full operational control except ownership transfer and the most sensitive integration/security settings.
+- `agency_operator`: applications, distributor onboarding, invitations, moderation, and operational member support.
+- `agency_analyst`: analytics, transactions, exports, and audit history; read-only elsewhere.
 
 ### Distributor roles
 
@@ -204,10 +204,10 @@ Roles should be permission templates attached to a scope, not global user types.
 Use granular permissions such as:
 
 ```text
-partner.read
-partner.update
-partner.members.manage
-partner.integrations.manage
+agency.read
+agency.update
+agency.members.manage
+agency.integrations.manage
 
 application.create
 application.read
@@ -256,10 +256,10 @@ audit.read
 
 Key boundaries:
 
-- Only platform/partner roles grant entitlements; distributors may enable only entitled features.
-- Publishing can require partner moderation while draft editing remains distributor-controlled.
+- Only platform/agency roles grant entitlements; distributors may enable only entitled features.
+- Publishing can require agency moderation while draft editing remains distributor-controlled.
 - `message.send`, `cardholder.export`, `balance.adjust`, role changes, suspension, and publishing should always produce audit events.
-- Partner admins may access their distributors, but never another partner.
+- Agency admins may access their distributors, but never another agency.
 - Distributor roles are limited to assigned distributors.
 - Cardholders may access only records connected to their own enrollment.
 
@@ -322,18 +322,18 @@ Before connecting the prototype UI to real customer data:
 
 5. Remove full JWT-claim logging from [mcards-sso.ts](/Users/miroslavbekyarov/Dev/mcards_partner_admin/lib/auth/mcards-sso.ts:88). Enforce accepted issuer and audience instead of merely warning about an unknown issuer.
 
-6. Replace global role checks with membership-based policies. The current database role list has no partner/distributor scope in [auth.ts](/Users/miroslavbekyarov/Dev/mcards_partner_admin/lib/db/schema/auth.ts:7).
+6. Replace global role checks with membership-based policies. The current database role list has no agency/distributor scope in [auth.ts](/Users/miroslavbekyarov/Dev/mcards_partner_admin/lib/db/schema/auth.ts:7).
 
 7. Add Zod validation, rate limits, duplicate protection, CSRF/origin protection where appropriate, request IDs, and structured audit logging.
 
 ## Implementation order
 
 1. **Security foundation:** close upstream token exposure, protect APIs, introduce request context and deny-by-default authorization.
-2. **Tenancy and IAM:** partners, distributors, memberships, invitations, scoped role templates.
+2. **Tenancy and IAM:** agencies, distributors, memberships, invitations, scoped role templates.
 3. **Replace fixtures:** persist applications, distributor setup, brand/card/app/site drafts, features, and audit records.
 4. **Publishing and moderation:** versioned drafts, approval policies, published projections.
 5. **mCards integration:** external mappings, read synchronization, webhooks/reconciliation, outbox-based publishing.
 6. **Operations:** cardholders, enrollments, campaigns, perks, messages, exports.
 7. **Analytics:** append-only transaction mirror, aggregate tables/materialized views, scheduled refreshes.
 
-The best first production slice is: partner/distributor memberships → application approval → distributor creation → secure owner invitation → authenticated distributor dashboard. That slice establishes the tenancy and authorization foundation everything else depends on.
+The best first production slice is: agency/distributor memberships → application approval → distributor creation → secure owner invitation → authenticated distributor dashboard. That slice establishes the tenancy and authorization foundation everything else depends on.

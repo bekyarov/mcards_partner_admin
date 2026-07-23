@@ -1,4 +1,4 @@
-These scenarios change one important part of the design: a distributor should be an independent organization associated with a partner through a time-bound relationship—not a permanently nested record owned by one partner.
+These scenarios change one important part of the design: a distributor should be an independent organization associated with an agency through a time-bound relationship—not a permanently nested record owned by one agency.
 
 ## Revised organization model
 
@@ -7,7 +7,7 @@ Use a unified organization model:
 ```text
 organizations
   id
-  type: partner | distributor
+  type: agency | distributor
   name
   slug
   status
@@ -21,19 +21,19 @@ organization_relationships
   status
 ```
 
-Partner-specific and distributor-specific data can live in extension tables:
+Agency-specific and distributor-specific data can live in extension tables:
 
 ```text
-partner_profiles
+agency_profiles
   organization_id
 
 distributor_profiles
   organization_id
-  current_partner_id   // optional optimized pointer
+  current_agency_id   // optional optimized pointer
   distributor_type
 ```
 
-This gives every partner and distributor a stable identity. Moving a distributor changes its active `governs` relationship; it does not recreate the distributor or change its ID.
+This gives every agency and distributor a stable identity. Moving a distributor changes its active `governs` relationship; it does not recreate the distributor or change its ID.
 
 ## Multi-organization users
 
@@ -57,8 +57,8 @@ A single user could therefore have:
 
 ```text
 User: Maria
-├── Partner A        → partner_admin
-├── Partner B        → partner_analyst
+├── Agency A        → agency_admin
+├── Agency B        → agency_analyst
 ├── Distributor X    → distributor_owner
 ├── Distributor Y    → distributor_marketer
 └── Distributor Z    → distributor_analyst
@@ -68,8 +68,8 @@ Important behavior:
 
 - Users have one identity and one login.
 - Memberships are independent.
-- A user can have direct memberships in any number of partners or distributors.
-- Partner roles may grant inherited access to currently governed distributors.
+- A user can have direct memberships in any number of agencies or distributors.
+- Agency roles may grant inherited access to currently governed distributors.
 - Direct distributor membership remains valid when the distributor moves.
 - A role is always evaluated in the selected organization context.
 - Sessions should contain identity, not a single authoritative role.
@@ -84,7 +84,7 @@ Login
   → optionally remember last selected organization per user
 ```
 
-The current partner/distributor switchers should be driven by these memberships rather than fixtures or local storage.
+The current agency/distributor switchers should be driven by these memberships rather than fixtures or local storage.
 
 ## Direct versus inherited access
 
@@ -102,18 +102,18 @@ This access follows the distributor during a transfer.
 
 ### Inherited access
 
-The user is a partner administrator and the partner currently governs the distributor.
+The user is an agency administrator and the agency currently governs the distributor.
 
 ```text
-Partner A → partner_admin
-Partner A governs Distributor X
+Agency A → agency_admin
+Agency A governs Distributor X
 Therefore user can administer Distributor X
 ```
 
-When Distributor X moves to Partner B:
+When Distributor X moves to Agency B:
 
-- Partner A’s inherited access ends.
-- Partner B’s inherited access begins.
+- Agency A’s inherited access ends.
+- Agency B’s inherited access begins.
 - Direct Distributor X memberships remain.
 - No user accounts need to be copied or recreated.
 
@@ -135,20 +135,20 @@ Audit records can then distinguish:
 
 ```text
 Maria published the card
-Access: inherited partner_admin through Partner A
+Access: inherited agency_admin through Agency A
 Target: Distributor X
 ```
 
 ## Distributor transfer workflow
 
-A transfer should be an explicit workflow, not a direct update to `partner_id`.
+A transfer should be an explicit workflow, not a direct update to `agency_id`.
 
 ```text
 distributor_transfers
   id
   distributor_id
-  source_partner_id
-  target_partner_id
+  source_agency_id
+  target_agency_id
   status
   requested_by
   requested_at
@@ -185,7 +185,7 @@ At execution time:
 2. Confirm there is no other active transfer.
 3. Close the source relationship with `valid_until`.
 4. Create the target relationship with `valid_from`.
-5. Update the optimized `current_partner_id`, if retained.
+5. Update the optimized `current_agency_id`, if retained.
 6. Recalculate entitlements.
 7. Invalidate inherited authorization caches.
 8. Attribute pending operational work correctly.
@@ -194,28 +194,28 @@ At execution time:
 11. Commit.
 12. Perform external mCards work asynchronously.
 
-The database transaction must be idempotent so a retry cannot create two active partner relationships.
+The database transaction must be idempotent so a retry cannot create two active agency relationships.
 
 ## Ownership of records after a transfer
 
-The previous proposal to copy `partner_id` onto every distributor-owned table should be adjusted.
+The previous proposal to copy `agency_id` onto every distributor-owned table should be adjusted.
 
 Use these rules:
 
-### Partner-owned records
+### Agency-owned records
 
-Keep `partner_id` because they belong to the partner independently:
+Keep `agency_id` because they belong to the agency independently:
 
-- Partner applications.
-- Partner landing pages.
-- Partner members.
-- Partner-level feature entitlements.
-- Partner billing and integration settings.
-- Partner moderation policies.
+- Agency applications.
+- Agency landing pages.
+- Agency members.
+- Agency-level feature entitlements.
+- Agency billing and integration settings.
+- Agency moderation policies.
 
 ### Distributor-owned records
 
-Store only `distributor_id` and infer the current partner through the active relationship:
+Store only `distributor_id` and infer the current agency through the active relationship:
 
 - Card configuration.
 - Distributor site and app configuration.
@@ -232,7 +232,7 @@ Store both:
 
 ```text
 distributor_id
-attributed_partner_id
+attributed_agency_id
 occurred_at
 ```
 
@@ -245,16 +245,16 @@ This applies to:
 - Balance adjustments.
 - Integration events.
 
-`attributed_partner_id` is immutable and identifies which partner governed the distributor when the event occurred. Otherwise moving a distributor would silently rewrite historical partner analytics.
+`attributed_agency_id` is immutable and identifies which agency governed the distributor when the event occurred. Otherwise moving a distributor would silently rewrite historical agency analytics.
 
 ## Historical visibility
 
 A transfer needs an explicit history policy. A sensible default is:
 
-- Source partner keeps read-only access to activity generated during its governance period.
-- Source partner loses access to the distributor’s current operational configuration and new activity.
-- Target partner gets current operational access.
-- Target partner receives prior distributor history only if the transfer agreement permits it.
+- Source agency keeps read-only access to activity generated during its governance period.
+- Source agency loses access to the distributor’s current operational configuration and new activity.
+- Target agency gets current operational access.
+- Target agency receives prior distributor history only if the transfer agreement permits it.
 - Direct distributor members retain full distributor continuity.
 - Platform administrators retain audited access.
 
@@ -267,16 +267,16 @@ history_policy:
   effective_at: timestamp
 ```
 
-For sensitive member data, access should normally be based on current need rather than historical governance. For example, the source partner may retain aggregate financial reporting without continuing access to current cardholder PII.
+For sensitive member data, access should normally be based on current need rather than historical governance. For example, the source agency may retain aggregate financial reporting without continuing access to current cardholder PII.
 
 ## Entitlements during transfer
 
-Entitlements require reconciliation because they may originate from the partner contract.
+Entitlements require reconciliation because they may originate from the agency contract.
 
 Classify each entitlement:
 
 ```text
-source: platform | partner | distributor
+source: platform | agency | distributor
 transfer_behavior:
   retain
   revoke
@@ -288,17 +288,17 @@ During transfer:
 
 - Platform entitlements remain.
 - Distributor-purchased entitlements remain, subject to contract rules.
-- Source-partner entitlements end.
-- Target-partner entitlements are applied.
-- Features unavailable under the target partner should be disabled or marked `pending_resolution`, not silently deleted.
+- Source-agency entitlements end.
+- Target-agency entitlements are applied.
+- Features unavailable under the target agency should be disabled or marked `pending_resolution`, not silently deleted.
 - A preflight report should block the transfer if disabling a feature would break published functionality.
 
 Example:
 
 ```text
 White-label app
-Source Partner A: entitled
-Target Partner B: not entitled
+Source Agency A: entitled
+Target Agency B: not entitled
 
 Transfer status: blocked
 Resolution:
@@ -311,13 +311,13 @@ Resolution:
 
 Before approval, run a transfer preflight covering:
 
-- Target partner status and capacity.
+- Target agency status and capacity.
 - Conflicting distributor slug or external identifiers.
 - Feature and billing compatibility.
 - Pending moderation submissions.
 - Scheduled campaigns and messages.
 - In-progress exports or balance operations.
-- Pending partner-created invitations.
+- Pending agency-created invitations.
 - mCards connection compatibility.
 - Data residency or contractual restrictions.
 
@@ -325,9 +325,9 @@ During execution:
 
 - Pause mutable external synchronization briefly.
 - Drain or reassign queued jobs.
-- Cancel pending approvals owned by the source partner.
-- Re-submit unpublished content under the target partner’s moderation policy.
-- Notify distributor owners and both partner teams.
+- Cancel pending approvals owned by the source agency.
+- Re-submit unpublished content under the target agency’s moderation policy.
+- Notify distributor owners and both agency teams.
 
 ## Revised route context
 
@@ -344,25 +344,25 @@ A more explicit future API can use stable UUIDs:
 /api/v1/distributors/{distributorId}
 ```
 
-The server resolves the current relationship. A distributor URL should not change merely because the parent partner changes.
+The server resolves the current relationship. A distributor URL should not change merely because the parent agency changes.
 
-Partner-specific views remain scoped:
+Agency-specific views remain scoped:
 
 ```text
-/api/v1/partners/{partnerId}/distributors
+/api/v1/agencies/{partnerId}/distributors
 ```
 
-That endpoint returns distributors governed by the partner at the requested time.
+That endpoint returns distributors governed by the agency at the requested time.
 
 ## Revised invariants
 
 The database should enforce:
 
-- A distributor has at most one active governing partner.
+- A distributor has at most one active governing agency.
 - A user has at most one active membership record per organization.
 - A membership may have multiple compatible role templates if required.
 - Direct distributor memberships do not depend on the governing relationship.
-- Inherited access requires both an active partner membership and active governance relationship.
+- Inherited access requires both an active agency membership and active governance relationship.
 - Completed transfers cannot be edited.
 - Historical event attribution cannot be changed.
 - Organization deletion is archival, not cascading deletion.

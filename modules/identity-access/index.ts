@@ -117,11 +117,17 @@ export {
   hasPlatformPermission,
   withAuthorizedPlatformRequest,
 } from './application/platform-authorization';
+export {
+  IdentityManagementError,
+  loadPlatformUserManagement,
+  updateUserIdentity,
+} from './application/platform-user-management';
 
 export {
   InvitationConflictError,
   issueInvitation,
 } from './application/invitations/issue-invitation';
+export { provisionOwnerInvitation } from './application/invitations/provision-owner-invitation';
 export type {
   IssueInvitationInput,
   IssueInvitationResult,

@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#17112d">
+  <title>Partner Admin Scope, Roadmap, and mCards API Requirements</title>
+  <meta name="description" content="Four-version Partner Admin roadmap: Amber foundation, Lyra dashboards, Mensa controls, and Norma public onboarding.">
+  <style>
+
+    :root {
+      color-scheme: light;
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --surface-soft: #f4f4f5;
+      --sidebar: #f8faf9;
+      --ink: #09090b;
+      --muted: #71717a;
+      --line: #e4e4e7;
+      --line-strong: #d4d4d8;
+      --brand: #18181b;
+      --brand-strong: #09090b;
+      --brand-soft: #f4f4f5;
+      --green: #15803d;
+      --amber: #b45309;
+      --shadow: 0 1px 2px rgb(24 24 27 / .06), 0 8px 24px rgb(24 24 27 / .04);
+      --shadow-sm: 0 1px 3px rgb(0 0 0 / .10), 0 1px 2px -1px rgb(0 0 0 / .10);
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; line-height: 1.65; }
+    a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    button { font: inherit; }
+    .reading-progress { position: fixed; inset: 0 0 auto; z-index: 100; height: 2px; background: var(--brand); transform: scaleX(0); transform-origin: left; }
+    .icon-button, .text-button { height: 36px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: var(--surface); cursor: pointer; box-shadow: var(--shadow-sm); transition: border-color .15s, background .15s; }
+    .icon-button { width: 36px; display: grid; place-items: center; }
+    .text-button { display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; text-decoration: none; font-size: 12px; font-weight: 600; }
+    .icon-button:hover, .text-button:hover { border-color: #a1a1aa; background: var(--surface-soft); }
+    .menu-button { display: none; }
+    .page-shell { width: 100%; display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; padding: 18px 12px 22px; border-right: 1px solid var(--line); background: var(--sidebar); scrollbar-color: #a1a1aa #f4f4f5; scrollbar-width: thin; }
+    .sidebar-brand { margin-bottom: 14px; padding: 8px 10px 16px; border-bottom: 1px solid var(--line); }
+    .sidebar-wordmark { color: #111827; font-size: 24px; font-weight: 780; letter-spacing: -.055em; line-height: 1; }
+    .sidebar-brand strong { display: block; margin-top: 16px; font-size: 16px; font-weight: 650; }
+    .sidebar-brand span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .sidebar-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0 2px 20px; }
+    .sidebar-actions .text-button { justify-content: center; min-width: 0; padding: 0 8px; font-size: 11px; }
+    .sidebar-actions .print-action { border-color: #18181b; background: #18181b; color: #fafafa; }
+    .sidebar-actions .print-action:hover { background: #27272a; }
+    .toc-eyebrow { margin: 0 0 9px 10px; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; }
+    .toc { display: grid; gap: 2px; }
+    .toc-link { position: relative; display: block; padding: 7px 10px; border: 1px solid transparent; border-radius: 6px; color: rgb(24 24 27 / .75); text-decoration: none; font-size: 12px; font-weight: 500; line-height: 1.4; transition: color .15s, background .15s, box-shadow .15s; }
+    .toc-link:hover { color: var(--ink); background: #ffffff; box-shadow: 0 1px 2px rgb(24 24 27 / .06); }
+    .toc-link.active { border-color: var(--line); color: var(--ink); background: #ffffff; box-shadow: var(--shadow-sm); font-weight: 600; }
+    .toc-link.active::before { display: none; }
+    .toc-level-3 { padding-left: 22px; font-size: 11px; }
+    .sidebar-note { margin: 20px 2px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #ffffff; color: var(--muted); box-shadow: 0 1px 2px rgb(24 24 27 / .04); font-size: 11px; line-height: 1.55; }
+    .document { min-width: 0; width: 100%; max-width: 1160px; margin: 0 auto; padding: 32px; }
+    .cover { position: relative; overflow: hidden; padding: 32px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); background: #ffffff; box-shadow: var(--shadow); }
+    .cover::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: #18181b; }
+    .cover::after { content: "Agency network command center"; position: absolute; right: 26px; top: 26px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--sidebar); color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+    .cover-content { position: relative; z-index: 1; max-width: 820px; }
+    .cover-kicker { display: inline-flex; align-items: center; margin-bottom: 22px; padding: 5px 8px; border-radius: 5px; background: #18181b; color: #fafafa; font-size: 10px; font-weight: 650; letter-spacing: .10em; text-transform: uppercase; }
+    .cover h1 { max-width: 760px; margin: 0; font-size: clamp(34px, 5vw, 50px); font-weight: 650; line-height: 1.05; letter-spacing: -.035em; }
+    .cover p { max-width: 760px; margin: 18px 0 0; color: var(--muted); font-size: 15px; line-height: 1.65; }
+    .cover-meta { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); }
+    .cover-meta span { padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--sidebar); color: #52525b; font-size: 10px; font-weight: 600; }
+    .doc-section { margin-top: 24px; padding: clamp(22px, 3vw, 34px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+    .doc-section > h2:first-child { margin-top: 0; }
+    h2, h3, h4 { position: relative; color: var(--ink); line-height: 1.25; }
+    h2 { margin: 8px 0 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); font-size: clamp(25px, 3vw, 31px); font-weight: 650; letter-spacing: -.025em; }
+    h3 { margin: 36px 0 14px; font-size: clamp(20px, 2vw, 23px); font-weight: 650; letter-spacing: -.015em; }
+    h4 { margin: 28px 0 11px; font-size: 15px; font-weight: 650; letter-spacing: 0; }
+    .heading-link { margin-left: 8px; color: var(--line-strong); opacity: 0; text-decoration: none; font-size: .72em; transition: opacity .15s, color .15s; }
+    h2:hover .heading-link, h3:hover .heading-link, h4:hover .heading-link, .heading-link:focus { opacity: 1; color: var(--muted); }
+    p { margin: 0 0 17px; }
+    strong { color: var(--ink); }
+    ul, ol { margin: 15px 0 22px; padding-left: 24px; }
+    li { margin: 7px 0; padding-left: 4px; }
+    li::marker { color: #71717a; font-weight: 700; }
+    code { padding: .14em .38em; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-soft); color: #27272a; font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: .88em; }
+    .code-block { position: relative; overflow: hidden; margin: 20px 0 26px; border: 1px solid #27272a; border-radius: 8px; background: #18181b; box-shadow: var(--shadow-sm); }
+    .code-label { padding: 8px 13px; border-bottom: 1px solid #3f3f46; color: #a1a1aa; font: 650 9px/1 ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+    pre { margin: 0; overflow: auto; padding: 18px; color: #f4f4f5; font: 12px/1.7 "SFMono-Regular", Consolas, monospace; }
+    pre code { padding: 0; border: 0; background: transparent; color: inherit; font-size: inherit; }
+    .callout { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; margin: 18px 0 26px; padding: 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--sidebar); }
+    .callout p { margin: 0; color: #3f3f46; }
+    .callout-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: #18181b; color: #fafafa; font-size: 12px; font-weight: 700; }
+    .table-wrap { overflow: auto; margin: 20px 0 28px; border: 1px solid var(--line); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 12px; line-height: 1.55; }
+    th { position: sticky; top: 0; z-index: 1; padding: 11px 13px; border-bottom: 1px solid var(--line); background: #fafafa; color: #52525b; text-align: left; font-size: 9px; font-weight: 650; letter-spacing: .10em; text-transform: uppercase; }
+    td { min-width: 145px; padding: 13px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #fafafa; }
+    td:first-child { color: var(--ink); font-weight: 600; }
+    .state-cell { min-width: 135px; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .state-cell::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--amber); }
+    .state-cell:has(> strong) { color: var(--ink); }
+    .doc-section[aria-labelledby="document-control"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; list-style: none; }
+    .doc-section[aria-labelledby="document-control"] li { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--sidebar); font-size: 12px; }
+    .footer { margin: 24px 0 0; padding: 22px 8px; color: var(--muted); text-align: center; font-size: 11px; }
+    .back-top { position: fixed; right: 20px; bottom: 20px; z-index: 25; width: 38px; height: 38px; border: 1px solid #18181b; border-radius: 6px; background: #18181b; color: #fafafa; box-shadow: var(--shadow-sm); cursor: pointer; opacity: 0; transform: translateY(8px); pointer-events: none; transition: .2s; }
+    .back-top.visible { opacity: 1; transform: none; pointer-events: auto; }
+    @media (max-width: 1040px) {
+      .page-shell { grid-template-columns: 1fr; }
+      .menu-button { display: grid; }
+      .menu-button { position: fixed; left: 12px; top: 12px; z-index: 46; background: #ffffff; }
+      .menu-button.open { left: min(272px, calc(88vw - 48px)); }
+      .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 45; width: min(320px, 88vw); height: 100vh; padding: 18px 14px 22px; border-right: 1px solid var(--line); background: var(--sidebar); box-shadow: 10px 0 30px rgb(24 24 27 / .10); transform: translateX(-102%); transition: transform .2s ease; }
+      .sidebar.open { transform: translateX(0); }
+      .document { padding: 24px; }
+    }
+    @media (max-width: 650px) {
+      .document { padding: 66px 10px 48px; }
+      .cover { padding: 24px 19px; }
+      .cover::after { display: none; }
+      .doc-section { margin-top: 14px; padding: 21px 17px; }
+      .doc-section[aria-labelledby="document-control"] ul { grid-template-columns: 1fr; }
+      table { font-size: 11px; }
+      td { min-width: 165px; }
+      .back-top { right: 12px; bottom: 12px; }
+    }
+    @media print {
+      :root { --bg: white; --surface: white; --surface-soft: #f7f6fa; --ink: #17141f; --muted: #5c5865; --line: #d9d5df; }
+      @page { size: A4; margin: 16mm; }
+      body { background: white; font-size: 10pt; }
+      .sidebar, .menu-button, .reading-progress, .back-top { display: none !important; }
+      .page-shell { display: block; width: auto; padding: 0; }
+      .cover { min-height: 230px; border-radius: 0; box-shadow: none; break-after: page; }
+      .doc-section { margin: 0 0 16px; padding: 0; border: 0; box-shadow: none; break-inside: auto; }
+      h2, h3, h4 { break-after: avoid; }
+      .table-wrap, .code-block, .callout { break-inside: avoid; }
+      .table-wrap { overflow: visible; }
+      table { font-size: 7.5pt; }
+      a { color: inherit; text-decoration: none; }
+      .heading-link { display: none; }
+    }
+  
+    .document { max-width: 1480px; }
+    .cover::after { content: "Amber → Norma roadmap"; }
+    .matrix-table { min-width: 1480px; }
+    .matrix-table th:nth-child(1) { width: 17%; }
+    .matrix-table th:nth-child(2) { width: 25%; }
+    .matrix-table th:nth-child(3) { width: 23%; }
+    .matrix-table th:nth-child(4) { width: 11%; }
+    .matrix-table th:nth-child(5) { width: 24%; }
+    .compact-table td { min-width: 180px; }
+    td.priority { min-width: 120px; font-size: 11px; font-weight: 650; }
+    td.priority::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
+    td.priority-p0::before { background: #dc2626; }
+    td.priority-p1::before { background: #d97706; }
+    td.priority-p2::before { background: #2563eb; }
+    td.status-cell { min-width: 135px; font-size: 11px; font-weight: 650; }
+    td.status-cell::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
+    td.status-use::before { background: #16a34a; }
+    td.status-constrained::before { background: #d97706; }
+    td.status-local::before { background: #2563eb; }
+    td.status-gap::before { background: #dc2626; }
+    td.scope-core::before { background: #16a34a; }
+    td.scope-guarded::before { background: #d97706; }
+    td.scope-beta::before { background: #7c3aed; }
+    td.scope-local::before { background: #2563eb; }
+    td.scope-optional::before { background: #64748b; }
+    td.scope-gap::before { background: #dc2626; }
+    .source-note { color: var(--muted); }
+    .mermaid-figure { margin: 22px 0 30px; }
+    .mermaid-frame { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fafafa; box-shadow: inset 0 1px 0 #fff; }
+    .mermaid-frame .mermaid { min-width: 1180px; margin: 0; padding: 24px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: center; }
+    .mermaid-frame .mermaid svg { display: block; width: 100%; min-width: 1180px; height: auto; margin: 0 auto; }
+    .mermaid-figure figcaption { margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    @media print {
+      .matrix-table { min-width: 0; table-layout: fixed; }
+      .matrix-table th, .matrix-table td { width: auto !important; min-width: 0; overflow-wrap: anywhere; }
+      .mermaid-figure { break-inside: avoid; }
+      .mermaid-frame { overflow: visible; border: 0; }
+      .mermaid-frame .mermaid, .mermaid-frame .mermaid svg { min-width: 0; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="reading-progress" id="reading-progress"></div>
+  <button class="icon-button menu-button" id="menu-button" aria-label="Open contents" aria-expanded="false">☰</button>
+  <div class="page-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Document contents">
+      <div class="sidebar-brand">
+        <div class="sidebar-wordmark">mCards</div>
+        <strong>Constellation Roadmap</strong>
+        <span>Amber · Lyra · Mensa · Norma</span>
+      </div>
+      <div class="sidebar-actions" aria-label="Document actions">
+        <a class="text-button" href="mcards-api-and-data-requirements-2026-07-22.md" title="Open Markdown source">⌘ Markdown</a>
+        <button class="text-button print-action" onclick="window.print()" title="Print document">↗ Print</button>
+      </div>
+      <p class="toc-eyebrow">On this page</p>
+      <nav class="toc"><a class="toc-link toc-level-2" href="#document-status" data-target="document-status">Document status</a><a class="toc-link toc-level-2" href="#1-scope-decision" data-target="1-scope-decision">1. Scope decision</a><a class="toc-link toc-level-3" href="#1-1-product-promise" data-target="1-1-product-promise">1.1 Product promise</a><a class="toc-link toc-level-3" href="#1-2-scope-at-a-glance" data-target="1-2-scope-at-a-glance">1.2 Scope at a glance</a><a class="toc-link toc-level-3" href="#1-3-permanent-boundaries" data-target="1-3-permanent-boundaries">1.3 Permanent boundaries</a><a class="toc-link toc-level-2" href="#2-constellation-release-roadmap" data-target="2-constellation-release-roadmap">2. Constellation release roadmap</a><a class="toc-link toc-level-3" href="#v1-amber-core-platform-identity-organizations-and-governance" data-target="v1-amber-core-platform-identity-organizations-and-governance">V1 — Amber: Core platform, identity, organizations, and governance</a><a class="toc-link toc-level-3" href="#v2-lyra-distributor-data-dashboard-and-api-contracts" data-target="v2-lyra-distributor-data-dashboard-and-api-contracts">V2 — Lyra: Distributor data dashboard and API contracts</a><a class="toc-link toc-level-3" href="#v3-mensa-card-program-administration-and-experience-control" data-target="v3-mensa-card-program-administration-and-experience-control">V3 — Mensa: Card program administration and experience control</a><a class="toc-link toc-level-3" href="#v4-norma-public-experiences-onboarding-and-card-issuance" data-target="v4-norma-public-experiences-onboarding-and-card-issuance">V4 — Norma: Public experiences, onboarding, and card issuance</a><a class="toc-link toc-level-3" href="#2-1-cumulative-capability-map" data-target="2-1-cumulative-capability-map">2.1 Cumulative capability map</a><a class="toc-link toc-level-3" href="#2-2-version-dependency-rules" data-target="2-2-version-dependency-rules">2.2 Version dependency rules</a><a class="toc-link toc-level-2" href="#3-system-ownership-and-authentication-boundary" data-target="3-system-ownership-and-authentication-boundary">3. System ownership and authentication boundary</a><a class="toc-link toc-level-3" href="#3-1-manual-provisioning-and-mapping" data-target="3-1-manual-provisioning-and-mapping">3.1 Manual provisioning and mapping</a><a class="toc-link toc-level-3" href="#3-2-mapping-activation-flow" data-target="3-2-mapping-activation-flow">3.2 Mapping activation flow</a><a class="toc-link toc-level-3" href="#3-3-canonical-data-model" data-target="3-3-canonical-data-model">3.3 Canonical data model</a><a class="toc-link toc-level-2" href="#4-lyra-and-mensa-distributor-admin-surfaces-mapped-to-apis" data-target="4-lyra-and-mensa-distributor-admin-surfaces-mapped-to-apis">4. Lyra and Mensa Distributor Admin surfaces mapped to APIs</a><a class="toc-link toc-level-3" href="#4-1-lyra-launch-navigation" data-target="4-1-lyra-launch-navigation">4.1 Lyra launch navigation</a><a class="toc-link toc-level-3" href="#4-2-page-feature-and-endpoint-matrix" data-target="4-2-page-feature-and-endpoint-matrix">4.2 Page, feature, and endpoint matrix</a><a class="toc-link toc-level-2" href="#5-mensa-command-safety-and-feature-availability" data-target="5-mensa-command-safety-and-feature-availability">5. Mensa command safety and feature availability</a><a class="toc-link toc-level-3" href="#5-1-direct-issuance-conflict" data-target="5-1-direct-issuance-conflict">5.1 Direct issuance conflict</a><a class="toc-link toc-level-3" href="#5-2-balance-mutation-constraints" data-target="5-2-balance-mutation-constraints">5.2 Balance mutation constraints</a><a class="toc-link toc-level-2" href="#6-route-disposition-across-lyra-mensa-and-norma" data-target="6-route-disposition-across-lyra-mensa-and-norma">6. Route disposition across Lyra, Mensa, and Norma</a><a class="toc-link toc-level-2" href="#7-lyra-data-access-freshness-and-degraded-behavior" data-target="7-lyra-data-access-freshness-and-degraded-behavior">7. Lyra data access, freshness, and degraded behavior</a><a class="toc-link toc-level-3" href="#7-1-initial-read-through-model" data-target="7-1-initial-read-through-model">7.1 Initial read-through model</a><a class="toc-link toc-level-3" href="#7-2-limited-synchronization" data-target="7-2-limited-synchronization">7.2 Limited synchronization</a><a class="toc-link toc-level-3" href="#7-3-degraded-behavior" data-target="7-3-degraded-behavior">7.3 Degraded behavior</a><a class="toc-link toc-level-2" href="#8-delivery-slices-by-constellation-version" data-target="8-delivery-slices-by-constellation-version">8. Delivery slices by constellation version</a><a class="toc-link toc-level-3" href="#v1-amber-foundation-and-governance" data-target="v1-amber-foundation-and-governance">V1 Amber — Foundation and governance</a><a class="toc-link toc-level-3" href="#v2-lyra-read-first-operational-experience" data-target="v2-lyra-read-first-operational-experience">V2 Lyra — Read-first operational experience</a><a class="toc-link toc-level-3" href="#v3-mensa-guarded-card-program-control" data-target="v3-mensa-guarded-card-program-control">V3 Mensa — Guarded card-program control</a><a class="toc-link toc-level-3" href="#v4-norma-public-funnel-and-issuance" data-target="v4-norma-public-funnel-and-issuance">V4 Norma — Public funnel and issuance</a><a class="toc-link toc-level-2" href="#9-reviewed-mcards-contracts" data-target="9-reviewed-mcards-contracts">9. Reviewed mCards contracts</a><a class="toc-link toc-level-3" href="#9-1-api-capability-gaps-affecting-scope" data-target="9-1-api-capability-gaps-affecting-scope">9.1 API capability gaps affecting scope</a><a class="toc-link toc-level-2" href="#10-existing-adapter-changes-required" data-target="10-existing-adapter-changes-required">10. Existing adapter changes required</a><a class="toc-link toc-level-2" href="#11-amber-exclusions-and-later-placement" data-target="11-amber-exclusions-and-later-placement">11. Amber exclusions and later placement</a><a class="toc-link toc-level-2" href="#12-four-version-definition-of-done" data-target="12-four-version-definition-of-done">12. Four-version definition of done</a><a class="toc-link toc-level-3" href="#amber-is-done-when" data-target="amber-is-done-when">Amber is done when</a><a class="toc-link toc-level-3" href="#lyra-is-done-when" data-target="lyra-is-done-when">Lyra is done when</a><a class="toc-link toc-level-3" href="#mensa-is-done-when" data-target="mensa-is-done-when">Mensa is done when</a><a class="toc-link toc-level-3" href="#norma-is-done-when" data-target="norma-is-done-when">Norma is done when</a><a class="toc-link toc-level-2" href="#13-decisions-and-mcards-questions-to-close" data-target="13-decisions-and-mcards-questions-to-close">13. Decisions and mCards questions to close</a></nav>
+      <div class="sidebar-note"><strong>Four cumulative releases</strong><br>Amber establishes trust, Lyra adds visibility, Mensa adds control, and Norma delivers the public onboarding funnel.</div>
+    </aside>
+    <main class="document">
+      <section class="cover" aria-labelledby="page-title">
+        <div class="cover-content">
+          <span class="cover-kicker">Product scope · Constellation roadmap</span>
+          <h1 id="page-title">Partner Admin Scope, Roadmap &amp; mCards API Requirements</h1>
+          <p>A cumulative path from the secure organization foundation through mCards dashboards and card-program control to public onboarding and card issuance.</p>
+        </div>
+        <div class="cover-meta"><span>V1–V4</span><span>July 22, 2026</span><span>Amber → Lyra → Mensa → Norma</span></div>
+      </section>
+<section class="doc-section" aria-labelledby="document-status">
+<h2 id="document-status">Document status<a class="heading-link" href="#document-status" aria-label="Link to Document status">#</a></h2>
+<ul><li>Status: Proposed four-version roadmap grounded in the canonical architecture and reviewed mCards UAT contracts</li><li>Date: July 22, 2026</li><li>Product: Partner Admin</li><li>Roadmap: <strong>V1 Amber → V2 Lyra → V3 Mensa → V4 Norma</strong></li><li>Detailed API source: <a href="distributor-admin-api-feasible-scope-2026-07-22.md">Distributor Admin — API-Feasible Product Scope</a></li><li>Architecture index: <a href="../architecture/README.md">Architecture Documentation Map</a></li><li>Longer-term context: <a href="fully-functional-implementation-plan-2026-07-16.md">Fully Functional Product Implementation Plan</a></li></ul>
+</section>
+<section class="doc-section" aria-labelledby="1-scope-decision">
+<h2 id="1-scope-decision">1. Scope decision<a class="heading-link" href="#1-scope-decision" aria-label="Link to 1. Scope decision">#</a></h2>
+<p>Partner Admin will be delivered as four cumulative releases. Each release produces a usable outcome while preserving the identity, ownership, authorization, and mCards system-of-record boundaries established in Amber.</p>
+<h3 id="1-1-product-promise">1.1 Product promise<a class="heading-link" href="#1-1-product-promise" aria-label="Link to 1.1 Product promise">#</a></h3>
+<p>&gt; Start with a trustworthy multi-organization platform, make existing mCards program data easy to understand, add safe administrative control, and then deliver the public funnel through cardholder enrollment and card issuance.</p>
+<h3 id="1-2-scope-at-a-glance">1.2 Scope at a glance<a class="heading-link" href="#1-2-scope-at-a-glance" aria-label="Link to 1.2 Scope at a glance">#</a></h3>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Version</th><th>Plain-English outcome</th><th>Primary users</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>V1 — Amber</strong></td><td>Build the secure platform foundation: users, Agencies, Distributors, permissions, governance, ownership, persistence, and explicit mCards mappings.</td><td>System Admin, Agency Admin, Distributor Admin</td>
+</tr>
+<tr>
+<td><strong>V2 — Lyra</strong></td><td>Turn available mCards API data into a presentable, useful Distributor dashboard and establish the application/API contracts behind it.</td><td>Agency Admin, Distributor Admin</td>
+</tr>
+<tr>
+<td><strong>V3 — Mensa</strong></td><td>Let authorized admins safely control supported card-program features and visual styling.</td><td>Distributor Admin, Agency reviewers, System Admin support</td>
+</tr>
+<tr>
+<td><strong>V4 — Norma</strong></td><td>Build the public site, acquisition, signup, verification, onboarding, and card-issuance journey.</td><td>Prospects, applicants, cardholders, Distributor Admin</td>
+</tr>
+</tbody></table></div>
+<p>The releases are dependency stages, not calendar commitments. Security, testing, audit, observability, and accessibility apply in every version.</p>
+<h3 id="1-3-permanent-boundaries">1.3 Permanent boundaries<a class="heading-link" href="#1-3-permanent-boundaries" aria-label="Link to 1.3 Permanent boundaries">#</a></h3>
+<ul><li>Partner Admin users authenticate with Better Auth; mCards credentials remain server-only integration credentials.</li><li>Local Agencies and Distributors are the authorization and ownership boundary. mCards resource visibility never grants local access.</li><li>mCards remains authoritative for issued-card operational state, balances, balance mutations, and settled activity facts.</li><li>Direct issuance and sensitive balance mutation remain disabled until their compliance, idempotency, reconciliation, and recovery contracts are approved.</li><li>Bank-account connection, physical-card fulfillment, wallet tokenization, settlement, disputes, fraud, and chargebacks require separate product and regulatory scope.</li></ul>
+</section>
+<section class="doc-section" aria-labelledby="2-constellation-release-roadmap">
+<h2 id="2-constellation-release-roadmap">2. Constellation release roadmap<a class="heading-link" href="#2-constellation-release-roadmap" aria-label="Link to 2. Constellation release roadmap">#</a></h2>
+<p>Each version includes the production capabilities and controls delivered by every earlier version.</p>
+<div class="code-block"><div class="code-label">text</div><pre><code>V1  Amber — Core Platform, Identity, Organizations, and Governance
+ ↓
+V2  Lyra  — Distributor Data Dashboard and API Contracts
+ ↓
+V3  Mensa — Card Program Administration and Experience Control
+ ↓
+V4  Norma — Public Experiences, Onboarding, and Card Issuance</code></pre></div>
+<h3 id="v1-amber-core-platform-identity-organizations-and-governance">V1 — Amber: Core platform, identity, organizations, and governance<a class="heading-link" href="#v1-amber-core-platform-identity-organizations-and-governance" aria-label="Link to V1 — Amber: Core platform, identity, organizations, and governance">#</a></h3>
+<p><strong>Outcome:</strong> A System Admin can establish the organization network, and Agency and Distributor teams can authenticate and administer access inside correct governance and ownership boundaries.</p>
+<p><strong>Architecture in scope:</strong></p>
+<ul><li><a href="../architecture/03-identity-authentication-and-authorization.md">Identity, Authentication, and Authorization</a></li><li><a href="../architecture/04-data-architecture-persistence-and-ownership.md">Data Architecture, Persistence, and Ownership</a></li><li><a href="../architecture/02-organizations-tenancy-governance-and-transfers.md">Organizations, Tenancy, Governance, and Transfers</a></li><li><a href="../architecture/12-governance-audit-and-support-operations.md">Governance, Audit, and Support Operations</a></li><li><a href="../architecture/13-integrations-webhooks-synchronization-and-jobs.md">Integrations, Webhooks, Synchronization, and Jobs</a> for connection credentials and explicit external mappings</li></ul>
+<p><strong>Easy-to-understand scope:</strong></p>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>User</th><th>What Amber enables</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>System Admin</strong></td><td>Create Agency organizations; inspect organization and connection health; map approved mCards IDs to local resources; recover failed mappings; review audit history.</td>
+</tr>
+<tr>
+<td><strong>Agency Admin</strong></td><td>Create Distributor organizations; invite and remove users; assign permissions; list every currently governed Distributor; administer direct and inherited access; establish or end governance relationships under policy.</td>
+</tr>
+<tr>
+<td><strong>Distributor Admin</strong></td><td>Sign in to the selected Distributor organization; invite and remove Distributor users; assign Distributor-compatible permissions; inspect local organization and mapping status.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Important mapping rule:</strong> A Distributor mapping is required before mCards-backed features unlock. An Agency mapping is stored only when mCards provides a stable, approved Agency-equivalent identifier; an email, name, or assumed Marketer ID is never used as a substitute.</p>
+<p><strong>Platform capabilities introduced:</strong></p>
+<ul><li>Better Auth users, accounts, sessions, recovery, invitations, and organization switching.</li><li>Stable Agency and Distributor organizations with direct memberships, role templates, permissions, and access scopes.</li><li>Time-bound Agency-to-Distributor governance with transfer-safe ownership rules.</li><li>PostgreSQL schemas, migrations, constraints, RLS defense in depth, audit, outbox, and explicit external mappings.</li><li>System Admin, Agency Admin, and Distributor Admin shells with tenant-isolation tests and locked-state explanations.</li></ul>
+<p><strong>Not in Amber:</strong> Operational dashboards, card-program configuration writes, public sites, cardholder signup, and card issuance.</p>
+<p><strong>Release gate:</strong> Two unrelated organizations cannot access each other's data; direct and inherited access resolve correctly; organization ownership survives governance changes; all mCards identifiers are connection-scoped explicit mappings; no mCards credential reaches a browser.</p>
+<h3 id="v2-lyra-distributor-data-dashboard-and-api-contracts">V2 — Lyra: Distributor data dashboard and API contracts<a class="heading-link" href="#v2-lyra-distributor-data-dashboard-and-api-contracts" aria-label="Link to V2 — Lyra: Distributor data dashboard and API contracts">#</a></h3>
+<p><strong>Outcome:</strong> An authorized Agency or Distributor user can understand the current state of a mapped card program through a presentable, read-first dashboard backed by real mCards APIs.</p>
+<p><strong>Architecture in scope:</strong></p>
+<ul><li><a href="../architecture/05-api-application-services-and-contracts.md">API, Application Services, and Contracts</a></li><li><a href="../architecture/07-program-configuration-entitlements-and-moderation.md">Program Configuration, Entitlements, and Moderation</a> for availability and future-control boundaries</li><li><a href="../architecture/11-ledger-currency-transactions-and-analytics.md">Ledger, Currency, Transactions, and Analytics</a></li><li><a href="../architecture/13-integrations-webhooks-synchronization-and-jobs.md">Integrations, Webhooks, Synchronization, and Jobs</a></li><li><a href="../architecture/14-frontend-routing-state-and-design-system.md">Frontend Routing, State, and Design System</a></li></ul>
+<p><strong>Easy-to-understand scope:</strong></p>
+<ul><li>Fetch and render Distributor-scoped cardholders, cards, recent activity, locations, transactions, balances, and campaign status.</li><li>Present dashboard statistics, transaction summary, cardholder growth, revenue trend, spend categories, top locations, and freshness/health information.</li><li>Add searchable lists and useful drill-downs for cardholders, issued cards, transactions, locations, balances, and campaigns.</li><li>Define stable server-side queries, DTOs, validation, pagination, errors, caching, degraded states, and tenant-scoped mCards adapters.</li><li>Establish program-configuration, entitlement, and moderation read models that explain what is available, locked, or awaiting a later control surface.</li><li>Keep mCards credentials and raw provider responses out of the browser; return role-appropriate, PII-minimized DTOs.</li></ul>
+<p><strong>Not in Lyra:</strong> General configuration writes. Styling and feature changes become product capabilities in Mensa.</p>
+<p><strong>mCards dependency:</strong> Uses the reviewed Distributors v1, Cards v1, and Currency v2 read contracts. No shared authentication, automated provisioning, webhook, or bulk-export dependency is assumed.</p>
+<p><strong>Release gate:</strong> A mapped Distributor opens a production-quality dashboard using real scoped API responses; every value has a clear metric definition and freshness/error state; Agency users see only governed Distributors and Distributor users see only their own organization.</p>
+<h3 id="v3-mensa-card-program-administration-and-experience-control">V3 — Mensa: Card program administration and experience control<a class="heading-link" href="#v3-mensa-card-program-administration-and-experience-control" aria-label="Link to V3 — Mensa: Card program administration and experience control">#</a></h3>
+<p><strong>Outcome:</strong> Authorized admins can safely configure the supported card-program experience and see the reconciled mCards result.</p>
+<p><strong>Architecture in scope:</strong></p>
+<ul><li><a href="../architecture/07-program-configuration-entitlements-and-moderation.md">Program Configuration, Entitlements, and Moderation</a></li><li><a href="../architecture/05-api-application-services-and-contracts.md">API, Application Services, and Contracts</a></li><li><a href="../architecture/12-governance-audit-and-support-operations.md">Governance, Audit, and Support Operations</a></li><li><a href="../architecture/13-integrations-webhooks-synchronization-and-jobs.md">Integrations, Webhooks, Synchronization, and Jobs</a></li><li><a href="../architecture/14-frontend-routing-state-and-design-system.md">Frontend Routing, State, and Design System</a></li></ul>
+<p><strong>Easy-to-understand scope:</strong></p>
+<ul><li>View the feature catalog and the features currently enabled for a mapped card program.</li><li>Enable, reorder, and deactivate supported feature bundles.</li><li>Edit supported card styling, including titles, gradients, icons, and splash imagery.</li><li>Enforce entitlements and moderation policy before a control is shown or a change is submitted.</li><li>Add preflight, confirmation, duplicate prevention where supported, immutable audit, read-back, reconciliation, and recovery for every enabled write.</li><li>Keep currency restrictions and campaign commands feature-flagged until their duplicate-prevention and recovery contracts are approved.</li></ul>
+<p><strong>Not in Mensa:</strong> Public site building, public signup, cardholder authentication, and direct card issuance.</p>
+<p><strong>Release gate:</strong> An authorized Distributor Admin can change a supported feature or style exactly once, observe the reconciled result, and recover safely from an upstream failure; an unauthorized or unentitled user cannot submit the same command.</p>
+<h3 id="v4-norma-public-experiences-onboarding-and-card-issuance">V4 — Norma: Public experiences, onboarding, and card issuance<a class="heading-link" href="#v4-norma-public-experiences-onboarding-and-card-issuance" aria-label="Link to V4 — Norma: Public experiences, onboarding, and card issuance">#</a></h3>
+<p><strong>Outcome:</strong> A prospect can discover a Distributor's public experience, complete the approved onboarding journey, authenticate, and receive exactly one mapped card through a safe issuance workflow.</p>
+<p><strong>Architecture in scope:</strong></p>
+<ul><li><a href="../architecture/08-site-builder-publishing-and-domains.md">Site Builder, Sections, Publishing, and Domains</a></li><li><a href="../architecture/06-applications-onboarding-and-provisioning.md">Applications, Onboarding, and Provisioning</a></li><li><a href="../architecture/09-cardholders-enrollment-cards-and-app.md">Cardholders, Enrollment, Cards, and App</a></li><li><a href="../architecture/07-program-configuration-entitlements-and-moderation.md">Program Configuration, Entitlements, and Moderation</a></li><li><a href="../architecture/13-integrations-webhooks-synchronization-and-jobs.md">Integrations, Webhooks, Synchronization, and Jobs</a></li><li><a href="../architecture/15-security-privacy-and-abuse-prevention.md">Security, Privacy, and Abuse Prevention</a></li></ul>
+<p><strong>Easy-to-understand scope:</strong></p>
+<ul><li>Build and publish responsive Agency and Distributor sites from typed sections and reusable content.</li><li>Support preview, validation, immutable publication, rollback-by-republication, route claims, platform domains, and verified custom domains.</li><li>Add public application and signup forms with versioned fields, consent text, eligibility rules, validation, rate limits, and abuse protection.</li><li>Support application review, onboarding/provisioning drafts, approval, launch readiness, and owner handoff where those workflows are used.</li><li>Create person and Distributor enrollment records, verify approved contact channels, and link cardholder authentication only after controlled proof.</li><li>Execute asynchronous card issuance with an explicit external reference, duplicate prevention, observable status, operator retry/reconciliation, and a durable mCards card mapping.</li><li>Deliver the initial cardholder experience for viewing the user's own card, balances, profile, and activity.</li></ul>
+<p><strong>mCards/API gate:</strong> Issuance requires an approved non-KYC-compatible contract or separately approved identity-verification scope, caller idempotency/external reference, operation lookup, reconciliation reads, and required lifecycle commands. Physical-card fulfillment remains outside scope.</p>
+<p><strong>Release gate:</strong> A published site never exposes a draft; a user can submit one valid enrollment, verify and authenticate, receive no more than one mapped digital card, and see only their own current data.</p>
+<h3 id="2-1-cumulative-capability-map">2.1 Cumulative capability map<a class="heading-link" href="#2-1-cumulative-capability-map" aria-label="Link to 2.1 Cumulative capability map">#</a></h3>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Capability group</th><th>V1 Amber</th><th>V2 Lyra</th><th>V3 Mensa</th><th>V4 Norma</th>
+</tr></thead><tbody>
+<tr>
+<td>Identity and access</td><td>Better Auth, users, memberships, roles, permissions, organization switching</td><td>Apply role-aware API and UI projections</td><td>Enforce permissions on every configuration command</td><td>Add controlled cardholder identity linking and own-enrollment access</td>
+</tr>
+<tr>
+<td>Organizations and governance</td><td>Agencies, Distributors, direct/inherited access, governance, ownership, transfers foundation</td><td>Agency portfolio selection and scoped Distributor visibility</td><td>Governance-aware entitlements and moderation</td><td>Application-driven provisioning and public ownership rules</td>
+</tr>
+<tr>
+<td>Persistence and mappings</td><td>PostgreSQL model, migrations, audit, outbox, connection-scoped mappings</td><td>Read-through queries, bounded projections, freshness, reconciliation</td><td>Command intent/result mappings and safe read-back</td><td>Enrollment, issuance, site, domain, and card mappings</td>
+</tr>
+<tr>
+<td>Distributor operations</td><td>Local shells and mapping state only</td><td>Dashboard, cardholders, cards, transactions, locations, balances, campaigns, analytics</td><td>Add feature and styling control</td><td>Add cardholder support and public-funnel context</td>
+</tr>
+<tr>
+<td>Program configuration</td><td>Roots, ownership, and entitlement foundations</td><td>Read-only configuration and availability projections</td><td>Feature configuration and card styling writes</td><td>Published configuration consumed by sites and cardholder experience</td>
+</tr>
+<tr>
+<td>Public experience</td><td>Not included</td><td>Not included</td><td>Not included</td><td>Site builder, publishing, domains, forms, applications, signup, onboarding</td>
+</tr>
+<tr>
+<td>Cardholder lifecycle</td><td>Not included</td><td>Read remote operational data only</td><td>No direct issuance</td><td>Enrollment, verification, authentication, safe issuance, initial app</td>
+</tr>
+<tr>
+<td>Safety and operations</td><td>Tenant isolation, audit, secrets, support foundations</td><td>Freshness, degraded behavior, DTO and contract tests</td><td>Preflight, confirmation, moderation, reconciliation</td><td>Consent, privacy, abuse prevention, issuance recovery</td>
+</tr>
+</tbody></table></div>
+<h3 id="2-2-version-dependency-rules">2.2 Version dependency rules<a class="heading-link" href="#2-2-version-dependency-rules" aria-label="Link to 2.2 Version dependency rules">#</a></h3>
+<ul><li><strong>Amber before Lyra:</strong> no mCards data is rendered until local identity, organization authorization, and explicit mappings are production-safe.</li><li><strong>Lyra before Mensa:</strong> configuration writes are not enabled until the same resources can be read, normalized, permission-checked, and reconciled.</li><li><strong>Mensa before Norma:</strong> public experiences consume only approved, published configuration and never a mutable administrative draft.</li><li><strong>Norma issuance gate:</strong> direct issuance does not launch until compliance, idempotency, operation identity, reconciliation, and lifecycle requirements are approved.</li><li>Cross-cutting security, audit, testing, observability, accessibility, migration, and support work is delivered alongside each version rather than deferred to a fifth release.</li></ul>
+</section>
+<section class="doc-section" aria-labelledby="3-system-ownership-and-authentication-boundary">
+<h2 id="3-system-ownership-and-authentication-boundary">3. System ownership and authentication boundary<a class="heading-link" href="#3-system-ownership-and-authentication-boundary" aria-label="Link to 3. System ownership and authentication boundary">#</a></h2>
+<p>Partner Admin and mCards do not share an end-user authentication layer.</p>
+<ul><li>Better Auth owns local admin users, accounts, login, sessions, recovery, and invitations.</li><li>PostgreSQL owns Agencies, Distributors, governance, team memberships, roles, permissions, settings, and audit history.</li><li>Agencies remain local authorization and ownership resources. Amber does not assume a <code>marketer_uuid</code>; an Agency mapping is allowed only for a provider-defined stable Agency-equivalent resource.</li><li>Browsers authenticate only to Partner Admin and never call mCards directly.</li><li>Partner Admin authorizes the local actor and selected Distributor before resolving any mCards mapping.</li><li>A server-side adapter or worker adds the mCards <code>Authorization</code> integration credential.</li><li>mCards cardholders are remote operational records, not local Partner Admin users or authorization principals.</li><li>Email, phone, organization name, or card title must never substitute for an explicit external-ID mapping.</li></ul>
+<h3 id="3-1-manual-provisioning-and-mapping">3.1 Manual provisioning and mapping<a class="heading-link" href="#3-1-manual-provisioning-and-mapping" aria-label="Link to 3.1 Manual provisioning and mapping">#</a></h3>
+<p>mCards provisions the Distributor and card program out of band. A platform operator then maps the local Distributor to mCards.</p>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Local resource</th><th>mCards mapping</th><th>Amber rule</th>
+</tr></thead><tbody>
+<tr>
+<td>Agency organization</td><td>None required; provider-defined Agency ID optional</td><td>Owned and authorized in Partner Admin. Never infer a mapping from name, email, or an assumed Marketer identity.</td>
+</tr>
+<tr>
+<td>Distributor organization</td><td><code>distributor_uuid</code></td><td>Required, environment/connection scoped, activated only after successful read validation and operator confirmation.</td>
+</tr>
+<tr>
+<td>Card product/program</td><td>One or more <code>distributor_card_uuid</code> values</td><td>Required for card, feature, styling, campaign, and issued-card operations.</td>
+</tr>
+<tr>
+<td>Currency configuration</td><td>Zero or more <code>currency_uuid</code> values</td><td>Optional mapping to preconfigured mCards currencies. Currency creation is not documented.</td>
+</tr>
+<tr>
+<td>Remote cardholder</td><td><code>cardholder_uuid</code></td><td>Carried through scoped API DTOs; persist only when a local support/audit workflow requires a durable reference.</td>
+</tr>
+<tr>
+<td>Issued card</td><td><code>cardholder_card_uuid</code></td><td>Used for card detail, transactions, payment accounts, and balances.</td>
+</tr>
+<tr>
+<td>Published feature bundle</td><td><code>feature_uuid</code> and <code>bundled_feature_uuid</code></td><td>Preserve catalog and card-specific bundle identity for add/order/deactivate actions.</td>
+</tr>
+<tr>
+<td>Published campaign</td><td><code>card_campaign_uuid</code></td><td>Store only when mCards campaign execution is enabled.</td>
+</tr>
+<tr>
+<td>Location and transaction</td><td><code>location_uuid</code>, <code>transaction_uuid</code>, or <code>cardholder_card_transaction_uuid</code></td><td>Preserve the ID supplied by the chosen endpoint; do not assume transaction IDs are interchangeable across APIs.</td>
+</tr>
+</tbody></table></div>
+<h3 id="3-2-mapping-activation-flow">3.2 Mapping activation flow<a class="heading-link" href="#3-2-mapping-activation-flow" aria-label="Link to 3.2 Mapping activation flow">#</a></h3>
+<div class="code-block"><div class="code-label">text</div><pre><code>Local Distributor approved
+  → mCards provisions Distributor and card program out of band
+  → platform operator selects mCards environment/connection
+  → operator enters distributor_uuid and distributor_card_uuid values
+  → server validates each mapping through read endpoints
+  → operator confirms the business association
+  → optional currency_uuid values are mapped
+  → mapping becomes active
+  → mCards-backed Distributor Admin features unlock</code></pre></div>
+<p>The current distributor-card response does not expose enough relationship data to prove every business association automatically. Activation therefore requires audited operator confirmation.</p>
+<h3 id="3-3-canonical-data-model">3.3 Canonical data model<a class="heading-link" href="#3-3-canonical-data-model" aria-label="Link to 3.3 Canonical data model">#</a></h3>
+<p>This Mermaid view is loaded directly from the canonical high-level relationship model in <a href="../architecture/04-data-architecture-persistence-and-ownership.md">Data Architecture, Persistence, and Ownership</a>. It shows aggregate-level ownership and persistence paths rather than every physical table.</p>
+<figure class="mermaid-figure" aria-labelledby="canonical-data-model-caption"><div class="mermaid-frame"><pre class="mermaid">flowchart LR
+    subgraph Identity[identity schema]
+        USERS[&quot;users&quot;]
+        AUTH[&quot;accounts / sessions / verifications&quot;]
+    end
+
+    subgraph App[app schema]
+        ORGS[&quot;organizations&lt;br/&gt;(Agency or Distributor)&quot;]
+        RELS[&quot;organization_relationships&lt;br/&gt;(time-bound governance)&quot;]
+        TRANSFERS[&quot;distributor_transfers&lt;br/&gt;+ approvals / preflight / events&quot;]
+
+        MEMBERSHIPS[&quot;organization_memberships&quot;]
+        ACCESS[&quot;membership_roles&lt;br/&gt;+ role_templates / permissions&lt;br/&gt;+ access_scopes&quot;]
+        INVITES[&quot;invitations&lt;br/&gt;+ invitation_batches&quot;]
+
+        APPLICATIONS[&quot;distributor_applications&lt;br/&gt;+ reviews / consent / status events&quot;]
+        PROVISIONING[&quot;provisioning_drafts&lt;br/&gt;+ distributor_launches&quot;]
+
+        GRANTS[&quot;entitlement_grants&lt;br/&gt;+ grant events&quot;]
+        EFFECTIVE[&quot;effective_entitlements&lt;br/&gt;+ sources / limits&quot;]
+        FEATURES[&quot;distributor_features&quot;]
+        CONFIG[&quot;program_configurations&lt;br/&gt;+ draft / immutable versions / references&quot;]
+
+        SITES[&quot;sites&lt;br/&gt;+ draft / immutable versions&quot;]
+        SITE_CONTENT[&quot;assets / content entries&lt;br/&gt;+ governed packages / usages&quot;]
+        ROUTES[&quot;route_claims / custom_domains&lt;br/&gt;+ append-only events&quot;]
+
+        PEOPLE[&quot;people / person_contact_points&quot;]
+        FLOWS[&quot;signup_flows&lt;br/&gt;+ draft / immutable versions&quot;]
+        ENROLLMENTS[&quot;enrollments&lt;br/&gt;+ consent / status events&quot;]
+        CARDS[&quot;card_instances&lt;br/&gt;+ status events&quot;]
+
+        CONTACTS[&quot;contacts&lt;br/&gt;+ consent / suppressions / imports&quot;]
+        OFFERS[&quot;offers&lt;br/&gt;+ draft / immutable versions&quot;]
+        CAMPAIGNS[&quot;campaigns&lt;br/&gt;+ versions / messages / deliveries&quot;]
+        JOURNEYS[&quot;journeys&lt;br/&gt;+ versions / enrollments / executions&quot;]
+
+        STREAMS[&quot;transaction_streams&quot;]
+        FACTS[&quot;transaction_facts&lt;br/&gt;(append-only)&quot;]
+        CURRENT[&quot;transaction_current&lt;br/&gt;(replaceable projection)&quot;]
+        BALANCES[&quot;balance_operations / events&lt;br/&gt;+ balance_snapshots&quot;]
+    end
+
+    subgraph Internal[internal schema]
+        CONNECTIONS[&quot;external_connections&quot;]
+        MAPPINGS[&quot;external_mappings&quot;]
+        WEBHOOKS[&quot;webhook_events / sync_runs&quot;]
+        OUTBOX[&quot;outbox_jobs / job_attempts&lt;br/&gt;+ idempotency_keys&quot;]
+        AUDIT[&quot;audit_events&lt;br/&gt;(append-only)&quot;]
+    end
+
+    subgraph Analytics[analytics schema]
+        METRICS[&quot;distributor / agency / campaign&lt;br/&gt;daily metrics&quot;]
+        REFRESH[&quot;refresh_runs&quot;]
+    end
+
+    MCARDS[&quot;mCards&lt;br/&gt;(issued-card state, balances,&lt;br/&gt;settled activity facts)&quot;]
+
+    USERS --&gt; AUTH
+    USERS --&gt; MEMBERSHIPS
+    MEMBERSHIPS --&gt; ORGS
+    MEMBERSHIPS --&gt; ACCESS
+    ORGS --&gt; INVITES
+
+    ORGS --&gt;|parent Agency| RELS
+    RELS --&gt;|child Distributor| ORGS
+    ORGS --&gt; TRANSFERS
+    TRANSFERS --&gt; RELS
+
+    ORGS --&gt;|Agency-owned| APPLICATIONS
+    APPLICATIONS --&gt; PROVISIONING
+    PROVISIONING --&gt;|creates Distributor| ORGS
+
+    ORGS --&gt; GRANTS
+    GRANTS --&gt; EFFECTIVE
+    EFFECTIVE --&gt; FEATURES
+    EFFECTIVE --&gt; CONFIG
+
+    ORGS --&gt; SITES
+    SITES --&gt; SITE_CONTENT
+    SITES --&gt; ROUTES
+    CONFIG --&gt; SITES
+
+    USERS -. optional controlled link .-&gt; PEOPLE
+    ORGS --&gt;|Distributor-owned| FLOWS
+    FLOWS --&gt; ENROLLMENTS
+    PEOPLE --&gt; ENROLLMENTS
+    ORGS --&gt;|Distributor-owned| ENROLLMENTS
+    ENROLLMENTS --&gt; CARDS
+
+    ORGS --&gt;|Distributor-owned| CONTACTS
+    PEOPLE -. optional link .-&gt; CONTACTS
+    ORGS --&gt; OFFERS
+    ORGS --&gt; CAMPAIGNS
+    OFFERS --&gt; CAMPAIGNS
+    CONTACTS --&gt; CAMPAIGNS
+    CAMPAIGNS --&gt; JOURNEYS
+
+    CONNECTIONS --&gt; MAPPINGS
+    CONNECTIONS --&gt; WEBHOOKS
+    MAPPINGS --&gt; MCARDS
+    CARDS --&gt; MAPPINGS
+    MCARDS --&gt; STREAMS
+    ORGS --&gt;|Distributor-owned| STREAMS
+    STREAMS --&gt; FACTS
+    FACTS --&gt; CURRENT
+    CARDS --&gt; BALANCES
+    BALANCES --&gt; MCARDS
+
+    ORGS -. scopes .-&gt; OUTBOX
+    OUTBOX --&gt; MCARDS
+    ORGS -. scopes .-&gt; AUDIT
+    FACTS --&gt; METRICS
+    CAMPAIGNS --&gt; METRICS
+    METRICS --&gt; REFRESH</pre></div><figcaption id="canonical-data-model-caption">Canonical aggregate-level persistence model · rendered from architecture section 6 with Mermaid.</figcaption></figure>
+</section>
+<section class="doc-section" aria-labelledby="4-lyra-and-mensa-distributor-admin-surfaces-mapped-to-apis">
+<h2 id="4-lyra-and-mensa-distributor-admin-surfaces-mapped-to-apis">4. Lyra and Mensa Distributor Admin surfaces mapped to APIs<a class="heading-link" href="#4-lyra-and-mensa-distributor-admin-surfaces-mapped-to-apis" aria-label="Link to 4. Lyra and Mensa Distributor Admin surfaces mapped to APIs">#</a></h2>
+<h3 id="4-1-lyra-launch-navigation">4.1 Lyra launch navigation<a class="heading-link" href="#4-1-lyra-launch-navigation" aria-label="Link to 4.1 Lyra launch navigation">#</a></h3>
+<div class="code-block"><div class="code-label">text</div><pre><code>Overview
+Cardholders
+Transactions
+Locations
+Currency
+Campaigns
+Analytics
+Team
+Settings
+History</code></pre></div>
+<h3 id="4-2-page-feature-and-endpoint-matrix">4.2 Page, feature, and endpoint matrix<a class="heading-link" href="#4-2-page-feature-and-endpoint-matrix" aria-label="Link to 4.2 Page, feature, and endpoint matrix">#</a></h3>
+<p>All mCards endpoints below are called server-to-server after Amber authentication, organization authorization, and external-ID resolution. Read surfaces are Lyra scope. Guarded styling/feature writes are Mensa scope; controlled currency/campaign operations remain conditional.</p>
+<div class="table-wrap"><table class="matrix-table"><thead><tr>
+<th>Distributor Admin page/feature</th><th>Real mCards endpoints</th><th>Distributor capability and data</th><th>Local responsibility</th><th>Release treatment</th>
+</tr></thead><tbody>
+<tr>
+<td>Overview</td><td><code>GET /api/distributors/v1/dashboard/distributed</code>; <code>/recent_activity</code>; <code>/stats</code>; <code>/top_locations</code>; <code>/transactions_summary</code>; Distributor-nested dashboard equivalents; <code>GET /api/distributors/v1/stats/overview</code></td><td>Display cardholder, distribution, activity, transaction, and location KPIs</td><td>Local Distributor identity, mapping health, fetched-at time, metric labels, and access policy</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Cardholders</td><td><code>GET /api/distributors/v1/cardholders</code></td><td>Search/filter by Distributor, card program, status, join date, location, and text; optional stats</td><td>Always pass mapped Distributor/card scope; mask PII by role</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Cardholder detail</td><td><code>GET /api/distributors/v1/cardholders/{cardholder_uuid}</code>; <code>/transactions</code>; <code>/locations</code>; <code>/stats/overview</code>; <code>/stats/spending_trend</code>; <code>/stats/spend_categories</code></td><td>Show contact projection, cards, activity, visited locations, overview, trends, and categories</td><td>Authorize through local Distributor context; no upstream editing</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Issued cards</td><td><code>GET /api/cards/v1/distributor_cards/{distributor_card_uuid}/cardholder_cards</code>; <code>GET /api/cards/v1/cardholder_cards/{cardholder_card_uuid}</code></td><td>List and inspect card UUID, title/image, created time, and locked/raw state</td><td>Normalize differing raw card-state representations without inventing write capability</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Card transactions</td><td><code>GET /api/cards/v1/cardholder_cards/{cardholder_card_uuid}/transactions</code>; <code>GET .../transactions/{cardholder_card_transaction_uuid}</code></td><td>Card-level transaction amount, merchant/MCC, location, payment-account splits, and created/updated time</td><td>Provide date filters, pagination, safe descriptions, and fetched-at time</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Payment accounts</td><td>Cards API routes below <code>/api/cards/v1/cardholder_cards/{cardholder_card_uuid}/payment_accounts</code></td><td>Read payment-account summaries and transaction splits</td><td>Minimize sensitive fields; linked-bank details hidden by default</td><td class="status-cell scope-optional"><strong>Optional Lyra read</strong></td>
+</tr>
+<tr>
+<td>Distributor transaction ledger</td><td><code>GET /api/distributors/v1/transactions</code>; <code>GET /api/distributors/v1/transactions/{transaction_uuid}</code>; cardholder/location transaction variants</td><td>Filter by cardholder, card, location, MCC/category, status, date, amount, and sort</td><td>Saved UI filters may be local; exports are not claimed</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Locations</td><td><code>GET /api/distributors/v1/locations</code>; <code>GET /api/distributors/v1/locations/{location_uuid}</code>; location stats, transactions, terminals, and cardholder routes</td><td>Search and inspect location, address/map data, merchant categories, terminals, activity, and cardholders</td><td>Scope using mapped Distributor/card where supported; store only bounded references</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Merchant categories</td><td><code>GET /api/distributors/v1/merchant_categories</code></td><td>Friendly category keys and MCC lists</td><td>Cache/synchronize as shared reference data</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Card program</td><td><code>GET /api/distributors/v1/distributor_cards</code>; <code>GET /api/distributors/v1/distributor_cards/{distributor_card_uuid}</code>; Cards API distributor-card equivalents</td><td>Display mapped card title, image, status, styling, and features</td><td>Store selected card mappings and local descriptive metadata</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Card styling</td><td><code>GET</code> and <code>PATCH /api/distributors/v1/distributor_cards/{distributor_card_uuid}/styling</code>; <code>POST .../styling/mcash_icon</code>; <code>POST .../styling/splash_screen_image</code></td><td>Edit mCash title, gradients, icon, and splash image</td><td>Permission, asset validation, confirmation, audit, no blind retry, and read-back</td><td class="status-cell scope-guarded"><strong>Mensa guarded write</strong></td>
+</tr>
+<tr>
+<td>Feature catalog and bundles</td><td><code>GET /api/distributors/v1/features</code>; <code>GET /features/{feature_uuid}</code>; <code>GET</code> and <code>POST .../distributor_cards/{distributor_card_uuid}/features</code>; <code>PATCH .../features/order</code>; <code>DELETE .../features/{bundled_feature_uuid}</code></td><td>Browse enabled/available features, add, reorder, and deactivate</td><td>Local entitlements remain authoritative; audit and reconcile every command</td><td class="status-cell scope-guarded"><strong>Mensa guarded write</strong></td>
+</tr>
+<tr>
+<td>Currency summary</td><td><code>GET /api/currency/currencies</code>; <code>GET /currencies/{currency_uuid}</code>; <code>GET /currencies/{currency_uuid}/distributor_cards</code>; currency-provider reads</td><td>Display mapped currency name/icon/status/type, operating mode, card association, and provider diagnostics</td><td>Map only approved currencies; provider account values are diagnostics</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Card balances</td><td><code>GET /api/currency/cardholder_cards/{cardholder_card_uuid}/balances</code>; <code>GET .../balances/{currency_uuid}</code></td><td>Show available/current balance by mapped currency</td><td>Record local observation time; label precision/freshness limitations</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Currency restrictions</td><td><code>GET</code> and <code>POST /api/currency/currencies/{currency_uuid}/location_restrictions</code>; <code>PUT</code> and <code>DELETE .../location_restrictions/{location_restriction_uuid}</code></td><td>Manage allow/disallow rules by location, group, merchant name, MCC, or Google Place ID</td><td>Local preflight, confirmation, audit, returned-ID mapping, and read-back</td><td class="status-cell scope-beta"><strong>Conditional Mensa write</strong></td>
+</tr>
+<tr>
+<td>Campaigns</td><td><code>GET /api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns</code>; <code>GET .../card_campaigns/{card_campaign_uuid}</code>; campaign items, restrictions, and stats reads</td><td>View campaigns, status, budget, delivery, activation, recipients, restrictions, and results</td><td>Keep authored draft/approval notes local if needed</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Campaign publication</td><td>Campaign <code>POST</code>/<code>PUT</code>; campaign-item and restriction <code>POST</code> operations under the mapped distributor card</td><td>Create an immediately published campaign, toggle status, add recipients, and add restrictions</td><td>Local approval, consent/suppression, audience snapshot, duplicate checks, one-attempt behavior, audit, and reconciliation</td><td class="status-cell scope-beta"><strong>Conditional Mensa write</strong></td>
+</tr>
+<tr>
+<td>Analytics</td><td>Distributor dashboard and <code>/stats/*</code> endpoints for cardholder growth, overview, revenue trend, spend categories, campaigns, cards, locations, and cardholders</td><td>Show operational aggregates and drill-downs</td><td>Display metric definition and fetched-at time; no transfer-aware warehouse in this scope</td><td class="status-cell scope-core"><strong>Lyra read</strong></td>
+</tr>
+<tr>
+<td>Team</td><td>None</td><td>Invite, assign roles, revoke, and review Distributor access</td><td>Better Auth plus local invitations, memberships, and roles</td><td class="status-cell scope-local"><strong>Amber local</strong></td>
+</tr>
+<tr>
+<td>Settings</td><td>Distributor/card read endpoints for mapping validation only</td><td>Edit local name, slug, terminology, timezone, and inspect mapping state</td><td>Local organization/profile configuration; only platform operators mutate mappings</td><td class="status-cell scope-local"><strong>Amber local</strong></td>
+</tr>
+<tr>
+<td>History</td><td>None required</td><td>Review access, mapping, styling, feature, restriction, and campaign actions</td><td>Append-only local audit with safe upstream request/error metadata</td><td class="status-cell scope-local"><strong>Amber local</strong></td>
+</tr>
+</tbody></table></div>
+</section>
+<section class="doc-section" aria-labelledby="5-mensa-command-safety-and-feature-availability">
+<h2 id="5-mensa-command-safety-and-feature-availability">5. Mensa command safety and feature availability<a class="heading-link" href="#5-mensa-command-safety-and-feature-availability" aria-label="Link to 5. Mensa command safety and feature availability">#</a></h2>
+<p>The presence of a write endpoint does not automatically make a safe product feature.</p>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Tier</th><th>Operations</th><th>Product rule</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>A — reads</strong></td><td>Dashboard, cardholders, cards, transactions, locations, stats, features, campaigns, currencies, balances</td><td>Launch by default with local authorization, bounded pagination, fetched-at timestamps, and degraded/error states.</td>
+</tr>
+<tr>
+<td><strong>B — guarded configuration</strong></td><td>Styling patch/uploads and feature add/reorder/deactivate</td><td>Launch behind per-Distributor flags with preflight, confirmation, audit, no blind retry, and post-command read-back.</td>
+</tr>
+<tr>
+<td><strong>C — controlled operations</strong></td><td>Currency restrictions, campaign create/status/items/restrictions, and potentially <code>send_card</code></td><td>Controlled beta only. Require duplicate prevention, local approval/consent, one-attempt execution, reconciliation, and support runbook.</td>
+</tr>
+<tr>
+<td><strong>D — disabled sensitive mutations</strong></td><td>Balance update/increment/convert and direct <code>issue_card</code></td><td>Not exposed through UI or public APIs until separate compliance, idempotency, separation-of-duties, recovery, and audit approval.</td>
+</tr>
+</tbody></table></div>
+<h3 id="5-1-direct-issuance-conflict">5.1 Direct issuance conflict<a class="heading-link" href="#5-1-direct-issuance-conflict" aria-label="Link to 5.1 Direct issuance conflict">#</a></h3>
+<p><code>POST /api/distributors/v1/distributor_cards/{distributor_card_uuid}/issue_card</code> requires name, phone, email, birthdate, and full postal address. It performs OFAC/PEP, registered-address, and Prove checks and can request physical-card mailing.</p>
+<p>The current product excludes KYC/regulated identity verification and physical fulfillment. Direct issuance therefore remains disabled. If later approved, <code>mail_physical_card</code> must default to <code>false</code>, and the implementation still requires a safe caller idempotency/external-reference contract.</p>
+<h3 id="5-2-balance-mutation-constraints">5.2 Balance mutation constraints<a class="heading-link" href="#5-2-balance-mutation-constraints" aria-label="Link to 5.2 Balance mutation constraints">#</a></h3>
+<p>The Currency API documents absolute update, increment, and convert operations, but does not document a general idempotency key, operation ID, business reason, concurrency/version check, or mutation lookup. <code>card_transaction_uuid</code> is required for increment, but its deduplication semantics are not defined. These operations remain outside launch.</p>
+</section>
+<section class="doc-section" aria-labelledby="6-route-disposition-across-lyra-mensa-and-norma">
+<h2 id="6-route-disposition-across-lyra-mensa-and-norma">6. Route disposition across Lyra, Mensa, and Norma<a class="heading-link" href="#6-route-disposition-across-lyra-mensa-and-norma" aria-label="Link to 6. Route disposition across Lyra, Mensa, and Norma">#</a></h2>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Current route/surface</th><th>Versioned treatment</th>
+</tr></thead><tbody>
+<tr>
+<td><code>/networks/[distributor]/admin</code></td><td><strong>Lyra:</strong> rebuild as the live operational overview.</td>
+</tr>
+<tr>
+<td><code>/admin/cardholders</code></td><td><strong>Lyra:</strong> replace fixture/browser state with scoped mCards reads.</td>
+</tr>
+<tr>
+<td><code>/admin/transactions</code></td><td><strong>Lyra:</strong> rebuild around Distributor transactions; remove export claims.</td>
+</tr>
+<tr>
+<td><code>/admin/analytics</code></td><td><strong>Lyra:</strong> use documented dashboard/stats endpoints with freshness labels.</td>
+</tr>
+<tr>
+<td><code>/admin/card</code></td><td><strong>Mensa:</strong> limit editable fields to supported styling and local descriptive metadata.</td>
+</tr>
+<tr>
+<td><code>/admin/app</code></td><td><strong>Mensa:</strong> merge supported styling into Card &amp; App; defer unsupported layout/marketplace configuration.</td>
+</tr>
+<tr>
+<td><code>/admin/features</code></td><td><strong>Mensa:</strong> rebuild around feature catalog/bundle endpoints and local entitlements.</td>
+</tr>
+<tr>
+<td><code>/admin/campaigns</code></td><td><strong>Lyra read / conditional Mensa write:</strong> keep one canonical mCards campaign surface.</td>
+</tr>
+<tr>
+<td><code>/admin/promote/campaigns</code></td><td>Consolidate into <code>/admin/campaigns</code> to avoid competing campaign models.</td>
+</tr>
+<tr>
+<td><code>/admin/team</code>, <code>/admin/settings</code>, <code>/admin/history</code></td><td><strong>Amber:</strong> keep as local production modules.</td>
+</tr>
+<tr>
+<td><code>/admin/landing</code></td><td><strong>Norma:</strong> replace with the versioned site-builder and publishing model.</td>
+</tr>
+<tr>
+<td><code>/admin/perks</code></td><td>Defer; the APIs expose restrictions/campaigns, not the full prototype perk model.</td>
+</tr>
+<tr>
+<td><code>/admin/promote</code> and <code>/admin/promote/journeys</code></td><td>Defer contacts, funnel simulation, marketing delivery, and automated journeys.</td>
+</tr>
+<tr>
+<td>New <code>/admin/locations</code></td><td><strong>Lyra:</strong> add as a page or strongly surfaced transaction drill-down.</td>
+</tr>
+<tr>
+<td>New <code>/admin/currency</code></td><td><strong>Lyra read / conditional Mensa write:</strong> add mapped currency and balances before restrictions.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section class="doc-section" aria-labelledby="7-lyra-data-access-freshness-and-degraded-behavior">
+<h2 id="7-lyra-data-access-freshness-and-degraded-behavior">7. Lyra data access, freshness, and degraded behavior<a class="heading-link" href="#7-lyra-data-access-freshness-and-degraded-behavior" aria-label="Link to 7. Lyra data access, freshness, and degraded behavior">#</a></h2>
+<h3 id="7-1-initial-read-through-model">7.1 Initial read-through model<a class="heading-link" href="#7-1-initial-read-through-model" aria-label="Link to 7.1 Initial read-through model">#</a></h3>
+<ul><li>Fetch operational data from mCards on the server when an authorized Distributor Admin opens a page.</li><li>Use short endpoint-specific caches only after mCards rate limits and freshness targets are known.</li><li>Include <code>fetched_at</code>, mapped scope, and a safe upstream error state in local DTOs.</li><li>Avoid persisting full cardholder PII merely to render lists.</li><li>Persist local mappings, audit, command intent/results, and bounded diagnostics.</li></ul>
+<h3 id="7-2-limited-synchronization">7.2 Limited synchronization<a class="heading-link" href="#7-2-limited-synchronization" aria-label="Link to 7.2 Limited synchronization">#</a></h3>
+<ul><li>Per-card Cards and Currency transaction feeds support <code>updated_since</code>; the Distributor-wide transaction endpoint does not.</li><li>Use per-card watermarks only where a local feature truly needs incremental facts.</li><li>Reconcile mapped Distributors, cards, currencies, features, and command results through paginated reads.</li><li>Do not advertise near-real-time synchronization because the reviewed contracts contain no webhooks.</li><li>Do not build Agency historical analytics or a full transaction warehouse in this reduced scope.</li></ul>
+<h3 id="7-3-degraded-behavior">7.3 Degraded behavior<a class="heading-link" href="#7-3-degraded-behavior" aria-label="Link to 7.3 Degraded behavior">#</a></h3>
+<ul><li>Local login, team, settings, mapping diagnostics, and audit remain available when mCards is unavailable.</li><li>mCards-backed pages show a last-attempt/fetched time, retry action, and correlation ID where available.</li><li>Stale financial or card-state data is labeled and never used to imply command success.</li><li>Commands are disabled when connection health or required mappings cannot be validated.</li></ul>
+</section>
+<section class="doc-section" aria-labelledby="8-delivery-slices-by-constellation-version">
+<h2 id="8-delivery-slices-by-constellation-version">8. Delivery slices by constellation version<a class="heading-link" href="#8-delivery-slices-by-constellation-version" aria-label="Link to 8. Delivery slices by constellation version">#</a></h2>
+<h3 id="v1-amber-foundation-and-governance">V1 Amber — Foundation and governance<a class="heading-link" href="#v1-amber-foundation-and-governance" aria-label="Link to V1 Amber — Foundation and governance">#</a></h3>
+<ul><li>Better Auth, recovery, invitations, organization switching, and role-compatible permissions.</li><li>Agency and Distributor organization creation, memberships, direct/inherited access, governance relationships, and ownership rules.</li><li>Server-only mCards connections, explicit mappings, mapping validation, diagnostics, audit, and support recovery.</li><li>Drizzle/PostgreSQL production schema, constraints, migrations, RLS defense in depth, outbox, and tenant-isolation tests.</li><li>System Admin, Agency Admin, and Distributor Admin shells for the Amber responsibilities defined in section 2.</li></ul>
+<p><strong>Exit gate:</strong> Organization creation, user administration, governance, ownership, and mapping workflows operate without cross-tenant access or browser-exposed provider credentials.</p>
+<h3 id="v2-lyra-read-first-operational-experience">V2 Lyra — Read-first operational experience<a class="heading-link" href="#v2-lyra-read-first-operational-experience" aria-label="Link to V2 Lyra — Read-first operational experience">#</a></h3>
+<ul><li>Overview, cardholders, cards, recent activity, transactions, locations, balances, campaigns, and analytics.</li><li>Dashboard statistics, transaction summary, cardholder growth, revenue trend, spend categories, and top-location views.</li><li>Stable application queries/DTOs, pagination, metric definitions, loading/empty/error states, freshness labels, and PII minimization.</li><li>Read-only configuration, entitlement, and moderation projections that explain feature availability and locks.</li></ul>
+<p><strong>Exit gate:</strong> An authorized user can inspect all approved operational data for exactly one selected or governed Distributor using real mCards responses rather than fixtures or browser storage.</p>
+<h3 id="v3-mensa-guarded-card-program-control">V3 Mensa — Guarded card-program control<a class="heading-link" href="#v3-mensa-guarded-card-program-control" aria-label="Link to V3 Mensa — Guarded card-program control">#</a></h3>
+<ul><li>Card styling text and image publication.</li><li>Feature catalog, enablement, ordering, and deactivation.</li><li>Entitlement and moderation enforcement, preflight, confirmation, audit, post-command read-back, feature flags, and recovery tools.</li><li>Conditional currency restrictions or campaign commands only after their safety gates are approved.</li></ul>
+<p><strong>Exit gate:</strong> An authorized Distributor Admin changes a supported feature or style once and sees the reconciled mCards result without unsafe automatic retries.</p>
+<h3 id="v4-norma-public-funnel-and-issuance">V4 Norma — Public funnel and issuance<a class="heading-link" href="#v4-norma-public-funnel-and-issuance" aria-label="Link to V4 Norma — Public funnel and issuance">#</a></h3>
+<ul><li>Versioned site builder, reusable sections/content, assets, preview, validation, publishing, routes, and domains.</li><li>Public applications and signup flows with consent, eligibility, verification, recovery, abuse controls, and provenance.</li><li>Application review, onboarding/provisioning, launch readiness, person/enrollment creation, and controlled identity linking.</li><li>Idempotent asynchronous card issuance, durable mappings, status history, reconciliation, and initial cardholder self-service.</li></ul>
+<p><strong>Exit gate:</strong> A user can move from a published public experience through one valid enrollment to exactly one mapped digital card and a correctly scoped cardholder experience.</p>
+</section>
+<section class="doc-section" aria-labelledby="9-reviewed-mcards-contracts">
+<h2 id="9-reviewed-mcards-contracts">9. Reviewed mCards contracts<a class="heading-link" href="#9-reviewed-mcards-contracts" aria-label="Link to 9. Reviewed mCards contracts">#</a></h2>
+<p>Endpoint availability is based on the following UAT snapshots, not on the repository's older <code>/api/management/*</code> assumptions.</p>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Contract</th><th>Declared version</th><th>Reviewed URL and expected UAT base</th><th>Snapshot SHA-256</th><th>Important note</th>
+</tr></thead><tbody>
+<tr>
+<td>Distributors API</td><td><code>v1</code></td><td><a href="https://uat-us.mcards.com/api-docs/distributors/swagger.yaml">Swagger YAML</a>; <code>https://uat-us.mcards.com</code></td><td><code>298a520a11b2d9a19b65e5fbb91bd184942cbf24ff2032c6dc552eb455684a11</code></td><td>Covers distributors, cardholders, issuance, cards, styling, features, campaigns, transactions, locations, and analytics.</td>
+</tr>
+<tr>
+<td>Cards API</td><td><code>v1</code></td><td><a href="https://uat-us.mcards.com/api-docs/cards/swagger.yaml">Swagger YAML</a>; expected <code>https://uat-us.mcards.com</code></td><td><code>294befc569b7a713412dd1fd12489fe8436d2817ca1382ebe88dbd1e6a5fba30</code></td><td>The UAT-hosted document declares <code>https://mcards.com</code>; environment configuration must override it.</td>
+</tr>
+<tr>
+<td>Currency API</td><td><code>v2</code></td><td><a href="https://uat-us.mcards.com/api-docs/currency/swagger.yaml">Swagger YAML</a>; <code>https://uat-us.mcards.com</code></td><td><code>5416648ea684dd9c683e325285dbb9bb811b976611e24a9f742efb4256495d40</code></td><td>Declared <code>v2</code>, but paths remain under unversioned <code>/api/currency</code>.</td>
+</tr>
+</tbody></table></div>
+<p>These UAT URLs are mutable. Re-fetch and compare hashes before adapter baselining and production release.</p>
+<h3 id="9-1-api-capability-gaps-affecting-scope">9.1 API capability gaps affecting scope<a class="heading-link" href="#9-1-api-capability-gaps-affecting-scope" aria-label="Link to 9.1 API capability gaps affecting scope">#</a></h3>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Required capability</th><th>Reviewed API result</th><th>Product consequence</th>
+</tr></thead><tbody>
+<tr>
+<td>Integration authentication</td><td>All operations declare an <code>Authorization</code> header with OpenAPI type <code>apiKey</code>; acquisition/lifecycle is undocumented</td><td>Server-only integration is viable, but credential format, scopes, rotation, and revocation must be supplied by mCards.</td>
+</tr>
+<tr>
+<td>Distributor/card/currency provisioning</td><td>Read endpoints only</td><td>Provision manually in mCards and map locally.</td>
+</tr>
+<tr>
+<td>Card/cardholder suspend/reactivate</td><td>No command documented</td><td>Read/display remote state; do not offer upstream lifecycle controls.</td>
+</tr>
+<tr>
+<td>Safe mutation idempotency</td><td>Feature add is described as idempotent per entry; no general idempotency contract</td><td>Guard or disable commands and never retry blindly.</td>
+</tr>
+<tr>
+<td>Program-wide incremental transaction feed</td><td>No <code>updated_since</code> on Distributor-wide transactions</td><td>Use read-through queries; per-card polling only for narrowly justified local facts.</td>
+</tr>
+<tr>
+<td>Webhooks</td><td>None documented</td><td>Poll/reconcile and label freshness; no near-real-time claim.</td>
+</tr>
+<tr>
+<td>Bulk export/backfill</td><td>None documented</td><td>No product export; use bounded pagination for recovery.</td>
+</tr>
+<tr>
+<td>Rate limits, SLOs, request IDs</td><td>Not documented</td><td>Required from mCards before load/reliability commitments.</td>
+</tr>
+<tr>
+<td>UAT/production server consistency</td><td>Cards UAT spec declares production server</td><td>Explicit environment base URLs and host-guard contract tests are mandatory.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section class="doc-section" aria-labelledby="10-existing-adapter-changes-required">
+<h2 id="10-existing-adapter-changes-required">10. Existing adapter changes required<a class="heading-link" href="#10-existing-adapter-changes-required" aria-label="Link to 10. Existing adapter changes required">#</a></h2>
+<p>The repository's current <code>lib/mcards</code> clients target older prototype routes and auth assumptions. Replace or version them behind tenant-aware adapters; do not re-enable generic browser proxy routes.</p>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Existing assumption</th><th>Reviewed replacement</th><th>Required change</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET /api/management/locations</code></td><td><code>GET /api/distributors/v1/locations</code> plus detail/category/stats routes</td><td>Replace path and model filters, pagination, MCC/category, detail, and timestamps.</td>
+</tr>
+<tr>
+<td><code>GET /api/management/cards</code></td><td>Distributor and Cards API <code>/api/*/v1/distributor_cards</code> plus cardholder-card routes</td><td>Split card-program and issued-card adapters; distinguish <code>distributor_card_uuid</code> from <code>cardholder_card_uuid</code>.</td>
+</tr>
+<tr>
+<td><code>GET /api/management/campaigns</code></td><td><code>/api/distributors/v1/distributor_cards/{distributor_card_uuid}/card_campaigns</code></td><td>Require mapped card program and real campaign lifecycle; keep local approval separate.</td>
+</tr>
+<tr>
+<td><code>GET /api/management/cardholders</code></td><td><code>GET /api/distributors/v1/cardholders</code></td><td>Use real filters and always pass explicit mapped Distributor/card scope.</td>
+</tr>
+<tr>
+<td>Generic cardholder “activities”</td><td>Distributor operational transactions or Cards per-card transaction routes</td><td>Separate operational-query and incremental-polling adapters.</td>
+</tr>
+<tr>
+<td>Auth0 password grant</td><td>mCards APIs declare an <code>Authorization</code> API-key header but no acquisition endpoint</td><td>Remove password-grant assumptions; inject a server-only connection credential.</td>
+</tr>
+<tr>
+<td>mCards JWKS/WebView SSO</td><td>No shared auth layer</td><td>Retire from the target architecture; use Better Auth only.</td>
+</tr>
+<tr>
+<td>Existing Currency paths</td><td>Same <code>/api/currency/...</code> family</td><td>Retain path family but update metadata, restrictions, transactions, and mutation safety controls.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section class="doc-section" aria-labelledby="11-amber-exclusions-and-later-placement">
+<h2 id="11-amber-exclusions-and-later-placement">11. Amber exclusions and later placement<a class="heading-link" href="#11-amber-exclusions-and-later-placement" aria-label="Link to 11. Amber exclusions and later placement">#</a></h2>
+<div class="table-wrap"><table class="compact-table"><thead><tr>
+<th>Not in Amber</th><th>Target version or boundary</th><th>Condition for introduction</th>
+</tr></thead><tbody>
+<tr>
+<td>Distributor operational dashboard and drill-downs</td><td><strong>V2 Lyra</strong></td><td>Real scoped mCards reads, stable DTOs, metric definitions, freshness, and degraded states.</td>
+</tr>
+<tr>
+<td>Full card styling and feature administration</td><td><strong>V3 Mensa</strong></td><td>Entitlement checks, permission policy, preflight, confirmation, audit, read-back, and reconciliation.</td>
+</tr>
+<tr>
+<td>Public site builder, preview, publishing, rollback, and custom domains</td><td><strong>V4 Norma</strong></td><td>Storage/scanning, domain/TLS provider, route claims, moderation, and immutable publication.</td>
+</tr>
+<tr>
+<td>Public applications and automated provisioning workflow</td><td><strong>V4 Norma</strong></td><td>Approved application schema, idempotent approval, owner handoff, readiness checks, and mapping workflow.</td>
+</tr>
+<tr>
+<td>Cardholder signup, verification, authentication, app, and support</td><td><strong>V4 Norma</strong></td><td>Approved enrollment, consent, identity-linking, PII, and own-resource authorization model.</td>
+</tr>
+<tr>
+<td>Direct digital issuance</td><td><strong>V4 Norma, conditional</strong></td><td>Approved verification scope, caller idempotency/external reference, operation lookup, and reconciliation.</td>
+</tr>
+<tr>
+<td>Card/cardholder upstream suspension and reactivation</td><td><strong>V4 Norma, conditional</strong></td><td>Documented mCards lifecycle commands and normalized state contract.</td>
+</tr>
+<tr>
+<td>Contacts, imports, audiences, general messaging, and automated journeys</td><td><strong>Beyond Norma</strong></td><td>Consent/suppression policy and selected email/SMS/push providers.</td>
+</tr>
+<tr>
+<td>Offers, perks, cashback, boosts, loyalty, and reward execution</td><td><strong>Beyond Norma</strong></td><td>Published offer/rule contracts and safe mCards execution/mapping rules.</td>
+</tr>
+<tr>
+<td>Balance update, increment, and conversion controls</td><td><strong>Beyond Norma, conditional</strong></td><td>Idempotency, operation identity, reasons, precision, reconciliation, and separation of duties.</td>
+</tr>
+<tr>
+<td>Full historical warehouse, transfer-aware portfolio aggregates, and bulk exports</td><td><strong>Beyond Norma</strong></td><td>Scalable incremental feed/webhook/export contract and declared metric catalog.</td>
+</tr>
+<tr>
+<td>Advanced scheduled transfers, batch invitations, and access reviews at scale</td><td><strong>Beyond Amber or separately scheduled</strong></td><td>Transfer-safe mappings, history policy, bulk preflight, and reconciliation.</td>
+</tr>
+<tr>
+<td>Full help center, migration suite, and GA program</td><td><strong>Cross-cutting / separately planned</strong></td><td>Stable cumulative workflows, provider SLOs, support paths, and production runbooks.</td>
+</tr>
+</tbody></table></div>
+<p>Permanent architecture decisions remain unchanged: Partner Admin does not share mCards login/session infrastructure, does not assume that an Agency is an mCards Marketer, and does not authorize from mCards resource visibility. An Agency external mapping is permitted only for a provider-defined stable resource type.</p>
+<p>The following remain outside this four-version roadmap and require separate product/regulatory approval: bank-account connection, physical-card fulfillment, wallet tokenization, settlement, disputes, fraud, and chargebacks.</p>
+</section>
+<section class="doc-section" aria-labelledby="12-four-version-definition-of-done">
+<h2 id="12-four-version-definition-of-done">12. Four-version definition of done<a class="heading-link" href="#12-four-version-definition-of-done" aria-label="Link to 12. Four-version definition of done">#</a></h2>
+<h3 id="amber-is-done-when">Amber is done when<a class="heading-link" href="#amber-is-done-when" aria-label="Link to Amber is done when">#</a></h3>
+<ul><li>System Admin can create Agencies and manage approved mappings.</li><li>Agency Admin can create Distributors, manage users/permissions, list governed Distributors, and administer governance.</li><li>Distributor Admin can sign in to the selected organization and manage Distributor users/permissions.</li><li>Tenant isolation, direct/inherited access, ownership, audit, and connection-scoped mappings are proven.</li></ul>
+<h3 id="lyra-is-done-when">Lyra is done when<a class="heading-link" href="#lyra-is-done-when" aria-label="Link to Lyra is done when">#</a></h3>
+<ul><li>All approved dashboard and drill-down views use real scoped mCards APIs.</li><li>Every displayed value has a metric definition, fetched-at time, and degraded/error state.</li><li>Agency and Distributor visibility follows Amber authorization, and no credential or unsafe raw provider payload reaches the browser.</li></ul>
+<h3 id="mensa-is-done-when">Mensa is done when<a class="heading-link" href="#mensa-is-done-when" aria-label="Link to Mensa is done when">#</a></h3>
+<ul><li>Supported feature and styling controls enforce permissions, entitlements, and moderation.</li><li>Every enabled write uses preflight, confirmation, audit, safe retry policy, read-back, and reconciliation.</li><li>Direct issuance, balance mutation, and unapproved controlled operations remain impossible.</li></ul>
+<h3 id="norma-is-done-when">Norma is done when<a class="heading-link" href="#norma-is-done-when" aria-label="Link to Norma is done when">#</a></h3>
+<ul><li>Published sites and domains serve immutable approved versions and never expose drafts.</li><li>Public forms enforce the pinned schema, consent, validation, rate limits, and abuse controls.</li><li>One verified enrollment produces no more than one mapped digital card through an observable, recoverable issuance workflow.</li><li>Cardholders authenticate locally and can access only their own approved data.</li></ul>
+</section>
+<section class="doc-section" aria-labelledby="13-decisions-and-mcards-questions-to-close">
+<h2 id="13-decisions-and-mcards-questions-to-close">13. Decisions and mCards questions to close<a class="heading-link" href="#13-decisions-and-mcards-questions-to-close" aria-label="Link to 13. Decisions and mCards questions to close">#</a></h2>
+<ol><li>Approve Amber, Lyra, Mensa, and Norma as the four cumulative release boundaries.</li><li>Confirm whether mCards exposes a stable Agency-equivalent resource ID. If not, Amber maps only Distributors and their operational resources.</li><li>Approve Amber's System Admin, Agency Admin, and Distributor Admin responsibilities and the initial role/permission catalog.</li><li>Approve whether Agency Admins may create governance relationships directly or must submit them for System Admin approval.</li><li>Provide the mCards <code>Authorization</code> format, credentials, environment separation, scopes, rotation, rate limits, and request-correlation behavior.</li><li>Confirm how <code>distributor_uuid</code>, <code>distributor_card_uuid</code>, and optional <code>currency_uuid</code> values can be proven to belong together.</li><li>Approve the Lyra navigation and metric definitions for transaction summary, cardholder growth, revenue trend, and spend categories.</li><li>Confirm whether Cards and Currency per-card transaction feeds are equivalent and whether a program-wide incremental feed will be offered.</li><li>Approve Mensa styling and feature writes, including entitlement, moderation, duplicate-prevention, and reconciliation rules.</li><li>Decide whether currency restrictions and mCards campaign commands remain conditional Mensa extensions or move beyond Norma.</li><li>Approve Norma's application, consent, verification, cardholder identity-linking, and issuance boundary.</li><li>Provide a safe issuance idempotency/external-reference contract and confirm whether <code>send_card</code> belongs to the Norma onboarding journey.</li><li>Confirm that direct issuance and balance mutation remain disabled until their version gates are approved.</li><li>Correct or explain the production server URL in the UAT Cards OpenAPI document and publish versioning/deprecation rules.</li></ol>
+</section>
+      <footer class="footer">Partner Admin Scope, Roadmap &amp; mCards API Requirements · <span class="source-note">Generated from mcards-api-and-data-requirements-2026-07-22.md</span></footer>
+    </main>
+  </div>
+  <button class="back-top" id="back-top" aria-label="Back to top">↑</button>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      window.mermaid.initialize({
+        startOnLoad: true,
+        securityLevel: 'strict',
+        theme: 'base',
+        flowchart: { htmlLabels: true, curve: 'basis', useMaxWidth: true },
+        themeVariables: {
+          fontFamily: 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',
+          primaryColor: '#ffffff',
+          primaryTextColor: '#18181b',
+          primaryBorderColor: '#71717a',
+          lineColor: '#71717a',
+          secondaryColor: '#f4f4f5',
+          tertiaryColor: '#fafafa',
+          clusterBkg: '#fafafa',
+          clusterBorder: '#a1a1aa'
+        }
+      });
+    }
+    const sidebar = document.getElementById('sidebar');
+    const menuButton = document.getElementById('menu-button');
+    menuButton.addEventListener('click', () => {
+      const open = sidebar.classList.toggle('open');
+      menuButton.classList.toggle('open', open);
+      menuButton.textContent = open ? '×' : '☰';
+      menuButton.setAttribute('aria-expanded', String(open));
+    });
+    sidebar.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      menuButton.classList.remove('open');
+      menuButton.textContent = '☰';
+      menuButton.setAttribute('aria-expanded', 'false');
+    }));
+    const links = [...document.querySelectorAll('.toc-link')];
+    const sections = links.map(link => document.getElementById(link.dataset.target)).filter(Boolean);
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (!visible) return;
+      links.forEach(link => link.classList.toggle('active', link.dataset.target === visible.target.id));
+    }, { rootMargin: '-18% 0px -70% 0px', threshold: 0 });
+    sections.forEach(section => observer.observe(section));
+    const progress = document.getElementById('reading-progress');
+    const backTop = document.getElementById('back-top');
+    const updateScroll = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      progress.style.transform = 'scaleX(' + (max > 0 ? scrollY / max : 0) + ')';
+      backTop.classList.toggle('visible', scrollY > 700);
+    };
+    addEventListener('scroll', updateScroll, { passive: true });
+    updateScroll();
+    backTop.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
+  </script>
+  <!-- Generated by scripts/render-mcards-api-requirements-html.mjs; output: mcards-api-and-data-requirements-2026-07-22.html. -->
+</body>
+</html>

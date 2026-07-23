@@ -21,13 +21,14 @@ export async function claimOutboxJobs(
   input: {
     workerId: string;
     types: readonly string[];
+    aggregateIds?: readonly string[];
     limit?: number;
     leaseSeconds?: number;
   }
 ): Promise<ClaimedOutboxJob[]> {
   const limit = Math.max(1, Math.min(input.limit ?? 20, 100));
   const leaseSeconds = Math.max(10, Math.min(input.leaseSeconds ?? 60, 600));
-  if (input.types.length === 0) return [];
+  if (input.types.length === 0 || input.aggregateIds?.length === 0) return [];
 
   return database.transaction(async (transaction) => {
     const candidates = await transaction
@@ -36,6 +37,9 @@ export async function claimOutboxJobs(
       .where(
         and(
           inArray(outboxJobs.type, [...input.types]),
+          input.aggregateIds
+            ? inArray(outboxJobs.aggregateId, [...input.aggregateIds])
+            : undefined,
           lt(outboxJobs.attemptCount, outboxJobs.maxAttempts),
           or(
             and(

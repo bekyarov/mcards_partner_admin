@@ -6,20 +6,20 @@
 
 ## Context
 
-Partners govern networks of Distributors, but a Distributor may transfer without losing its identity, team, configuration, cardholders, or history.
+Agencies govern networks of Distributors, but a Distributor may transfer without losing its identity, team, configuration, cardholders, or history.
 
 ## Decision
 
-Represent Partner and Distributor as stable organizations. Connect them with a time-bound `governs` relationship. A Distributor has at most one active governing Partner.
+Represent Agency and Distributor as stable organizations. Connect them with a time-bound `governs` relationship. A Distributor has at most one active governing Agency.
 
 ## Alternatives considered
 
-- Permanent `partner_id` ownership on the Distributor.
+- Permanent `agency_id` ownership on the Distributor.
 - Recreating or cloning a Distributor during transfer.
 
 ## Consequences
 
 - Routes and identities remain stable through transfer.
-- Current Partner resolution becomes a temporal relationship query.
+- Current Agency resolution becomes a temporal relationship query.
 - Authorization, entitlements, jobs, and historical reporting must understand governance time.
 

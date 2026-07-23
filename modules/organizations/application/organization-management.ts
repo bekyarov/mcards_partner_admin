@@ -1,19 +1,19 @@
-import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import {
   appendAuditEvent,
   auditActorFromAuthorization,
 } from '@/modules/governance-audit';
+import {
+  distributorLaunches,
+  mCardsMappingSets,
+} from '@/modules/integrations-mcards/infrastructure/db/schema';
+import { provisionOwnerInvitation } from '@/modules/identity-access/application/invitations/provision-owner-invitation';
 import { withAuthorizedRequest } from '@/modules/identity-access/application/request-context';
 import { withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
-import {
-  membershipAccessScopes,
-  membershipRoles,
-  organizationMemberships,
-  roleTemplates,
-} from '@/modules/identity-access/infrastructure/db/schema';
 import { claimIdempotencyKey, completeIdempotencyKey } from '@/platform/idempotency';
 import { enqueueOutboxJob } from '@/platform/jobs';
+import { getInvitationTokenService } from '@/platform/security/invitation-token-config';
 import type { OrganizationStatus, OrganizationType } from '../domain/organization';
 import {
   canTransitionOrganizationStatus,
@@ -38,6 +38,17 @@ export type GovernedDistributor = {
   governedSince: string;
 };
 
+function normalizeOrganizationSlug(value: string) {
+  return value
+    .trim()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 100);
+}
+
 export type PartnerOrganizationManagementModel = {
   partner: { id: string; name: string };
   distributors: GovernedDistributor[];
@@ -52,6 +63,7 @@ export type OrganizationSettingsModel = {
   id: string;
   type: OrganizationType;
   name: string;
+  slug: string | null;
   status: OrganizationStatus;
   timeZone: string;
   defaultCurrency: string;
@@ -59,8 +71,132 @@ export type OrganizationSettingsModel = {
   supportEmail: string | null;
   billingEmail: string | null;
   vertical: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  websiteUrl: string | null;
+  brandColor: string | null;
   canUpdate: boolean;
 };
+
+export async function loadPlatformOrganizations(
+  database: Database,
+  input: { userId: string; requestId: string }
+) {
+  return withAuthorizedPlatformRequest(
+    database,
+    { ...input, permissionKey: 'platform.organizations.read' },
+    async ({ transaction }) => {
+      const rows = await transaction
+        .select({
+          id: organizations.id,
+          type: organizations.type,
+          name: organizations.name,
+          slug: organizations.slug,
+          status: organizations.status,
+          timeZone: organizations.timeZone,
+          defaultCurrency: organizations.defaultCurrency,
+          createdAt: organizations.createdAt,
+        })
+        .from(organizations)
+        .orderBy(organizations.name);
+      return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+    }
+  );
+}
+
+export async function archiveOrganizationAsPlatform(
+  database: Database,
+  input: {
+    userId: string;
+    organizationId: string;
+    idempotencyKey: string;
+    requestId: string;
+  }
+) {
+  return withAuthorizedPlatformRequest(
+    database,
+    {
+      userId: input.userId,
+      permissionKey: 'platform.organizations.manage',
+      requestId: input.requestId,
+    },
+    async ({ transaction, decision }) => {
+      const claim = await claimIdempotencyKey(transaction, {
+        actorUserId: input.userId,
+        operation: 'organization.archive',
+        key: input.idempotencyKey,
+        request: { organizationId: input.organizationId },
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
+      if (claim.kind === 'replay') {
+        if (claim.state !== 'completed') throw new OrganizationInvariantError('Archive is incomplete');
+        return { organizationId: input.organizationId, status: 'archived' as const };
+      }
+      const currentRows = await transaction
+        .select({ type: organizations.type, status: organizations.status })
+        .from(organizations)
+        .where(eq(organizations.id, input.organizationId))
+        .limit(1)
+        .for('update');
+      const current = currentRows[0];
+      if (!current) throw new OrganizationInvariantError('Organization not found');
+      if (current.status === 'archived') throw new OrganizationInvariantError('Organization is already archived');
+      const now = new Date();
+      if (current.type === 'partner') {
+        const activeChildren = await transaction
+          .select({ id: organizationRelationships.id })
+          .from(organizationRelationships)
+          .innerJoin(organizations, eq(organizations.id, organizationRelationships.childOrganizationId))
+          .where(and(
+            eq(organizationRelationships.parentOrganizationId, input.organizationId),
+            eq(organizationRelationships.status, 'active'),
+            ne(organizations.status, 'archived')
+          ))
+          .limit(1);
+        if (activeChildren[0]) {
+          throw new OrganizationInvariantError('Archive or reassign governed Distributors first');
+        }
+      } else {
+        await transaction
+          .update(mCardsMappingSets)
+          .set({ status: 'retired', retiredAt: now, retiredByUserId: input.userId, updatedAt: now, updatedByUserId: input.userId })
+          .where(and(eq(mCardsMappingSets.distributorOrganizationId, input.organizationId), ne(mCardsMappingSets.status, 'retired')));
+        await transaction
+          .update(distributorLaunches)
+          .set({ state: 'archived', archivedAt: now, archivedByUserId: input.userId, activeMappingSetId: null, updatedAt: now, updatedByUserId: input.userId })
+          .where(eq(distributorLaunches.distributorOrganizationId, input.organizationId));
+        await transaction
+          .update(organizationRelationships)
+          .set({ status: 'ended', validUntil: now, endedAt: now, updatedAt: now, updatedByUserId: input.userId })
+          .where(and(eq(organizationRelationships.childOrganizationId, input.organizationId), eq(organizationRelationships.status, 'active')));
+      }
+      await transaction
+        .update(organizations)
+        .set({ status: 'archived', archivedAt: now, updatedAt: now, updatedByUserId: input.userId })
+        .where(eq(organizations.id, input.organizationId));
+      await appendAuditEvent(transaction, {
+        ...auditActorFromAuthorization(input.userId, decision),
+        selectedOrganizationId: input.organizationId,
+        targetType: 'organization',
+        targetId: input.organizationId,
+        action: 'organization.archived',
+        requestId: input.requestId,
+        beforeMetadata: current,
+        afterMetadata: { status: 'archived' },
+      });
+      const response = { organizationId: input.organizationId, status: 'archived' as const };
+      await completeIdempotencyKey(transaction, {
+        id: claim.id,
+        state: 'completed',
+        responseStatus: 200,
+        responseEnvelope: response,
+        resourceType: 'organization',
+        resourceId: input.organizationId,
+      });
+      return response;
+    }
+  );
+}
 
 export async function loadPartnerOrganizationManagement(
   database: Database,
@@ -95,6 +231,10 @@ export async function loadPartnerOrganizationManagement(
           timeZone: organizations.timeZone,
           defaultCurrency: organizations.defaultCurrency,
           vertical: distributorProfiles.vertical,
+          contactEmail: distributorProfiles.contactEmail,
+          contactPhone: distributorProfiles.contactPhone,
+          websiteUrl: distributorProfiles.websiteUrl,
+          brandColor: distributorProfiles.brandColor,
           relationshipId: organizationRelationships.id,
           governedSince: organizationRelationships.validFrom,
         })
@@ -174,6 +314,7 @@ export async function loadOrganizationSettings(
           id: organizations.id,
           type: organizations.type,
           name: organizations.name,
+          slug: organizations.slug,
           status: organizations.status,
           timeZone: organizations.timeZone,
           defaultCurrency: organizations.defaultCurrency,
@@ -181,6 +322,10 @@ export async function loadOrganizationSettings(
           supportEmail: partnerProfiles.supportEmail,
           billingEmail: partnerProfiles.billingEmail,
           vertical: distributorProfiles.vertical,
+          contactEmail: distributorProfiles.contactEmail,
+          contactPhone: distributorProfiles.contactPhone,
+          websiteUrl: distributorProfiles.websiteUrl,
+          brandColor: distributorProfiles.brandColor,
         })
         .from(organizations)
         .leftJoin(partnerProfiles, eq(partnerProfiles.organizationId, organizations.id))
@@ -209,7 +354,13 @@ export async function createGovernedDistributor(
     userId: string;
     partnerOrganizationId: string;
     name: string;
+    slug?: string;
+    ownerEmail: string;
     vertical?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+    websiteUrl?: string | null;
+    brandColor?: string | null;
     timeZone: string;
     defaultCurrency: string;
     idempotencyKey: string;
@@ -217,7 +368,8 @@ export async function createGovernedDistributor(
   }
 ) {
   const name = input.name.trim();
-  if (!name || name.length > 200 || !isValidIanaTimeZone(input.timeZone)) {
+  const slug = normalizeOrganizationSlug(input.slug || name);
+  if (!name || name.length > 200 || !slug || !isValidIanaTimeZone(input.timeZone)) {
     throw new OrganizationInvariantError('Distributor name is invalid');
   }
   return withAuthorizedRequest(
@@ -239,6 +391,8 @@ export async function createGovernedDistributor(
         key: input.idempotencyKey,
         request: {
           name,
+          slug,
+          ownerEmail: input.ownerEmail.trim().toLowerCase(),
           vertical: input.vertical ?? null,
           timeZone: input.timeZone,
           defaultCurrency: input.defaultCurrency,
@@ -259,6 +413,7 @@ export async function createGovernedDistributor(
         id: distributorOrganizationId,
         type: 'distributor',
         name,
+        slug,
         status: 'active',
         timeZone: input.timeZone,
         defaultCurrency: input.defaultCurrency,
@@ -268,6 +423,10 @@ export async function createGovernedDistributor(
       await transaction.insert(distributorProfiles).values({
         organizationId: distributorOrganizationId,
         vertical: input.vertical?.trim() || null,
+        contactEmail: input.contactEmail?.trim().toLowerCase() || null,
+        contactPhone: input.contactPhone?.trim() || null,
+        websiteUrl: input.websiteUrl?.trim() || null,
+        brandColor: input.brandColor?.trim().toUpperCase() || null,
         createdByUserId: input.userId,
         updatedByUserId: input.userId,
       });
@@ -281,6 +440,26 @@ export async function createGovernedDistributor(
         createdByUserId: input.userId,
         updatedByUserId: input.userId,
       });
+      await transaction.insert(distributorLaunches).values({
+        distributorOrganizationId,
+        state: 'mapping_required',
+        createdByUserId: input.userId,
+        updatedByUserId: input.userId,
+      });
+      await transaction.execute(sql`
+        select set_config('app.selected_organization_id', ${distributorOrganizationId}, true)
+      `);
+      const initialOwnerInvitationId = await provisionOwnerInvitation(
+        transaction,
+        getInvitationTokenService(),
+        {
+          organizationId: distributorOrganizationId,
+          organizationType: 'distributor',
+          email: input.ownerEmail,
+          actorUserId: input.userId,
+          expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+        }
+      );
       await appendAuditEvent(transaction, {
         ...auditActorFromAuthorization(input.userId, decision),
         selectedOrganizationId: input.partnerOrganizationId,
@@ -291,6 +470,8 @@ export async function createGovernedDistributor(
         afterMetadata: {
           name,
           relationshipId,
+          slug,
+          initialOwnerInvitationId,
           vertical: input.vertical ?? null,
         },
       });
@@ -305,6 +486,7 @@ export async function createGovernedDistributor(
       });
       const response = {
         distributorOrganizationId,
+        initialOwnerInvitationId,
         status: 'active' as const,
       };
       await completeIdempotencyKey(transaction, {
@@ -327,18 +509,31 @@ export async function updateOrganizationSettings(
     organizationId: string;
     organizationType: OrganizationType;
     name: string;
+    slug?: string | null;
     timeZone: string;
     defaultCurrency: string;
     legalName?: string | null;
     supportEmail?: string | null;
     billingEmail?: string | null;
     vertical?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+    websiteUrl?: string | null;
+    brandColor?: string | null;
     idempotencyKey: string;
     requestId: string;
   }
 ) {
   const name = input.name.trim();
-  if (!name || name.length > 200 || !isValidIanaTimeZone(input.timeZone)) {
+  const slug = input.slug === undefined || input.slug === null
+    ? undefined
+    : normalizeOrganizationSlug(input.slug);
+  if (
+    !name ||
+    name.length > 200 ||
+    (input.slug !== undefined && !slug) ||
+    !isValidIanaTimeZone(input.timeZone)
+  ) {
     throw new OrganizationInvariantError('Organization name is invalid');
   }
   return withAuthorizedRequest(
@@ -360,12 +555,17 @@ export async function updateOrganizationSettings(
         key: input.idempotencyKey,
         request: {
           name,
+          slug: slug ?? null,
           timeZone: input.timeZone,
           defaultCurrency: input.defaultCurrency,
           legalName: input.legalName ?? null,
           supportEmail: input.supportEmail ?? null,
           billingEmail: input.billingEmail ?? null,
           vertical: input.vertical ?? null,
+          contactEmail: input.contactEmail ?? null,
+          contactPhone: input.contactPhone ?? null,
+          websiteUrl: input.websiteUrl ?? null,
+          brandColor: input.brandColor ?? null,
         },
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       });
@@ -392,6 +592,7 @@ export async function updateOrganizationSettings(
         .update(organizations)
         .set({
           name,
+          ...(slug ? { slug } : {}),
           timeZone: input.timeZone,
           defaultCurrency: input.defaultCurrency,
           updatedAt: sql`current_timestamp`,
@@ -425,6 +626,10 @@ export async function updateOrganizationSettings(
           .values({
             organizationId: input.organizationId,
             vertical: input.vertical?.trim() || null,
+            contactEmail: input.contactEmail?.trim().toLowerCase() || null,
+            contactPhone: input.contactPhone?.trim() || null,
+            websiteUrl: input.websiteUrl?.trim() || null,
+            brandColor: input.brandColor?.trim().toUpperCase() || null,
             createdByUserId: input.userId,
             updatedByUserId: input.userId,
           })
@@ -432,6 +637,10 @@ export async function updateOrganizationSettings(
             target: distributorProfiles.organizationId,
             set: {
               vertical: input.vertical?.trim() || null,
+              contactEmail: input.contactEmail?.trim().toLowerCase() || null,
+              contactPhone: input.contactPhone?.trim() || null,
+              websiteUrl: input.websiteUrl?.trim() || null,
+              brandColor: input.brandColor?.trim().toUpperCase() || null,
               updatedAt: sql`current_timestamp`,
               updatedByUserId: input.userId,
             },
@@ -604,6 +813,8 @@ export async function createPartnerOrganization(
   input: {
     userId: string;
     name: string;
+    slug?: string;
+    ownerEmail: string;
     legalName?: string | null;
     supportEmail?: string | null;
     billingEmail?: string | null;
@@ -614,7 +825,8 @@ export async function createPartnerOrganization(
   }
 ) {
   const name = input.name.trim();
-  if (!name || name.length > 200 || !isValidIanaTimeZone(input.timeZone)) {
+  const slug = normalizeOrganizationSlug(input.slug || name);
+  if (!name || name.length > 200 || !slug || !isValidIanaTimeZone(input.timeZone)) {
     throw new OrganizationInvariantError('Partner name is invalid');
   }
   return withAuthorizedPlatformRequest(
@@ -631,6 +843,8 @@ export async function createPartnerOrganization(
         key: input.idempotencyKey,
         request: {
           name,
+          slug,
+          ownerEmail: input.ownerEmail.trim().toLowerCase(),
           legalName: input.legalName ?? null,
           supportEmail: input.supportEmail ?? null,
           billingEmail: input.billingEmail ?? null,
@@ -646,29 +860,12 @@ export async function createPartnerOrganization(
         return { partnerOrganizationId: claim.resourceId, status: 'active' as const };
       }
 
-      const ownerRoles = await transaction
-        .select({ id: roleTemplates.id })
-        .from(roleTemplates)
-        .where(
-          and(
-            eq(roleTemplates.key, 'partner_owner'),
-            eq(roleTemplates.scopeType, 'partner'),
-            isNull(roleTemplates.ownerOrganizationId),
-            isNull(roleTemplates.archivedAt)
-          )
-        )
-        .limit(1);
-      if (!ownerRoles[0]) {
-        throw new OrganizationInvariantError(
-          'System authorization catalog has not been synchronized'
-        );
-      }
       const partnerOrganizationId = crypto.randomUUID();
-      const membershipId = crypto.randomUUID();
       await transaction.insert(organizations).values({
         id: partnerOrganizationId,
         type: 'partner',
         name,
+        slug,
         status: 'active',
         timeZone: input.timeZone,
         defaultCurrency: input.defaultCurrency,
@@ -690,25 +887,17 @@ export async function createPartnerOrganization(
           true
         )
       `);
-      await transaction.insert(organizationMemberships).values({
-        id: membershipId,
-        userId: input.userId,
-        organizationId: partnerOrganizationId,
-        status: 'active',
-        validFrom: new Date(),
-        createdByUserId: input.userId,
-        updatedByUserId: input.userId,
-      });
-      await transaction.insert(membershipRoles).values({
-        membershipId,
-        roleTemplateId: ownerRoles[0].id,
-        grantedByUserId: input.userId,
-      });
-      await transaction.insert(membershipAccessScopes).values({
-        membershipId,
-        scopeType: 'all_governed',
-        grantedByUserId: input.userId,
-      });
+      const initialOwnerInvitationId = await provisionOwnerInvitation(
+        transaction,
+        getInvitationTokenService(),
+        {
+          organizationId: partnerOrganizationId,
+          organizationType: 'partner',
+          email: input.ownerEmail,
+          actorUserId: input.userId,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        }
+      );
       await appendAuditEvent(transaction, {
         ...auditActorFromAuthorization(input.userId, decision),
         selectedOrganizationId: partnerOrganizationId,
@@ -716,9 +905,13 @@ export async function createPartnerOrganization(
         targetId: partnerOrganizationId,
         action: 'partner.created',
         requestId: input.requestId,
-        afterMetadata: { name, initialOwnerMembershipId: membershipId },
+        afterMetadata: { name, slug, initialOwnerInvitationId },
       });
-      const response = { partnerOrganizationId, status: 'active' as const };
+      const response = {
+        partnerOrganizationId,
+        initialOwnerInvitationId,
+        status: 'active' as const,
+      };
       await completeIdempotencyKey(transaction, {
         id: claim.id,
         state: 'completed',

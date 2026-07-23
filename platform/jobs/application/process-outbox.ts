@@ -14,12 +14,14 @@ export async function processOutboxJobs(
   input: {
     workerId: string;
     handlers: ReadonlyMap<string, OutboxJobHandler>;
+    aggregateIds?: readonly string[];
     limit?: number;
   }
 ) {
   const jobs = await claimOutboxJobs(database, {
     workerId: input.workerId,
     types: [...input.handlers.keys()],
+    aggregateIds: input.aggregateIds,
     limit: input.limit,
   });
 

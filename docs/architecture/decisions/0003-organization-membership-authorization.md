@@ -6,7 +6,7 @@
 
 ## Context
 
-One user may administer multiple Partners and Distributors with different responsibilities. A global role cannot express organization scope, selected Distributor access, or transfer-safe direct membership.
+One user may administer multiple Agencies and Distributors with different responsibilities. A global role cannot express organization scope, selected Distributor access, or transfer-safe direct membership.
 
 ## Decision
 

@@ -7,16 +7,16 @@
 
 ## Purpose
 
-Define Distributor branding, card, app composition, features, benefits, custom currency settings, entitlements, publication, and Partner moderation.
+Define Distributor branding, card, app composition, features, benefits, custom currency settings, entitlements, publication, and Agency moderation.
 
 ## Established decisions
 
 - PostgreSQL owns local configuration drafts, versions, entitlements, moderation, and publication history.
-- A Distributor can enable only features granted by active platform, Partner, or Distributor entitlements.
+- A Distributor can enable only features granted by active platform, Agency, or Distributor entitlements.
 - Every entitlement declares its source and transfer behavior: retain, revoke, inherit from target, or requires review.
 - Incompatible transfer-time features are disabled or marked pending resolution; they are never silently deleted.
 - Customer-facing configuration uses drafts and published projections rather than direct UI-state reads.
-- Draft editing may remain Distributor-controlled while publication is direct or Partner-moderated according to policy.
+- Draft editing may remain Distributor-controlled while publication is direct or Agency-moderated according to policy.
 - Publishing, balance-sensitive configuration, role changes, suspension, and exports are audited.
 - Brand, card-product, app, benefit-program, and currency configuration share a closed typed root/draft/version persistence pattern; each type retains its own domain schema and policies.
 - Entitlement grants preserve provenance. Effective allow/deny state, contributing sources, and query-critical limits are rebuildable projections.

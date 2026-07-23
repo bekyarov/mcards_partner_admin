@@ -14,7 +14,7 @@ export default async function NewDistributorPage() {
     );
     return (
       <AdminFrame
-        description="Create the stable Distributor organization and its active governance relationship."
+        description="Create the Distributor, governance relationship, launch record, and initial owner invitation."
         navItems={partnerAdminNav()}
         role="partner_admin"
         scope={selectedWorkspace.name}

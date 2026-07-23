@@ -7,6 +7,7 @@ import {
   InvitationManagementError,
   resendInvitation,
 } from '@/modules/identity-access/application/invitations/manage-invitation';
+import { attemptInvitationDelivery } from '@/modules/identity-access/application/invitations/attempt-invitation-delivery';
 import { getInvitationTokenService } from '@/platform/security/invitation-token-config';
 
 export async function POST(
@@ -45,7 +46,8 @@ export async function POST(
   }
 
   try {
-    const result = await resendInvitation(db, getInvitationTokenService(), {
+    const tokenService = getInvitationTokenService();
+    const result = await resendInvitation(db, tokenService, {
       userId: session.user.id,
       organizationId,
       organizationType: workspace.type,
@@ -54,7 +56,12 @@ export async function POST(
       idempotencyKey: idempotencyKey!,
       requestId: request.headers.get('x-request-id') ?? crypto.randomUUID(),
     });
-    return NextResponse.json(result);
+    const delivery = await attemptInvitationDelivery(
+      db,
+      tokenService,
+      [result.invitationId]
+    );
+    return NextResponse.json({ ...result, deliveryStatus: delivery.status });
   } catch (error) {
     const forbidden =
       error instanceof Error && error.name === 'RequestAccessDeniedError';

@@ -6,7 +6,7 @@
 - Date: July 16, 2026
 - Database platform: Supabase Postgres and Supabase Storage
 - ORM and migration source: Drizzle ORM and Drizzle Kit
-- Identity system: Better Auth, including mCards SSO
+- Identity system: Better Auth only; no shared mCards end-user authentication
 - Primary architecture sources:
   - [Backend Architecture](../specs/backend-architecture-2026-07-15_11-13-12_EEST.md)
   - [Distributor Transfers and Multi-Organization Membership](../specs/distributor-transfers-and-multi-org-membership-2026-07-15_11-22-43_EEST.md)
@@ -17,7 +17,7 @@
 
 ## 1. Purpose
 
-Define the complete logical data model, physical PostgreSQL organization, ownership rules, constraints, indexing, Row Level Security strategy, Supabase usage, Drizzle schema organization, migrations, storage, retention, and rollout for the production Network Builder.
+Define the complete logical data model, physical PostgreSQL organization, ownership rules, constraints, indexing, Row Level Security strategy, Supabase usage, Drizzle schema organization, migrations, storage, retention, and rollout for the production Partner Admin.
 
 This document is the canonical cross-module persistence model. Capability documents continue to own workflow behavior and may add module-specific columns, but they must preserve the identities, ownership, relationships, and invariants defined here.
 
@@ -27,10 +27,11 @@ This document is the canonical cross-module persistence model. Capability docume
 
 - PostgreSQL owns organizations, access, applications, configuration, publishing, engagement intent, external mappings, audit, and asynchronous work.
 - mCards owns issued-card operational state, balances, balance mutations, and settled transaction/activity facts.
-- Partners and Distributors are stable organizations connected by time-bound governance relationships.
-- Distributor-owned records do not copy the current Partner ID.
-- Historical facts retain immutable Distributor ID, attributed Partner ID, and occurrence time when Partner reporting requires attribution.
-- Direct Distributor membership survives a Partner transfer; inherited access follows the active governance relationship.
+- Partner Admin users, sessions, organizations, roles, and permissions never map into an mCards authentication principal. Connection-scoped external mappings relate local domain resources to mCards UUIDs.
+- Agencies and Distributors are stable organizations connected by time-bound governance relationships.
+- Distributor-owned records do not copy the current Agency ID.
+- Historical facts retain immutable Distributor ID, attributed Agency ID, and occurrence time when Agency reporting requires attribution.
+- Direct Distributor membership survives an Agency transfer; inherited access follows the active governance relationship.
 - Publishable content uses a mutable draft and immutable published versions.
 - Transaction facts, consent evidence, and audit events are append-only; current-state projections are replaceable.
 - External effects use an outbox, idempotent workers, webhooks, and reconciliation.
@@ -50,7 +51,7 @@ This document is the canonical cross-module persistence model. Capability docume
 
 ```text
 Browser
-  │ HTTPS; Better Auth cookie or mCards SSO
+  │ HTTPS; Better Auth cookie
   ▼
 Next.js routes / server components
   │ RequestContext + application service
@@ -181,7 +182,7 @@ Mutable records normally include `id`, `created_at`, `created_by_user_id`, `upda
 
 This diagram shows the main ownership and persistence paths rather than every table in the
 catalog. Nodes containing multiple table names represent one aggregate or a repeated
-root/draft/version pattern. `app.organizations` represents both Partners and Distributors;
+root/draft/version pattern. `app.organizations` represents both Agencies and Distributors;
 `type` distinguishes the role, and `app.organization_relationships` stores time-bound
 governance.
 
@@ -193,7 +194,7 @@ flowchart LR
     end
 
     subgraph App[app schema]
-        ORGS["organizations<br/>(Partner or Distributor)"]
+        ORGS["organizations<br/>(Agency or Distributor)"]
         RELS["organization_relationships<br/>(time-bound governance)"]
         TRANSFERS["distributor_transfers<br/>+ approvals / preflight / events"]
 
@@ -238,7 +239,7 @@ flowchart LR
     end
 
     subgraph Analytics[analytics schema]
-        METRICS["distributor / partner / campaign<br/>daily metrics"]
+        METRICS["distributor / agency / campaign<br/>daily metrics"]
         REFRESH["refresh_runs"]
     end
 
@@ -250,12 +251,12 @@ flowchart LR
     MEMBERSHIPS --> ACCESS
     ORGS --> INVITES
 
-    ORGS -->|parent Partner| RELS
+    ORGS -->|parent Agency| RELS
     RELS -->|child Distributor| ORGS
     ORGS --> TRANSFERS
     TRANSFERS --> RELS
 
-    ORGS -->|Partner-owned| APPLICATIONS
+    ORGS -->|Agency-owned| APPLICATIONS
     APPLICATIONS --> PROVISIONING
     PROVISIONING -->|creates Distributor| ORGS
 
@@ -327,11 +328,11 @@ Physical schema: `app`. Owner: `organizations` module.
 
 | Table | Important columns and constraints | Purpose |
 |---|---|---|
-| `organizations` | `id`, `type`, `name`, `status`, `time_zone`, `default_currency`, `archived_at` | Stable identity for Partner or Distributor. Public/admin handles are route claims, not identity fields. |
-| `partner_profiles` | `organization_id` PK/FK, legal/support/billing profile fields | Partner-only extension. A trigger or service invariant verifies organization type. |
-| `distributor_profiles` | `organization_id` PK/FK, `vertical`, lifecycle fields | Distributor-only extension. Resolve the current Partner from the indexed governance relationship until profiling proves a cache is needed. |
+| `organizations` | `id`, `type`, `name`, `status`, `time_zone`, `default_currency`, `archived_at` | Stable identity for Agency or Distributor. Public/admin handles are route claims, not identity fields. |
+| `agency_profiles` | `organization_id` PK/FK, legal/support/billing profile fields | Agency-only extension. A trigger or service invariant verifies organization type. |
+| `distributor_profiles` | `organization_id` PK/FK, `vertical`, lifecycle fields | Distributor-only extension. Resolve the current Agency from the indexed governance relationship until profiling proves a cache is needed. |
 | `organization_relationships` | `id`, `type`, `parent_organization_id`, `child_organization_id`, `valid_from`, `valid_until`, `status` | Time-bound governance history. No overlapping active `governs` range for one Distributor. |
-| `distributor_transfers` | `id`, Distributor/source/target Partner IDs, status, requester, schedule, reason, history policy, idempotency key | Transfer aggregate and immutable completion record. |
+| `distributor_transfers` | `id`, Distributor/source/target Agency IDs, status, requester, schedule, reason, history policy, idempotency key | Transfer aggregate and immutable completion record. |
 | `transfer_status_events` | transfer, from/to status, actor/job, reason/error code, occurred_at; append-only | Complete workflow and execution history without relying on the root's current status. |
 | `transfer_approvals` | `id`, `transfer_id`, `side`, decision, actor, decided_at, reason; unique `(transfer_id, side)` | Source, target, and audited platform approval/override. |
 | `transfer_preflight_checks` | `id`, `transfer_id`, `check_key`, status, blocking, details JSONB, checked_at | Durable entitlement/integration/domain/workflow preflight. |
@@ -347,7 +348,7 @@ Physical schema: `app`. Owner: `identity-access` module.
 |---|---|---|
 | `organization_memberships` | `id`, `user_id`, `organization_id`, status, `valid_from`, `valid_until`; no overlapping active period for the same user/organization | Direct membership period. A later rejoin may create a new non-overlapping period. |
 | `permissions` | stable string `key` PK, description, risk level | Canonical granular permission vocabulary. |
-| `role_templates` | `id`, scope type (`platform`, `partner`, `distributor`), stable `key`, name, optional owner organization, assignability rank, archived_at | Scope-compatible role definition. Platform-managed roles have no owner and unique `(scope_type, key)`; a future custom role has an owner and unique `(owner_organization_id, key)`. |
+| `role_templates` | `id`, scope type (`platform`, `agency`, `distributor`), stable `key`, name, optional owner organization, assignability rank, archived_at | Scope-compatible role definition. Platform-managed roles have no owner and unique `(scope_type, key)`; a future custom role has an owner and unique `(owner_organization_id, key)`. |
 | `role_template_permissions` | role-template/permission composite PK | Permission grants. |
 | `platform_memberships` | `id`, `user_id`, status, `valid_from`, `valid_until` | Platform admin/support access, separate from the two organization types. |
 | `platform_membership_roles` | platform-membership/role-template composite PK, grant metadata | Platform role assignment. |
@@ -372,7 +373,7 @@ Physical schema: `app`. Owner: `applications-onboarding` module.
 
 | Table | Important columns and constraints | Purpose |
 |---|---|---|
-| `distributor_applications` | `id`, `partner_organization_id`, company/contact fields, desired vertical, status, submitted_at, applicant identity/consent, approved Distributor reference | Partner-owned prospect/application. |
+| `distributor_applications` | `id`, `agency_organization_id`, company/contact fields, desired vertical, status, submitted_at, applicant identity/consent, approved Distributor reference | Agency-owned prospect/application. |
 | `application_status_events` | application, from/to status, actor, occurred_at, reason | Append-only lifecycle history. |
 | `application_consent_events` | application, purpose, policy version, action/evidence reference, occurred_at; append-only | Applicant consent evidence separated from mutable application workflow state. |
 | `application_reviews` | application, reviewer, decision/recommendation, notes, revision | Review work without overwriting the application. |
@@ -425,13 +426,13 @@ Physical schema: `app`. Owner: `sites-publishing` module.
 
 | Table | Important columns and constraints | Purpose |
 |---|---|---|
-| `sites` | `id`, `owner_organization_id`, site type, status, preset provenance, published-version pointer, moderation policy | Site aggregate. Owner organization type must match site type; Distributor sites do not copy current Partner ownership. Public handles are `route_claims`; the unique draft FK replaces a redundant draft pointer. |
+| `sites` | `id`, `owner_organization_id`, site type, status, preset provenance, published-version pointer, moderation policy | Site aggregate. Owner organization type must match site type; Distributor sites do not copy current Agency ownership. Public handles are `route_claims`; the unique draft FK replaces a redundant draft pointer. |
 | `site_drafts` | `site_id` unique, revision, schema version, document JSONB, based-on version, updater | One mutable working draft. |
 | `site_versions` | site/version unique, source revision, schema version, immutable document, canonical content hash, publisher, provenance | Reproducible published snapshot. |
 | `site_assets` | site, owner organization, storage bucket/key/object version, media type, bytes, checksum, state, scan result, delivery path | Application ownership and stable object identity for Supabase Storage assets. Origins and signed URLs are resolved at delivery time. |
 | `site_content_entries` | `id`, site/owner, key, entry type, current-version pointer, lifecycle | Reusable content identity. Current pointer is nullable only during transactional creation. |
 | `site_content_entry_versions` | entry/version unique, schema version, immutable validated content JSONB, creator, created_at | Immutable reusable-content values. |
-| `governed_site_packages` | `id`, Partner organization, stable key, status, published-version pointer | Partner-owned upstream theme tokens, legal disclosures, attribution, support, and required-language identity. |
+| `governed_site_packages` | `id`, Agency organization, stable key, status, published-version pointer | Agency-owned upstream theme tokens, legal disclosures, attribution, support, and required-language identity. |
 | `governed_site_package_drafts` | package unique, revision, schema version, typed document | Mutable governed-content proposal. |
 | `governed_site_package_versions` | package/version unique, immutable document, canonical content hash, publisher, published_at | Exact upstream values that Distributor field ownership may reference. |
 | `site_asset_usages` | site, draft XOR version, asset FK, page/section IDs, field path | Extracted reference projection for deletion protection and impact analysis. |
@@ -467,7 +468,7 @@ SiteDocument
         └── controlled operational bindings
 ```
 
-Site type and preset provenance live on the relational aggregate and published snapshot, not in the editable document. Section definitions, presets, Zod schemas, variants, renderers, and deterministic migrations are versioned application code in the first release. Partner-governed values are data in immutable governed-package versions. Section instances remain embedded so a draft revision and published snapshot are atomic. The usage tables provide relational reference integrity and queryability for assets, pinned library versions, governed package versions, and operational bindings. The complete contract and initial twenty-section catalog are defined in [Site Builder, Sections, Publishing, and Domains](08-site-builder-publishing-and-domains.md).
+Site type and preset provenance live on the relational aggregate and published snapshot, not in the editable document. Section definitions, presets, Zod schemas, variants, renderers, and deterministic migrations are versioned application code in the first release. Agency-governed values are data in immutable governed-package versions. Section instances remain embedded so a draft revision and published snapshot are atomic. The usage tables provide relational reference integrity and queryability for assets, pinned library versions, governed package versions, and operational bindings. The complete contract and initial twenty-section catalog are defined in [Site Builder, Sections, Publishing, and Domains](08-site-builder-publishing-and-domains.md).
 
 ### 7.8 People, enrollment, verification, and cards
 
@@ -519,7 +520,7 @@ Physical schema: `app`. Owner: `engagement` module.
 | `campaign_offer_versions` | campaign version/offer version composite key | Pins the exact offers promoted by a published campaign. |
 | `campaign_status_events` | campaign, from/to status, actor/job, reason, occurred_at; append-only | Scheduling, cancellation, publication, execution, and terminal-state history. |
 | `campaign_messages` | campaign version, channel, template/content reference, provider template mapping | Channel-specific message intent. |
-| `message_deliveries` | message, contact/enrollment, protected contact-point reference, channel, destination hash, status, provider ID, scheduled/sent timestamps, attributed Partner | Per-recipient durable delivery without copying plaintext destination into the delivery row. |
+| `message_deliveries` | message, contact/enrollment, protected contact-point reference, channel, destination hash, status, provider ID, scheduled/sent timestamps, attributed Agency | Per-recipient durable delivery without copying plaintext destination into the delivery row. |
 | `delivery_events` | delivery, provider event ID, type, occurred_at, received_at, payload JSONB; unique provider event | Append-only delivery history. |
 | `journeys` | `id`, Distributor, status, draft/published pointers | Automated lifecycle definition. |
 | `journey_drafts` | journey unique, revision, schema version, document JSONB | Mutable trigger/step draft. |
@@ -538,16 +539,16 @@ Physical schemas: `app` for operational records, `analytics` for derived project
 | Table | Important columns and constraints | Purpose |
 |---|---|---|
 | `transaction_streams` | `id`, connection, provider transaction ID, Distributor; unique `(connection_id, provider_transaction_id)` | Stable identity for one provider transaction across pending, settled, reversed, and corrected facts. |
-| `transaction_facts` | stream, enrollment/card references, attributed Partner, provider version/event ID, fact type/status, amount minor, currency, merchant fields, occurred_at, received_at, optional superseded fact; unique provider fact key | Append-only provider facts. Corrections and status changes create a new fact that supersedes or advances the prior fact. |
+| `transaction_facts` | stream, enrollment/card references, attributed Agency, provider version/event ID, fact type/status, amount minor, currency, merchant fields, occurred_at, received_at, optional superseded fact; unique provider fact key | Append-only provider facts. Corrections and status changes create a new fact that supersedes or advances the prior fact. |
 | `transaction_current` | stream PK, effective fact unique FK, resolver version, resolved_at | Replaceable operational projection maintained with fact ingestion/reconciliation. Never the source for historical reporting. |
-| `activity_events` | Distributor, enrollment/card, attributed Partner, provider key, type, value JSONB, occurred_at | Non-transaction operational activity. |
+| `activity_events` | Distributor, enrollment/card, attributed Agency, provider key, type, value JSONB, occurred_at | Non-transaction operational activity. |
 | `balance_operations` | Distributor, card/enrollment, actor, permission/access path, idempotency key, type, amount/points, status, provider reference, reason | Intent and result for sensitive Currency API mutations. |
 | `balance_operation_events` | operation, attempt/provider event, from/to status, result/error code, occurred_at; append-only | Complete sensitive-mutation execution and reconciliation history. |
 | `balance_snapshots` | card/enrollment, balance minor/points, currency/unit, provider time, observed_at | Observed balance history/freshness. |
 | `exports` | organization, Distributor scope, type, filters JSONB, requester, status, expiry, row count | Asynchronous export request. |
 | `export_files` | export, private storage bucket/key, checksum, bytes, encryption metadata, expires_at | Generated export artifact. |
-| `analytics.distributor_daily_metrics` | date, Distributor, attributed Partner, dimensions, counts/amounts; unique metric grain | Distributor time-series aggregate. |
-| `analytics.partner_daily_metrics` | date, Partner, dimensions, counts/amounts; unique metric grain | Portfolio aggregate preserving historical attribution. |
+| `analytics.distributor_daily_metrics` | date, Distributor, attributed Agency, dimensions, counts/amounts; unique metric grain | Distributor time-series aggregate. |
+| `analytics.agency_daily_metrics` | date, Agency, dimensions, counts/amounts; unique metric grain | Portfolio aggregate preserving historical attribution. |
 | `analytics.campaign_daily_metrics` | date, campaign/version/channel, delivery and engagement counts | Campaign reporting. |
 | `analytics.refresh_runs` | projection key, status, watermark, started/completed, error | Aggregate freshness and recovery. |
 
@@ -578,7 +579,7 @@ Physical schema: `internal`. Owner: `governance-audit` module.
 
 | Table | Important columns and constraints | Purpose |
 |---|---|---|
-| `audit_events` | actor user/type, selected organization, access path, inherited Partner, target type/ID, action, request ID, before/after metadata, occurred_at | Immutable accountability record. Partition when scale requires it. |
+| `audit_events` | actor user/type, selected organization, access path, inherited Agency, target type/ID, action, request ID, before/after metadata, occurred_at | Immutable accountability record. Partition when scale requires it. |
 | `support_cases` | organization/resource references, requester, status, severity, assigned user, safe summary, timestamps | Structured operational support. |
 | `support_access_elevations` | support user, organization/scope, permissions, approver, reason, valid range, revoked_at | Time-limited audited support access. |
 | `security_events` | actor/IP/session, event type, risk, resource, metadata, occurred_at | Authentication, abuse, and policy-denial events without sensitive payloads. |
@@ -605,7 +606,7 @@ If a hosted help platform is selected, retain stable local capability mappings a
 
 | Invariant | Enforcement |
 |---|---|
-| A Distributor has at most one active governing Partner | GiST exclusion constraint over Distributor and governance `tstzrange`, plus service lock |
+| A Distributor has at most one active governing Agency | GiST exclusion constraint over Distributor and governance `tstzrange`, plus service lock |
 | Governance interval is valid | Check `valid_until IS NULL OR valid_until > valid_from` |
 | Public handles cannot collide with aliases/tombstones | Unique `(namespace, normalized_value)` in the single `route_claims` registry |
 | At most one active membership per user/organization | Partial unique index for active status and/or exclusion constraint preventing overlapping validity ranges |
@@ -624,7 +625,7 @@ If a hosted help platform is selected, retain stable local capability mappings a
 | One enrollment per person/Distributor | Unique `(distributor_organization_id, person_id)` |
 | External events are not applied twice | Unique `(provider, external_event_id)` and idempotent handler |
 | Provider resource maps one-to-one in a connection | Unique local and external mapping indexes |
-| Historical Partner attribution cannot change | No update grant/immutable trigger on fact fields |
+| Historical Agency attribution cannot change | No update grant/immutable trigger on fact fields |
 | Consent evidence cannot be rewritten | Insert-only event grants; corrections and withdrawals append new events |
 | Provider transaction corrections retain history | Immutable fact rows plus unique provider version/event identity and explicit supersession |
 | Current transaction fact belongs to its stream | Composite FK from `(stream_id, effective_fact_id)` to the fact's `(stream_id, id)` |
@@ -655,7 +656,7 @@ Because the application does not use Supabase Auth, policies must not assume `au
 app.user_id
 app.selected_organization_id
 app.access_path
-app.inherited_partner_organization_id
+app.inherited_agency_organization_id
 app.request_id
 ```
 
@@ -668,7 +669,7 @@ This context is not an authentication boundary against compromised server code: 
 - Put helper functions in `internal` with a fixed safe `search_path`.
 - Helpers read current settings safely and return null/false when context is absent.
 - Simple policies compare an owner organization or Distributor against the selected/authorized context.
-- Partner portfolio reads may use a helper that checks active membership, scope, and governance.
+- Agency portfolio reads may use a helper that checks active membership, scope, and governance.
 - Cardholder policies check the Better Auth user → person → enrollment relationship.
 - Worker transactions set an explicit job/organization context and use the `app_worker` role.
 - Public form routes execute through application services; they do not receive broad anonymous table policies.
@@ -706,12 +707,12 @@ Views exposed to non-owner roles must use security-invoker behavior or reside in
 - Governance by child/type/valid range and parent/type/valid range.
 - Memberships by user/status and organization/status.
 - Invitations by organization/status/expiry and pending normalized email.
-- Applications by Partner/status/submitted time.
+- Applications by Agency/status/submitted time.
 - Configuration roots and sites by Distributor and status.
 - Cardholders by Distributor/status and privacy-safe lookup hash.
 - Campaigns by Distributor/status/schedule.
 - Deliveries by campaign/status/scheduled time and provider ID.
-- Transaction facts by Distributor/occurred time, attributed Partner/occurred time, card/enrollment/time, and connection/provider transaction/version identity; current projection by Distributor/status/time.
+- Transaction facts by Distributor/occurred time, attributed Agency/occurred time, card/enrollment/time, and connection/provider transaction/version identity; current projection by Distributor/status/time.
 - Audit by organization/time, target/time, actor/time, and request ID.
 - Outbox by status/available time/priority and lease expiry.
 - Webhooks by provider/event ID and processing status/received time.
@@ -841,7 +842,7 @@ Anonymization or deletion jobs must preserve referential and aggregate correctne
 
 - Operational PostgreSQL remains the initial source for reporting.
 - Append-only facts feed incremental daily projections using watermarks.
-- Partner metrics group by immutable attributed Partner, not the Distributor's current Partner.
+- Agency metrics group by immutable attributed Agency, not the Distributor's current Agency.
 - Current portfolio dashboards filter by current governance, then join appropriate current/historical aggregates according to visibility policy.
 - Metric definitions specify grain, dimensions, source event, time basis, currency treatment, late-event policy, freshness, and owner.
 - Materialized views or aggregate tables live in `analytics`; refresh state lives alongside them.
@@ -849,10 +850,10 @@ Anonymization or deletion jobs must preserve referential and aggregate correctne
 
 ## 16. Seed and test data
 
-- Seeds create explicit Partners, Distributors, governance periods, memberships, direct/inherited access, entitlement grants, applications, published configurations, enrollments, transaction facts/corrections, consent events, route claims, and transfer scenarios.
+- Seeds create explicit Agencies, Distributors, governance periods, memberships, direct/inherited access, entitlement grants, applications, published configurations, enrollments, transaction facts/corrections, consent events, route claims, and transfer scenarios.
 - Test fixtures never use production credentials or customer PII.
 - Deterministic clock and ID helpers make state and history assertions stable.
-- Tenant-isolation tests cover unrelated Partners, direct Distributor membership, inherited access, selected scope, expired membership, ended governance, source historical access, and cardholder self-access.
+- Tenant-isolation tests cover unrelated Agencies, direct Distributor membership, inherited access, selected scope, expired membership, ended governance, source historical access, and cardholder self-access.
 - Property/invariant tests cover temporal overlap, idempotency, immutable versions, and unique active resources.
 
 ## 17. Migration from the current repository
@@ -876,7 +877,7 @@ Do not automatically import arbitrary browser localStorage data into shared prod
 | Decision | Recommendation |
 |---|---|
 | Data API | Disable initially; expose a dedicated `api` schema only for an approved future use case |
-| Supabase Auth | Do not introduce; retain Better Auth and mCards SSO |
+| Supabase Auth | Do not introduce; retain Better Auth as the only product identity/session system |
 | RLS scope | Apply to high-risk tenant tables first, then expand based on policy clarity and test coverage |
 | Runtime connection | Supabase transaction pooler for serverless; direct/session for persistent runtime when appropriate |
 | Migration connection | Direct connection or session pooler, never transaction pooler |

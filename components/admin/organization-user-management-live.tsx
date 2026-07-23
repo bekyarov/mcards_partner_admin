@@ -95,18 +95,18 @@ export function OrganizationUserManagementLive({
     );
     setSubmitting(false);
 
+    const result = (await response.json().catch(() => null)) as
+      | { error?: string; deliveryStatus?: string }
+      | null;
     if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as
-        | { error?: string }
-        | null;
-      toast.error(invitationErrorMessage(body?.error));
+      toast.error(invitationErrorMessage(result?.error));
       return;
     }
 
     setInviteOpen(false);
     setEmail('');
     setSelectedDistributorIds([]);
-    toast.success(`Invitation queued for ${email.trim().toLowerCase()}`);
+    showDeliveryToast(result?.deliveryStatus, email.trim().toLowerCase());
     router.refresh();
   }
 
@@ -128,6 +128,9 @@ export function OrganizationUserManagementLive({
       }
     );
     setPendingAction(null);
+    const result = (await response.json().catch(() => null)) as
+      | { deliveryStatus?: string }
+      | null;
     if (!response.ok) {
       toast.error(
         action === 'resend'
@@ -136,11 +139,11 @@ export function OrganizationUserManagementLive({
       );
       return;
     }
-    toast.success(
-      action === 'resend'
-        ? `A new invitation was queued for ${invitationEmail}`
-        : `Invitation for ${invitationEmail} revoked`
-    );
+    if (action === 'resend') {
+      showDeliveryToast(result?.deliveryStatus, invitationEmail);
+    } else {
+      toast.success(`Invitation for ${invitationEmail} revoked`);
+    }
     router.refresh();
   }
 
@@ -519,6 +522,20 @@ export function OrganizationUserManagementLive({
       ) : null}
     </div>
   );
+}
+
+function showDeliveryToast(status: string | undefined, email: string) {
+  if (status === 'succeeded') {
+    toast.success(`Invitation sent to ${email}`);
+    return;
+  }
+  if (status === 'failed') {
+    toast.warning(
+      `Invitation queued for ${email}, but immediate email delivery failed. It will be retried.`
+    );
+    return;
+  }
+  toast.info(`Invitation queued for ${email}`);
 }
 
 function BatchMetric({ label, value }: { label: string; value: number }) {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth/get-session';
 import { issueInvitation } from '@/modules/identity-access/application/invitations/issue-invitation';
+import { attemptInvitationDelivery } from '@/modules/identity-access/application/invitations/attempt-invitation-delivery';
 import { getInvitationTokenService } from '@/platform/security/invitation-token-config';
 
 const invitationSchema = z.object({
@@ -53,7 +54,8 @@ export async function POST(
   }
 
   try {
-    const result = await issueInvitation(db, getInvitationTokenService(), {
+    const tokenService = getInvitationTokenService();
+    const result = await issueInvitation(db, tokenService, {
       userId: session.user.id,
       organizationId,
       email: parsed.data.email,
@@ -66,8 +68,16 @@ export async function POST(
       idempotencyKey: idempotencyKey!,
       requestId: crypto.randomUUID(),
     });
+    const delivery = await attemptInvitationDelivery(
+      db,
+      tokenService,
+      [result.invitationId]
+    );
 
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json(
+      { ...result, deliveryStatus: delivery.status },
+      { status: 201 }
+    );
   } catch (error) {
     const errorName = error instanceof Error ? error.name : 'UnknownError';
     const status =

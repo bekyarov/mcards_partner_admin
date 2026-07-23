@@ -5,7 +5,7 @@
 - **Product name:** Partner Admin
 - **Platform host:** mCards
 - **Product model:** Multi-tenant, multi-vertical branded card-network operating system
-- **Primary audiences:** Partner Admins, Distributor Admins, cardholders, and prospective distributors
+- **Primary audiences:** Agency Admins, Distributor Admins, cardholders, and prospective distributors
 - **Supported vertical profiles:** Retail, hospitality, membership, nonprofit, celebrity, church, school, and sports team
 - **Document version:** 1.0
 - **Scope:** Current repository capabilities as of July 16, 2026
@@ -15,16 +15,16 @@
 
 ## 1. Executive Summary & Product Vision
 
-**Partner Admin** is a managed operating system for launching and operating branded card networks without requiring each partner or distributor to build its own financial-product infrastructure.
+**Partner Admin** is a managed operating system for launching and operating branded card networks without requiring each agency or distributor to build its own financial-product infrastructure.
 
 The organizational model has two distinct tenant types:
 
-- **Partners** govern the network and all distributors within their scope. A **Partner Admin is the network administrator**.
+- **Agencies** govern the network and all distributors within their scope. An **Agency Admin** administers that scope through Partner Admin.
 - **Distributors** operate individual branded card programs. A **Distributor Admin** manages one distributor workspace.
 
 The product connects four experiences:
 
-1. A public partner site that explains the card-network offer and captures distributor interest.
+1. A public agency site that explains the card-network offer and captures distributor interest.
 2. A Partner Admin workspace for distributor intake, provisioning, governance, moderation, reporting, and access management.
 3. A Distributor Admin workspace for each distributor to configure its brand, card, site, app modules, benefits, audience growth, team, and operations.
 4. A distributor-branded public signup and cardholder app experience.
@@ -34,8 +34,8 @@ The same platform can serve retailers, hospitality operators, membership organiz
 ### Core Objectives
 
 - **Launch:** Turn an organization profile into a provisioned distributor workspace, branded card, public site, and app-ready experience.
-- **Governance:** Give a Partner Admin centralized visibility and control across applications, distributors, content changes, users, transactions, and performance.
-- **Distributor autonomy:** Let each Distributor Admin operate its program without engineering support while remaining inside partner-defined entitlements and review controls.
+- **Governance:** Give an Agency Admin centralized visibility and control across applications, distributors, content changes, users, transactions, and performance.
+- **Distributor autonomy:** Let each Distributor Admin operate its program without engineering support while remaining inside agency-defined entitlements and review controls.
 - **Audience growth:** Convert existing contacts and public visitors into active cardholders through signup, campaigns, and automated lifecycle journeys.
 - **Cardholder value:** Present a branded card, balances, points, QR access, rewards, benefits, updates, and activity in a coherent mobile experience.
 - **Multi-vertical reuse:** Apply one product architecture across different organization types while adapting names, journeys, benefits, and reporting language.
@@ -63,7 +63,7 @@ The current cardholder app preview includes:
 - A QR-code action.
 - Recent transaction or program activity.
 - Card, activity, and profile navigation.
-- A broader configurable app-marketplace preview with Home, Giving, Rewards, Partners, Discounts, Updates, Wallet, QR Pay, and Boosts modules.
+- A broader configurable app-marketplace preview with Home, Giving, Rewards, Agencies, Discounts, Updates, Wallet, QR Pay, and Boosts modules.
 
 The current flow does **not** perform production identity verification, KYC, bank-account opening, physical-card fulfillment, or real wallet-token provisioning.
 
@@ -71,14 +71,14 @@ The current flow does **not** perform production identity verification, KYC, ban
 
 Organizations can enter the system through two complementary paths.
 
-#### Path A: Public Application and Partner Review
+#### Path A: Public Application and Agency Review
 
-`[ Partner Public Site ] ➔ [ Application ] ➔ [ Partner Review ] ➔ [ Provisioning ] ➔ [ Owner Invitation ] ➔ [ Distributor Workspace ]`
+`[ Agency Public Site ] ➔ [ Application ] ➔ [ Agency Review ] ➔ [ Provisioning ] ➔ [ Owner Invitation ] ➔ [ Distributor Workspace ]`
 
-- The partner site explains the network offer and routes qualified organizations into an application.
+- The agency site explains the network offer and routes qualified organizations into an application.
 - The application captures company, primary contact, and desired distributor type.
 - Submitted applications appear in the Partner Admin distributor pipeline.
-- A Partner Admin can inspect the proposed profile, card benefits, capabilities, and launch configuration.
+- An Agency Admin can inspect the proposed profile, card benefits, capabilities, and launch configuration.
 - Pre-launch transactions, cardholders, and operational sections remain visibly locked until approval and provisioning.
 - Once provisioned, the distributor receives a workspace, card setup, entitlements, public surfaces, and an owner invitation.
 
@@ -88,17 +88,17 @@ Organizations can enter the system through two complementary paths.
 
 - **Step 1: Identity:** Set organization name, public slug, owner email, and vertical.
 - **Step 2: Card:** Set card name, card label, preview number, and primary, secondary, and accent colors using editable values or presets.
-- **Step 3: Features:** Select launch modules and supporter-facing apps. Current modules include Campaigns, Messages, Round-up, and Reports; the app catalog includes Home, Giving, Rewards, Partners, Discounts, Updates, Wallet, QR Pay, and Boosts.
+- **Step 3: Features:** Select launch modules and supporter-facing apps. Current modules include Campaigns, Messages, Round-up, and Reports; the app catalog includes Home, Giving, Rewards, Agencies, Discounts, Updates, Wallet, QR Pay, and Boosts.
 - **Step 4: Benefits:** Configure cashback, loyalty, and points; choose merchant-category or named-merchant eligibility; and optionally create a branded reward currency.
 - **Step 5: Review:** Inspect the launch package, provision the distributor shell, and prepare the owner handoff.
 
 The onboarding wizard provides card and app previews throughout setup. A provisioned prototype distributor is stored in the browser and becomes available across the pipeline, distributor admin workspace, public site, signup flow, and app preview.
 
-### 2.3 Partner Admin Onboarding and Network Operations
+### 2.3 Agency Onboarding and Network Operations in Partner Admin
 
-The Partner Admin is responsible for the full portfolio of distributors governed by a partner network.
+The Agency Admin is responsible for the full portfolio of distributors governed by an agency network.
 
-`[ Open Partner Portal ] ➔ [ Review Dashboard ] ➔ [ Qualify Applications ] ➔ [ Provision Distributors ] ➔ [ Govern and Report ]`
+`[ Open Agency Portal ] ➔ [ Review Dashboard ] ➔ [ Qualify Applications ] ➔ [ Provision Distributors ] ➔ [ Govern and Report ]`
 
 - **Portal entry:** Open the Partner Admin portal, preserve a safe requested callback URL, and route an authenticated or prototype user to the network workspace.
 - **Dashboard orientation:** Review distributor count, active cardholders, monthly volume, pending applications, distributor status, recent applications, and the network landing page.
@@ -108,9 +108,9 @@ The Partner Admin is responsible for the full portfolio of distributors governed
 - **Network governance:** Review proposed landing-page, distributor-profile, card-design, campaign, and data-import changes; compare current and proposed values; approve or reject with reviewer context.
 - **Network reporting:** Review distributor growth, cardholder acquisition, transaction volume, application activity, distributor status mix, and top-volume distributors.
 - **Network ledger:** Search and inspect activity across distributors.
-- **Public-site management:** Edit the partner public site and application page, manage sections and reusable content, edit the theme, and preview responsive layouts.
-- **Organization access:** Invite partner users, assign roles and distributor scopes, edit access, resend or revoke invitations, and distinguish active, pending, expired, and revoked membership.
-- **Network settings:** Inspect and manage partner identity, slug, branding, and operational defaults.
+- **Public-site management:** Edit the agency public site and application page, manage sections and reusable content, edit the theme, and preview responsive layouts.
+- **Organization access:** Invite agency users, assign roles and distributor scopes, edit access, resend or revoke invitations, and distinguish active, pending, expired, and revoked membership.
+- **Network settings:** Inspect and manage agency identity, slug, branding, and operational defaults.
 
 ### 2.4 Distributor Admin Onboarding and Distributor Operations
 
@@ -126,7 +126,7 @@ The Distributor Admin operates one distributor program after provisioning or inv
 - **App configuration:** Edit public-page copy, call-to-action text, theme colors, and supporting sections while viewing the customer-facing result.
 - **App Marketplace:** Add or remove entitled modules from the supporter experience and preview the resulting mobile app. Home remains the required anchor module.
 - **Benefits and offers:** Configure cashback, loyalty, points, eligible merchant categories or merchants, supporter benefits, and campaign-based offers.
-- **Custom currency:** Create or disable a branded points currency, name its unit, define everyday and partner earn rates, set a welcome bonus, preview sample earning math, and select boosted offers.
+- **Custom currency:** Create or disable a branded points currency, name its unit, define everyday and agency earn rates, set a welcome bonus, preview sample earning math, and select boosted offers.
 - **Promotion:** Import a contact file, review a conversion funnel, explore automated cardholder journeys, and create one-time email, SMS, or push campaign drafts.
 - **Campaigns:** Create, edit, and remove vertical-aware campaigns; configure goals, category, visibility, status, dates, and campaign copy; and review engagement or giving summaries where applicable.
 - **Activity and transactions:** Search by anonymous cardholder, merchant, transaction, or reference; filter by transaction type and merchant; and review amount, date, and completion status.
@@ -137,14 +137,14 @@ The Distributor Admin operates one distributor program after provisioning or inv
 
 ### 2.5 Authentication, Roles, and Access Boundaries
 
-The current application model defines Partner Admin, Partner Staff, Distributor Admin, Distributor Staff, Cardholder, and Prospect roles. Permission families cover analytics, distributor creation and updates, feature configuration, network configuration, moderation, transaction read and export, signup management, card configuration, app configuration, cardholder management, and history.
+The current application model defines Agency Admin, Agency Staff, Distributor Admin, Distributor Staff, Cardholder, and Prospect roles. Permission families cover analytics, distributor creation and updates, feature configuration, network configuration, moderation, transaction read and export, signup management, card configuration, app configuration, cardholder management, and history.
 
-- Partner Admins receive the broadest network-level operational permissions.
-- Partner Staff receive read and moderation-oriented access.
+- Agency Admins receive the broadest network-level operational permissions.
+- Agency Staff receive read and moderation-oriented access.
 - Distributor Admins can configure and operate one distributor program.
 - Distributor Staff can support cardholders and inspect distributor operations with reduced configuration access.
 - Cardholders and prospects do not receive administrative permissions.
-- Partner-level memberships can be scoped to all governed distributors, selected distributors, or none where a role permits it.
+- Agency-level memberships can be scoped to all governed distributors, selected distributors, or none where a role permits it.
 - Distributor team memberships are direct to the distributor.
 - Protected layouts enforce portal and role boundaries when authentication is enabled.
 - Better Auth session, account, verification, password-reset, and invitation foundations are present, with a configurable prototype authentication bypass for development.
@@ -162,27 +162,27 @@ The platform has only two organization types:
 
 ```text
 Organization
-├── Partner      — governs a network of distributors
+├── Agency      — governs a network of distributors
 └── Distributor  — operates an individual branded card program
 ```
 
-Partners and distributors are independent organizations with stable IDs. A distributor is associated with a partner through a time-bound `governs` relationship; it is not a permanently nested record owned by that partner.
+Agencies and distributors are independent organizations with stable IDs. A distributor is associated with an agency through a time-bound `governs` relationship; it is not a permanently nested record owned by that agency.
 
 ```text
-Partner A ── governs from Jan 1 to Jun 30 ──> Distributor X
-Partner B ── governs from Jul 1 onward ─────> Distributor X
+Agency A ── governs from Jan 1 to Jun 30 ──> Distributor X
+Agency B ── governs from Jul 1 onward ─────> Distributor X
 ```
 
 When Distributor X transfers, its organization ID, public slug, direct team memberships, cardholders, card configuration, and operating history remain intact. Only the active governance relationship changes.
 
 #### One User Identity, Multiple Organization Memberships
 
-A user has one identity and login but can hold independent memberships in any number of partners and distributors.
+A user has one identity and login but can hold independent memberships in any number of agencies and distributors.
 
 ```text
 User: Maria
-├── Partner A       → Partner Admin
-├── Partner B       → Partner Analyst
+├── Agency A       → Agency Admin
+├── Agency B       → Agency Analyst
 ├── Distributor X   → Distributor Owner
 ├── Distributor Y   → Distributor Marketer
 └── Distributor Z   → Distributor Analyst
@@ -201,11 +201,11 @@ Login
                                     and optionally remember the last selection
 ```
 
-#### Partner and Distributor Role Families
+#### Agency and Distributor Role Families
 
 | Organization | Example role templates | Intended scope |
 |---|---|---|
-| **Partner** | Partner Owner, Partner Admin, Partner Operator, Partner Analyst | Govern the partner network, its users, and currently governed distributors. Partner Admin is the network-administrator role. |
+| **Agency** | Agency Owner, Agency Admin, Agency Operator, Agency Analyst | Govern the agency network, its users, and currently governed distributors through Partner Admin. |
 | **Distributor** | Distributor Owner, Distributor Admin, Distributor Operator, Distributor Marketer, Distributor Analyst | Operate one distributor’s configuration, audience, campaigns, activity, reporting, and team. |
 
 Role templates grant permission families rather than being trusted directly in UI code. Effective authorization should be calculated from:
@@ -230,30 +230,30 @@ The permission system must preserve how a user obtained access.
 Maria → Distributor X → Distributor Operator
 ```
 
-- It remains valid when the distributor changes partners.
-- It does not depend on a partner governance relationship.
+- It remains valid when the distributor changes agencies.
+- It does not depend on an agency governance relationship.
 - It gives the distributor team operational continuity through a transfer.
 
-**Inherited distributor access** comes from an active Partner membership plus an active governance relationship:
+**Inherited distributor access** comes from an active Agency membership plus an active governance relationship:
 
 ```text
-Maria → Partner A → Partner Admin
-Partner A currently governs Distributor X
-Therefore Maria can administer Distributor X through Partner A
+Maria → Agency A → Agency Admin
+Agency A currently governs Distributor X
+Therefore Maria can administer Distributor X through Agency A
 ```
 
-When Distributor X transfers from Partner A to Partner B:
+When Distributor X transfers from Agency A to Agency B:
 
-- Partner A’s inherited access ends at the transfer effective time.
-- Partner B’s inherited access begins.
+- Agency A’s inherited access ends at the transfer effective time.
+- Agency B’s inherited access begins.
 - Direct Distributor X memberships remain unchanged.
 - No identity or membership is copied or recreated.
 
-Authorization and audit records must retain the access path. For example, an event should be able to state that Maria published a card through inherited Partner Admin access from Partner A, rather than through direct Distributor membership.
+Authorization and audit records must retain the access path. For example, an event should be able to state that Maria published a card through inherited Agency Admin access from Agency A, rather than through direct Distributor membership.
 
 #### Distributor Transfer Workflow
 
-A distributor transfer is an explicit, audited workflow rather than a direct update to a `partner_id` field.
+A distributor transfer is an explicit, audited workflow rather than a direct update to a `agency_id` field.
 
 ```text
 Draft
@@ -272,9 +272,9 @@ At execution time, the system must atomically:
 
 1. Lock the distributor and its active governance relationship.
 2. Confirm that no other active transfer exists.
-3. Close the source partner relationship.
-4. Create the target partner relationship.
-5. Update any optimized current-partner pointer.
+3. Close the source agency relationship.
+4. Create the target agency relationship.
+5. Update any optimized current-agency pointer.
 6. Recalculate entitlements.
 7. Invalidate inherited authorization caches.
 8. Reassign pending operational work where required.
@@ -283,60 +283,60 @@ At execution time, the system must atomically:
 11. Commit the idempotent database transaction.
 12. Perform external mCards work asynchronously.
 
-A platform-level override may bypass one or both partner approvals only when the business rules permit it, and the override must be audited.
+A platform-level override may bypass one or both agency approvals only when the business rules permit it, and the override must be audited.
 
 #### Record Ownership and Historical Visibility
 
 | Record class | Ownership rule | Transfer behavior |
 |---|---|---|
-| **Partner-owned** | Retains `partner_id`. Examples include partner applications, landing pages, members, partner entitlements, billing, integrations, and moderation policies. | Remains with the original partner. |
+| **Agency-owned** | Retains `agency_id`. Examples include agency applications, landing pages, members, agency entitlements, billing, integrations, and moderation policies. | Remains with the original agency. |
 | **Distributor-owned** | Stores `distributor_id` only. Examples include card and site configuration, distributor team, cardholders, campaigns, perks, messages, and distributor audit history. | Moves operationally with the distributor without rewriting records. |
-| **Historical events** | Stores immutable `distributor_id`, `attributed_partner_id`, and `occurred_at`. Examples include transactions, deliveries, published versions, exports, balance adjustments, and integration events. | Preserves which partner governed the distributor when the event happened. |
+| **Historical events** | Stores immutable `distributor_id`, `attributed_agency_id`, and `occurred_at`. Examples include transactions, deliveries, published versions, exports, balance adjustments, and integration events. | Preserves which agency governed the distributor when the event happened. |
 
 The recommended default history policy is:
 
-- The source partner retains read-only access to activity created during its governance period.
-- The source partner loses access to current configuration and new activity.
-- The target partner receives current operational access.
-- The target partner receives earlier history only when the transfer agreement allows it.
+- The source agency retains read-only access to activity created during its governance period.
+- The source agency loses access to current configuration and new activity.
+- The target agency receives current operational access.
+- The target agency receives earlier history only when the transfer agreement allows it.
 - Direct distributor members retain full operational continuity.
 - Platform administrators retain audited access.
 - Sensitive cardholder data follows current operational need; historical governance may justify aggregate reporting without continued access to current cardholder PII.
 
 #### Entitlements and Transfer Preflight
 
-Every entitlement must declare both its source—platform, partner, or distributor—and its transfer behavior—retain, revoke, inherit from target, or requires review.
+Every entitlement must declare both its source—platform, agency, or distributor—and its transfer behavior—retain, revoke, inherit from target, or requires review.
 
 - Platform entitlements remain.
 - Distributor-purchased entitlements normally remain, subject to contract.
-- Source-partner entitlements end.
-- Target-partner entitlements are applied.
+- Source-agency entitlements end.
+- Target-agency entitlements are applied.
 - Incompatible features are disabled or marked `pending_resolution`; they are never silently deleted.
 - A preflight blocks the transfer when an entitlement mismatch would break published functionality.
 
-The transfer preflight also checks target-partner status and capacity, slug and external-ID conflicts, billing compatibility, pending moderation, scheduled campaigns, active exports or balance operations, invitations, mCards connectivity, data residency, and contractual restrictions.
+The transfer preflight also checks target-agency status and capacity, slug and external-ID conflicts, billing compatibility, pending moderation, scheduled campaigns, active exports or balance operations, invitations, mCards connectivity, data residency, and contractual restrictions.
 
-During execution, mutable external synchronization may be paused briefly, queued jobs must be drained or reassigned, source-owned approvals must be cancelled, unpublished content may need review under the target partner’s policy, and both partner teams plus distributor owners must be notified.
+During execution, mutable external synchronization may be paused briefly, queued jobs must be drained or reassigned, source-owned approvals must be cancelled, unpublished content may need review under the target agency’s policy, and both agency teams plus distributor owners must be notified.
 
 #### Route Context and Required Invariants
 
-Distributor URLs must not encode the governing partner. The current global distributor route is therefore compatible with transfers:
+Distributor URLs must not encode the governing agency. The current global distributor route is therefore compatible with transfers:
 
 ```text
 /networks/{distributorSlug}/admin
 ```
 
-The server resolves the active governance relationship. Partner-scoped APIs return the distributors governed by that partner at the requested time, while organization and distributor APIs should use stable IDs.
+The server resolves the active governance relationship. Agency-scoped APIs return the distributors governed by that agency at the requested time, while organization and distributor APIs should use stable IDs.
 
 The persistence and authorization layers must enforce these invariants:
 
-- A distributor has at most one active governing partner.
+- A distributor has at most one active governing agency.
 - A user has at most one active membership per organization.
 - A membership may contain multiple compatible role templates.
-- Direct distributor membership does not depend on the governing partner.
-- Inherited access requires both an active Partner membership and an active governance relationship.
+- Direct distributor membership does not depend on the governing agency.
+- Inherited access requires both an active Agency membership and an active governance relationship.
 - Completed transfers are immutable.
-- Historical partner attribution is immutable.
+- Historical agency attribution is immutable.
 - Organization deletion is archival, not cascading.
 - A transfer never changes the distributor’s organization ID.
 
@@ -348,43 +348,43 @@ The product should explain its model in terms of the connected surfaces and the 
 
 ### 3.1 What Is a Branded Card Network?
 
-A branded card network is a partner-governed collection of distributor programs. Each distributor receives its own identity, card, public acquisition page, admin workspace, benefits, app configuration, cardholder base, and activity reporting. The partner preserves centralized governance, permissions, moderation, and portfolio reporting across those distributor programs.
+A branded card network is an agency-governed collection of distributor programs. Each distributor receives its own identity, card, public acquisition page, admin workspace, benefits, app configuration, cardholder base, and activity reporting. The agency preserves centralized governance, permissions, moderation, and portfolio reporting across those distributor programs.
 
 ### 3.2 How It Works
 
-- **Acquire distributors:** The partner public site captures applications or routes prospects into self-service onboarding.
-- **Provision programs:** A Partner Admin or prospect defines distributor identity, brand, card, modules, benefits, and app composition.
+- **Acquire distributors:** The agency public site captures applications or routes prospects into self-service onboarding.
+- **Provision programs:** An Agency Admin or prospect defines distributor identity, brand, card, modules, benefits, and app composition.
 - **Hand off operations:** The distributor owner accepts an invitation and completes a visible launch checklist.
-- **Publish acquisition surfaces:** Partner and distributor sites use shared configuration to present branded public experiences and signup pages.
+- **Publish acquisition surfaces:** Agency and distributor sites use shared configuration to present branded public experiences and signup pages.
 - **Acquire cardholders:** End users submit contact details, complete prototype verification, and receive a digital-card record.
 - **Operate the program:** Distributor Admins manage cardholders, campaigns, benefits, currency, app modules, transactions, analytics, team access, and history.
-- **Govern the network:** Partner Admins moderate changes, manage distributor states, inspect portfolio activity, and control organization access.
+- **Govern the network:** Agency Admins moderate changes, manage distributor states, inspect portfolio activity, and control organization access.
 - **Connect mCards services:** Server-side clients and proxy routes support mCards authentication, locations, cards, campaigns, cardholder search and activity, and currency balances when the required services are configured.
 
 ### 3.3 Feature Matrix
 
 | Feature | Current function | User or operator value | Current state |
 |---|---|---|---|
-| **Partner public site** | Explains the network offer and routes organizations to application or onboarding. | Creates a reusable distributor-acquisition surface. | Interactive prototype |
+| **Agency public site** | Explains the network offer and routes organizations to application or onboarding. | Creates a reusable distributor-acquisition surface. | Interactive prototype |
 | **Distributor application** | Captures organization, contact, and desired vertical and adds the record to the pipeline. | Gives prospects a low-friction entry path. | Browser-backed prototype |
 | **Distributor pipeline** | Combines applications and distributors in searchable table and Kanban views across launch stages. | Makes portfolio state and next actions visible. | Interactive prototype |
 | **Application detail** | Previews proposed profile, card, benefits, capabilities, and locked pre-launch operations. | Supports an informed launch decision. | Interactive prototype |
 | **Provisioning wizard** | Configures identity, card, features, benefits, custom currency, eligibility, and launch review. | Produces a coherent distributor package without engineering work. | Browser-backed prototype |
-| **Partner dashboard** | Shows distributor, cardholder, volume, and application metrics with shortcuts and recent records. | Provides a network command center. | Fixture-backed UI |
-| **Moderation queue** | Filters proposed changes, compares current and proposed values, and records approve or reject decisions. | Preserves partner governance across distributor-controlled content. | Interactive prototype |
-| **Network analytics** | Calculates portfolio growth, volume, acquisition, status mix, and top distributors. | Helps partners understand network performance. | Fixture-backed UI |
+| **Agency dashboard** | Shows distributor, cardholder, volume, and application metrics with shortcuts and recent records. | Provides a network command center. | Fixture-backed UI |
+| **Moderation queue** | Filters proposed changes, compares current and proposed values, and records approve or reject decisions. | Preserves agency governance across distributor-controlled content. | Interactive prototype |
+| **Network analytics** | Calculates portfolio growth, volume, acquisition, status mix, and top distributors. | Helps agencies understand network performance. | Fixture-backed UI |
 | **Network ledger** | Searches and inspects transactions across distributors. | Centralizes operational visibility. | Fixture-backed UI |
 | **Organization user management** | Invites users, assigns roles and scopes, edits access, and manages invitation lifecycle. | Supports delegated operations with explicit boundaries. | Interactive prototype |
-| **Multi-organization membership and transfers** | Defines organization-scoped roles, direct and inherited access, stable distributor identity, transfer approvals, historical attribution, and entitlement reconciliation. | Allows one identity to work across organizations and lets distributors change governing partners safely. | Latest target specification; not implemented |
+| **Multi-organization membership and transfers** | Defines organization-scoped roles, direct and inherited access, stable distributor identity, transfer approvals, historical attribution, and entitlement reconciliation. | Allows one identity to work across organizations and lets distributors change governing agencies safely. | Latest target specification; not implemented |
 | **Invitation claim** | Presents and accepts a tokenized Distributor Admin invitation. | Provides a clear owner handoff. | Fixture-backed flow |
 | **Distributor launch overview** | Shows shortcuts, onboarding progress, outstanding tasks, and recent activity. | Guides Distributor Admins toward launch readiness. | Interactive prototype |
 | **Card designer** | Edits label, last four digits, visual treatment, and terms with a live card preview. | Keeps the card aligned with distributor branding. | Browser-backed prototype |
-| **Partner and distributor site builder** | Edits homepage and application/signup pages, section visibility and order, reusable content, assets, and theme with responsive previews. | Lets operators create branded acquisition pages without code. | Interactive prototype; production publishing is not wired |
+| **Agency and distributor site builder** | Edits homepage and application/signup pages, section visibility and order, reusable content, assets, and theme with responsive previews. | Lets operators create branded acquisition pages without code. | Interactive prototype; production publishing is not wired |
 | **Public distributor site** | Renders distributor brand, card, configured content, terms, benefits, and signup calls to action. | Gives every distributor a dedicated acquisition surface. | Interactive prototype |
 | **Cardholder signup** | Captures contact details, simulates email verification, creates a cardholder record, and issues a prototype card. | Demonstrates the complete acquisition handoff. | Browser-backed prototype |
 | **Cardholder management** | Searches, inspects, creates, and invites cardholders or vertical-specific members. | Supports day-to-day audience operations. | Browser-backed prototype |
 | **App and landing configuration** | Edits public copy, CTA language, theme colors, and sections with a public preview. | Keeps the customer-facing experience on brand. | Browser-backed prototype |
-| **App Marketplace** | Selects entitled apps including Giving, Rewards, Partners, Discounts, Updates, Wallet, QR Pay, and Boosts. | Lets each distributor shape its supporter experience. | Interactive preview configuration |
+| **App Marketplace** | Selects entitled apps including Giving, Rewards, Agencies, Discounts, Updates, Wallet, QR Pay, and Boosts. | Lets each distributor shape its supporter experience. | Interactive preview configuration |
 | **Cardholder app** | Displays branded card, balances, points, QR action, recent activity, and basic navigation. | Provides a coherent end-user program view. | Interactive preview |
 | **Benefits and perks** | Configures campaign benefits, offers, cashback, loyalty, points, and merchant eligibility. | Adapts program value to each vertical and audience. | Interactive prototype |
 | **Custom currency** | Defines a branded currency, earn rules, welcome bonus, sample math, and boosted offers. | Gives distributors a differentiated rewards model. | Browser-backed prototype; API client foundations exist |
@@ -396,7 +396,7 @@ A branded card network is a partner-governed collection of distributor programs.
 | **Distributor analytics** | Shows member growth, activity, volume, and program-health breakdowns using vertical-aware language. | Gives each distributor a focused performance view. | Fixture-backed UI |
 | **Audit history** | Lists configuration and operational events. | Improves accountability and troubleshooting. | Fixture-backed UI |
 | **Network and distributor settings** | Shows identity, owner, slug, vertical, branding, and operational defaults. | Keeps tenant configuration discoverable. | Current UI, partially editable by surface |
-| **Portal authentication and recovery** | Provides partner/distributor portal selection, role-protected layouts, safe redirects, session foundations, and password reset. | Separates administrative contexts and supports secure account recovery. | Application foundation with configurable prototype bypass |
+| **Portal authentication and recovery** | Provides agency/distributor portal selection, role-protected layouts, safe redirects, session foundations, and password reset. | Separates administrative contexts and supports secure account recovery. | Application foundation with configurable prototype bypass |
 | **mCards integrations** | Proxies Management API requests for locations, cards, campaigns, and cardholders; provides SSO and Currency API clients. | Connects the builder to mCards systems of record when configured. | Server integration foundation |
 
 ## 4. Training Modules & User Enablement
@@ -407,9 +407,9 @@ The current product does not contain a standalone learning center or a mandatory
 
 #### Module 1: Understand the Network Model
 
-- Explain the relationship between the Partner, its Partner Admins, each Distributor and its Distributor Admins, the public site, signup, and cardholder app.
+- Explain the relationship between the Agency, its Agency Admins, each Distributor and its Distributor Admins, the public site, signup, and cardholder app.
 - Use the Partner Admin dashboard and distributor pipeline to show how an application becomes a live program.
-- Clarify partner-governed access versus direct distributor membership.
+- Clarify agency-governed access versus direct distributor membership.
 
 #### Module 2: Provision a Distributor
 
@@ -433,7 +433,7 @@ The current product does not contain a standalone learning center or a mandatory
 
 - Review cardholder records, transactions, anonymous activity, analytics, and history.
 - Demonstrate moderation by comparing a current value with a proposed change and approving or rejecting it.
-- Explain how Partner Admin and Distributor Admin roles change available actions.
+- Explain how Agency Admin and Distributor Admin roles change available actions in Partner Admin.
 
 ### 4.2 Ongoing In-Product Enablement
 
@@ -473,7 +473,7 @@ The current support model relies on:
 
 All administrative and public experiences preserve context through the active network or distributor identity.
 
-- Partner Admin navigation centers the partner network and portfolio-level tools.
+- Partner Admin navigation centers the agency network and portfolio-level tools.
 - Distributor Admin navigation adopts the distributor name, brand, vertical terminology, and entitled modules.
 - Public pages and app previews use distributor-specific colors, card design, copy, benefits, and calls to action.
 - Role checks determine whether a user can edit, moderate, export, invite, or only inspect.
@@ -483,7 +483,7 @@ All administrative and public experiences preserve context through the active ne
 ┌──────────────────────────────────────────────────────────────────┐
 │ Partner Admin                              [Account / Role]       │
 ├──────────────────────────────────────────────────────────────────┤
-│ [Partner or Distributor Identity]  Contextual navigation         │
+│ [Agency or Distributor Identity]  Contextual navigation         │
 │                                                                  │
 │ Page purpose and current status                                  │
 │ [Primary action] [Preview] [Search / Filter]                     │
@@ -500,7 +500,7 @@ If the current product is documented in a formal help center, the initial inform
 
 - _Article:_ Choosing the Partner Admin or Distributor Admin portal.
 - _Article:_ Accepting, resending, revoking, and troubleshooting organization invitations.
-- _Article:_ Understanding partner roles, distributor roles, direct access, and governed-distributor scope.
+- _Article:_ Understanding agency roles, distributor roles, direct access, and governed-distributor scope.
 - _Article:_ Resetting a password and returning to the originally requested page.
 - _Article:_ Using mCards WebView SSO and resolving an invalid session.
 
@@ -515,7 +515,7 @@ If the current product is documented in a formal help center, the initial inform
 #### Cluster 3: Brand, Card, Site, and App Configuration
 
 - _Article:_ Designing a distributor card and managing card terms.
-- _Article:_ Editing partner and distributor sites, signup pages, sections, content blocks, and themes.
+- _Article:_ Editing agency and distributor sites, signup pages, sections, content blocks, and themes.
 - _Article:_ Previewing desktop and mobile layouts.
 - _Article:_ Selecting entitled modules in the App Marketplace.
 - _Article:_ Understanding which configuration powers the public site, signup flow, and app preview.
@@ -534,7 +534,7 @@ If the current product is documented in a formal help center, the initial inform
 - _Article:_ Understanding signup verification and prototype card issuance.
 - _Article:_ Searching the transaction ledger and filtering earn, purchase, and redemption activity.
 - _Article:_ Understanding anonymous cardholder identifiers in the activity ledger.
-- _Article:_ Reading partner and distributor analytics.
+- _Article:_ Reading agency and distributor analytics.
 - _Article:_ Using audit history to investigate configuration changes.
 
 #### Cluster 6: Governance and mCards Integrations

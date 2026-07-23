@@ -1,4 +1,5 @@
-import { pgTable, uuid, varchar, text, boolean, timestamp } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, pgTable, uuid, varchar, text, boolean, timestamp } from 'drizzle-orm/pg-core';
 
 // ============================================
 // User Roles
@@ -11,23 +12,41 @@ export type UserRole = (typeof userRoleEnum)[number];
 // Users Table
 // ============================================
 
-export const users = pgTable('users', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  email: varchar('email', { length: 255 }).notNull().unique(),
-  name: varchar('name', { length: 100 }),
-  image: text('image'),
-  emailVerified: boolean('email_verified').notNull().default(false),
-  role: varchar('role', { length: 20 }).notNull().default('user'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
-  // mCards-specific fields
-  phone: varchar('phone', { length: 20 }),
-  mcardCardholderId: varchar('mcard_cardholder_id', { length: 100 }).unique(),
-  mcardCardholderCardId: varchar('mcard_cardholder_card_id', { length: 100 }),
-  mcardAccessToken: text('mcard_access_token'),
-  mcardRefreshToken: text('mcard_refresh_token'),
-  mcardTokenExpiry: timestamp('mcard_token_expiry'),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    email: varchar('email', { length: 255 }).notNull().unique(),
+    name: varchar('name', { length: 100 }),
+    image: text('image'),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    role: varchar('role', { length: 20 }).notNull().default('user'),
+    identityStatus: varchar('identity_status', { length: 16 })
+      .$type<'active' | 'disabled' | 'archived'>()
+      .notNull()
+      .default('active'),
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    phone: varchar('phone', { length: 20 }),
+  },
+  (table) => [
+    check(
+      'users_identity_status_check',
+      sql`${table.identityStatus} in ('active', 'disabled', 'archived')`
+    ),
+    check(
+      'users_disabled_state_check',
+      sql`(${table.identityStatus} = 'disabled') = (${table.disabledAt} is not null)`
+    ),
+    check(
+      'users_archived_state_check',
+      sql`(${table.identityStatus} = 'archived') = (${table.archivedAt} is not null)`
+    ),
+    index('users_identity_status_idx').on(table.identityStatus, table.createdAt),
+  ]
+);
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

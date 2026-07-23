@@ -4,7 +4,7 @@
 
 - Status: Complete working-outline set; individual deep dives remain in progress
 - Date: July 16, 2026
-- Scope: Fully functional mCards Partner Admin / Network Builder
+- Scope: Fully functional Partner Admin
 - Delivery plan: [Fully Functional Product Implementation Plan](../specs/fully-functional-implementation-plan-2026-07-16.md)
 
 ## 1. Purpose
@@ -23,7 +23,7 @@ Use the documents under `docs/specs/` as decision context, not merely as backgro
 
 1. The PRD defines product capabilities, actors, workflows, terminology, and the current implementation boundary.
 2. A specific later-dated specification takes precedence over an earlier broad architecture statement for its subject.
-3. The transfer and multi-organization specification supersedes the backend document's permanently nested Partner/Distributor assumptions and copied Partner ownership on Distributor records.
+3. The transfer and multi-organization specification supersedes the backend document's permanently nested Agency/Distributor assumptions and copied Agency ownership on Distributor records.
 4. The site-builder and custom-domain specifications remain authoritative for publishing and routing, with their ownership columns reconciled to the later transfer-safe organization model.
 5. The batch-invitation specification remains authoritative for preflight, row decisions, idempotency, uniqueness, delivery, and acceptance behavior.
 6. The implementation plan controls delivery sequence and exit gates; it does not replace a capability's detailed architecture.
@@ -39,8 +39,8 @@ Each architecture document therefore separates **established decisions** inherit
 |---|---|---|---|
 | 00 | [System context and overview](00-system-context-and-architecture-overview.md) | Product actors, system context, containers, major data flows, systems of record, architecture summary, glossary, and document navigation | Detailed module schemas or endpoint contracts |
 | 01 | [Principles and module boundaries](01-architecture-principles-and-module-boundaries.md) | Modular-monolith rules, dependency direction, module public APIs, transaction boundaries, domain events, naming, and architecture enforcement | Product-specific workflows |
-| 02 | [Organizations, tenancy, governance, and transfers](02-organizations-tenancy-governance-and-transfers.md) | Partner and Distributor organizations, governance relationships, tenant ownership, direct versus inherited scope, transfer workflow, history policy, and invariants | Login/session mechanics and general permission evaluation |
-| 03 | [Identity, authentication, and authorization](03-identity-authentication-and-authorization.md) | Better Auth, mCards SSO, users, sessions, memberships, role templates, access scopes, invitations, request context, policies, organization switching, and support elevation | Distributor business lifecycle or mCards operational resources |
+| 02 | [Organizations, tenancy, governance, and transfers](02-organizations-tenancy-governance-and-transfers.md) | Agency and Distributor organizations, governance relationships, tenant ownership, direct versus inherited scope, transfer workflow, history policy, and invariants | Login/session mechanics and general permission evaluation |
+| 03 | [Identity, authentication, and authorization](03-identity-authentication-and-authorization.md) | Better Auth-only product identity, users, sessions, memberships, role templates, access scopes, invitations, request context, policies, organization switching, support elevation, and separation from mCards API credentials | Distributor business lifecycle or mCards operational resources |
 | 04 | [Data architecture, persistence, and ownership](04-data-architecture-persistence-and-ownership.md) | PostgreSQL conventions, table ownership, IDs, constraints, indexes, versioning, JSONB rules, retention, archival, migrations, RLS, object storage, and data classification | Business workflow behavior beyond persistence concerns |
 | 05 | [API, application services, and contracts](05-api-application-services-and-contracts.md) | HTTP conventions, route handlers, commands, queries, DTOs, validation, pagination, errors, concurrency, idempotency, API versioning, and compatibility | Provider-specific integration details |
 
@@ -78,7 +78,7 @@ Initial ADRs should cover:
 1. Modular monolith instead of microservices.
 2. Unified organizations with time-bound governance relationships.
 3. Organization memberships and role templates instead of global domain roles.
-4. Distributor-owned records without copied current Partner ownership.
+4. Distributor-owned records without copied current Agency ownership.
 5. PostgreSQL versus mCards system-of-record boundaries.
 6. Transactional outbox and idempotent background workers.
 7. Immutable published versions for customer-facing content.
@@ -307,7 +307,7 @@ Enforce these rules:
 7. Modules coordinate synchronously through explicit application APIs or asynchronously through versioned events. They do not update each other's tables.
 8. The application service that owns a business state transition owns its database transaction.
 9. Repositories require tenant or organization context for protected data; an unscoped domain query should be difficult to express.
-10. `platform/` provides technical mechanisms and must not contain Partner, Distributor, campaign, cardholder, or publishing policy.
+10. `platform/` provides technical mechanisms and must not contain Agency, Distributor, campaign, cardholder, or publishing policy.
 11. `integrations/` translates external contracts and handles transport concerns. Authorization remains in the calling application service.
 12. Avoid a replacement `shared/` or `utils/` junk drawer. Promote code only when it is genuinely stable and used by multiple modules.
 
@@ -366,7 +366,9 @@ Migration should be incremental. A feature moves when its production persistence
 
 ## 11. Naming conventions
 
-- Use **Partner** and **Distributor** in domain code. Use “network” only in product copy or stable legacy URLs.
+- Use **Partner Admin** only for the product and administration application; it is not an organization type or role.
+- Use **Agency** and **Distributor** in domain code. Use “network” only in product copy or stable legacy URLs.
+- Use **Agency Admin** for the Agency-scoped administrative role.
 - Name modules for business capabilities, not screens: `applications-onboarding`, not `pipeline-page`.
 - Commands use verbs: `ApproveApplication`, `PublishSiteDraft`, `IssueCard`.
 - Queries state their result: `ListGovernedDistributors`, `GetCardholderActivity`.

@@ -6,7 +6,7 @@
 
 ## Context
 
-The Network Builder owns configuration and workflow, while mCards already owns operational card and financial facts. Allowing both systems to mutate the same resource independently would create drift.
+The Partner Admin owns configuration and workflow, while mCards already owns operational card and financial facts. Allowing both systems to mutate the same resource independently would create drift.
 
 ## Decision
 
@@ -15,7 +15,7 @@ Use PostgreSQL for organizations, access, workflow, configuration, publication, 
 ## Alternatives considered
 
 - Make PostgreSQL authoritative for all mCards resources.
-- Treat mCards as the source for Network Builder drafts and workflow.
+- Treat mCards as the source for Partner Admin drafts and workflow.
 
 ## Consequences
 

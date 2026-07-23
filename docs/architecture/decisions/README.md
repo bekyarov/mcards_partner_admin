@@ -18,7 +18,7 @@ Each ADR records context, decision, alternatives, consequences, sources, and sta
 1. [0001 — Use a modular monolith](0001-use-a-modular-monolith.md)
 2. [0002 — Use unified organizations and time-bound governance](0002-unified-organizations-and-time-bound-governance.md)
 3. [0003 — Authorize through organization memberships](0003-organization-membership-authorization.md)
-4. [0004 — Keep Distributor-owned records independent of current Partner](0004-transfer-safe-distributor-record-ownership.md)
+4. [0004 — Keep Distributor-owned records independent of current Agency](0004-transfer-safe-distributor-record-ownership.md)
 5. [0005 — Split PostgreSQL and mCards system-of-record responsibilities](0005-postgresql-and-mcards-system-of-record-boundaries.md)
 6. [0006 — Use a transactional outbox and idempotent workers](0006-transactional-outbox-and-idempotent-workers.md)
 7. [0007 — Publish immutable customer-facing versions](0007-immutable-published-versions.md)

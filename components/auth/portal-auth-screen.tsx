@@ -80,7 +80,7 @@ export function PortalAuthScreen({
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="portal-password">Password</Label>
-                  <Link className="text-xs font-medium text-zinc-600 hover:text-zinc-950" href="/reset-password">
+                  <Link className="text-xs font-medium text-zinc-600 hover:text-zinc-950" href={`/reset-password?portal=${portal}`}>
                     Forgot password?
                   </Link>
                 </div>

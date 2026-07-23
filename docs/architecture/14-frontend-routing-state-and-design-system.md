@@ -25,7 +25,7 @@ Define Next.js routing, server/client boundaries, data access, mutation handling
 - Authentication and invitation claim.
 - Partner Admin portal.
 - Distributor Admin portal.
-- Partner and Distributor public sites.
+- Agency and Distributor public sites.
 - Cardholder signup and app.
 - Platform support and diagnostics.
 

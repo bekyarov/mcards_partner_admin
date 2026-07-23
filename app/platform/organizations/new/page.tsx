@@ -21,8 +21,8 @@ export default async function NewPartnerOrganizationPage() {
         <section className="rounded-xl border bg-white p-6 shadow-sm">
           <h1 className="text-2xl font-semibold">Create Partner organization</h1>
           <p className="mb-6 mt-2 text-sm leading-6 text-zinc-600">
-            This platform operation creates the tenant and your initial audited
-            Partner Owner membership.
+            This platform operation creates the tenant and sends its initial
+            owner a secure, audited invitation.
           </p>
           <CreatePartnerForm />
         </section>

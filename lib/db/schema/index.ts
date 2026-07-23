@@ -4,6 +4,7 @@ export * from '@/modules/organizations/infrastructure/db/schema';
 export * from '@/modules/identity-access/infrastructure/db/schema';
 export * from '@/modules/identity-access/infrastructure/db/invitation-schema';
 export * from '@/modules/governance-audit/infrastructure/db/schema';
+export * from '@/modules/integrations-mcards/infrastructure/db/schema';
 export * from '@/platform/jobs/infrastructure/db/schema';
 export * from '@/platform/idempotency/infrastructure/db/schema';
 export { appSchema, internalSchema } from '@/platform/db/schemas';

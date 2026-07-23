@@ -30,10 +30,10 @@ This changelog summarizes the complete Git history of the project from its incep
 - Removed the `/v2` prefix and made the network-builder experience the main application.
 - Removed the obsolete v1 application, authentication pages, and original v1 page builder.
 - Reorganized `components/v2` and `lib/v2` into primary `components` and `lib/network-builder` modules.
-- Added dedicated network-admin and partner-admin portal entry points.
+- Added dedicated Partner Admin and Agency Admin portal entry points.
 - Introduced portal-aware authentication and role-based authorization flows.
 - Added account-menu and password-reset experiences.
-- Added protected layouts for network admin, distributor admin, and distributor app areas.
+- Added protected layouts for Partner Admin, distributor admin, and distributor app areas.
 - Updated routing, middleware/proxy behavior, environment configuration, styles, and README documentation.
 
 ### Backend and organization-management specifications (`dcae366`)
@@ -44,7 +44,7 @@ This changelog summarizes the complete Git history of the project from its incep
 
 ### Simplified portal authentication (`fa4691a`)
 
-- Consolidated the separate network-admin and partner-admin login entry points into a simpler portal-auth experience.
+- Consolidated the separate Partner Admin and Agency Admin login entry points into a simpler portal-auth experience.
 - Reduced the portal authentication component substantially.
 - Added centralized authentication configuration.
 - Introduced a prototype-mode authentication bypass.
@@ -85,5 +85,5 @@ This changelog summarizes the complete Git history of the project from its incep
 
 - Corrected behavior when authentication is disabled for prototype or development use.
 - Updated the auth API route to handle disabled-auth mode safely.
-- Adjusted network-admin, distributor-admin, and distributor-app layouts accordingly.
+- Adjusted partner-admin, distributor-admin, and distributor-app layouts accordingly.
 - Updated the root-page routing behavior so the application remains accessible when authentication is bypassed.

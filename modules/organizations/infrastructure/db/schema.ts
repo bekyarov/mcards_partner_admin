@@ -40,6 +40,7 @@ export const organizations = appSchema.table(
     id: uuid('id').defaultRandom().primaryKey(),
     type: organizationTypeEnum('type').notNull(),
     name: varchar('name', { length: 200 }).notNull(),
+    slug: varchar('slug', { length: 100 }).notNull(),
     status: varchar('status', { length: 32 })
       .$type<OrganizationStatus>()
       .notNull()
@@ -65,6 +66,13 @@ export const organizations = appSchema.table(
       sql`(${table.status} = 'archived') = (${table.archivedAt} is not null)`
     ),
     index('organizations_type_status_idx').on(table.type, table.status),
+    uniqueIndex('organizations_slug_unique')
+      .on(table.slug)
+      .where(sql`${table.slug} is not null`),
+    check(
+      'organizations_slug_format_check',
+      sql`${table.slug} is null or ${table.slug} ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'`
+    ),
   ]
 );
 
@@ -85,6 +93,10 @@ export const distributorProfiles = appSchema.table(
       .primaryKey()
       .references(() => organizations.id, { onDelete: 'restrict' }),
     vertical: varchar('vertical', { length: 100 }),
+    contactEmail: varchar('contact_email', { length: 320 }),
+    contactPhone: varchar('contact_phone', { length: 32 }),
+    websiteUrl: text('website_url'),
+    brandColor: varchar('brand_color', { length: 7 }),
     ...auditColumns(),
   }
 );

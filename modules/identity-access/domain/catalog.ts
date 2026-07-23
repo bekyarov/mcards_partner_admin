@@ -53,12 +53,17 @@ export const permissionCatalog = [
   { key: 'distributor.audit.read', risk: 'high' },
   { key: 'platform.organizations.read', risk: 'high' },
   { key: 'platform.organizations.manage', risk: 'critical' },
+  { key: 'platform.users.read', risk: 'high' },
+  { key: 'platform.users.manage', risk: 'critical' },
   { key: 'platform.governance.override_transfer', risk: 'critical' },
   { key: 'platform.access.manage', risk: 'critical' },
   { key: 'platform.support.request_elevation', risk: 'high' },
   { key: 'platform.support.approve_elevation', risk: 'critical' },
   { key: 'platform.audit.read', risk: 'critical' },
   { key: 'platform.jobs.manage', risk: 'critical' },
+  { key: 'platform.integrations.read', risk: 'high' },
+  { key: 'platform.integrations.manage', risk: 'critical' },
+  { key: 'platform.distributors.launch', risk: 'critical' },
 ] as const satisfies readonly {
   key: string;
   risk: PermissionRiskLevel;
@@ -86,6 +91,7 @@ const distributorReadPermissions = [
   'distributor.analytics.read',
   'distributor.transactions.read',
   'distributor.moderation.read',
+  'distributor.integrations.read',
   'distributor.audit.read',
 ] as const satisfies readonly PermissionKey[];
 
@@ -140,6 +146,8 @@ export const systemRoleCatalog = [
     assignabilityRank: 20,
     permissionKeys: [
       'platform.organizations.read',
+      'platform.users.read',
+      'platform.integrations.read',
       'platform.support.request_elevation',
       'platform.audit.read',
     ],

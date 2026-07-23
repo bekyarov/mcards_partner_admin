@@ -24,18 +24,16 @@ The application uses React 19, TypeScript, Tailwind CSS, Better Auth, Drizzle, a
 
 All three entry screens share the same responsive auth flow. Cardholders can create their own accounts; admin accounts are invitation-only. Protected URLs retain their requested URL through `callbackUrl`, and server layouts enforce role access after the session is resolved.
 
-Password recovery uses Better Auth. Set `AUTH_EMAIL_WEBHOOK_URL` to an endpoint that accepts the following JSON payload:
+Password recovery, email verification, and organization invitations are delivered directly through Resend. Configure these server-only values:
 
-```json
-{
-  "template": "password-reset",
-  "to": "person@example.com",
-  "name": "Person Name",
-  "resetUrl": "https://example.com/api/auth/reset-password/..."
-}
+```dotenv
+RESEND_API_KEY=re_...
+EMAIL_FROM=mCards <no-reply@your-verified-domain.example>
+# Optional
+EMAIL_REPLY_TO=support@your-verified-domain.example
 ```
 
-If `AUTH_EMAIL_WEBHOOK_TOKEN` is set, it is sent as a Bearer token. In local development without a webhook, the reset URL is written to the server console.
+`EMAIL_FROM` must use a sender domain verified by the Resend account. Organization invitations are queued in the transactional outbox and sent by the job worker; password reset and verification messages are sent during their Better Auth request. `JOB_RUNNER_SECRET` protects the internal worker endpoint and is unrelated to Resend authentication.
 
 ## Route structure
 
@@ -94,4 +92,4 @@ The role column is already a `varchar`, so promoting existing users does not req
 
 ## mCards integration
 
-When the application is opened inside the mCards WebView, the proxy can exchange a Bearer token for a Better Auth session through `/api/auth/mcards-sso/callback`. Management and Currency API clients live under `lib/mcards/`; configure their endpoints and credentials in `.env.local`.
+Partner Admin uses Better Auth exclusively for local authentication and sessions. mCards credentials are server-only integration credentials and are never accepted as Partner Admin login tokens. Management and Currency API clients live under `lib/mcards/`; configure their endpoints and credentials in `.env.local`.

@@ -14,7 +14,10 @@ export function CreateDistributorForm({
 }) {
   const router = useRouter();
   const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [ownerEmail, setOwnerEmail] = useState('');
   const [vertical, setVertical] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
   const [timeZone, setTimeZone] = useState('UTC');
   const [currency, setCurrency] = useState('USD');
   const [submitting, setSubmitting] = useState(false);
@@ -33,7 +36,10 @@ export function CreateDistributorForm({
         },
         body: JSON.stringify({
           name,
+          slug: slug || undefined,
+          ownerEmail,
           vertical: vertical || null,
+          contactEmail: contactEmail || null,
           timeZone,
           defaultCurrency: currency.toUpperCase(),
         }),
@@ -55,6 +61,20 @@ export function CreateDistributorForm({
         <Label htmlFor="distributor-name">Organization name</Label>
         <Input id="distributor-name" onChange={(event) => setName(event.target.value)} required value={name} />
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Label htmlFor="distributor-slug">URL slug</Label>
+          <Input id="distributor-slug" onChange={(event) => setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} placeholder="generated-from-name" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug} />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="distributor-owner-email">Initial owner email</Label>
+          <Input id="distributor-owner-email" onChange={(event) => setOwnerEmail(event.target.value)} required type="email" value={ownerEmail} />
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="distributor-contact-email">Contact email</Label>
+        <Input id="distributor-contact-email" onChange={(event) => setContactEmail(event.target.value)} type="email" value={contactEmail} />
+      </div>
       <div className="grid gap-2">
         <Label htmlFor="distributor-vertical">Vertical</Label>
         <Input id="distributor-vertical" onChange={(event) => setVertical(event.target.value)} placeholder="Retail, association, employer…" value={vertical} />
@@ -71,7 +91,7 @@ export function CreateDistributorForm({
       </div>
       <div className="flex gap-3">
         <Button disabled={submitting} type="submit">
-          {submitting ? 'Provisioning…' : 'Provision Distributor'}
+          {submitting ? 'Provisioning and inviting…' : 'Create Distributor and invite owner'}
         </Button>
         <Button onClick={() => router.back()} type="button" variant="outline">Cancel</Button>
       </div>

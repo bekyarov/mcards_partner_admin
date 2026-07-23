@@ -4,7 +4,8 @@
 
 - Status: Proposed delivery baseline
 - Date: July 16, 2026
-- Product: mCards Partner Admin / Network Builder
+- Product: Partner Admin
+- Version 1 delivery scope: [Distributor Admin — Version 1 API-Feasible Product Scope](distributor-admin-api-feasible-scope-2026-07-22.md)
 - Primary product source: [Partner Admin PRD](../partner-admin-prd-onboarding-education-training-help-systems.md)
 - Primary architecture source: [Backend Architecture](backend-architecture-2026-07-15_11-13-12_EEST.md)
 - Related specifications:
@@ -15,7 +16,7 @@
 
 ## 1. Outcome and scope
 
-The target is a secure, durable, multi-user production product in which a Partner can acquire, launch, govern, and transfer Distributors; a Distributor can configure and operate its program; and a cardholder can enroll and use the supported digital experience.
+The target is a secure, durable, multi-user production product in which an Agency can acquire, launch, govern, and transfer Distributors; a Distributor can configure and operate its program; and a cardholder can enroll and use the supported digital experience.
 
 For this plan, **fully functional** means:
 
@@ -37,7 +38,7 @@ The following remain outside this product completion scope unless separately app
 - Transaction settlement, disputes, fraud, or chargebacks.
 - An unrestricted website-design canvas or arbitrary customer code.
 
-These are adjacent platform or regulated-financial capabilities, not unfinished versions of the current Network Builder workflows.
+These are adjacent platform or regulated-financial capabilities, not unfinished versions of the current Partner Admin workflows.
 
 ## 2. PRD and architecture comparison
 
@@ -47,13 +48,13 @@ The PRD and later specifications add requirements that change or extend parts of
 
 | Capability | PRD target | Architecture coverage | Required resolution |
 |---|---|---|---|
-| Tenant model | Partners and Distributors are stable organizations connected by time-bound governance | Original hierarchy treats a Distributor as permanently nested under a Partner | Use unified organizations plus governance relationships; do not encode permanent ownership in identity or routes |
-| Membership and roles | One user can hold multiple organization memberships and roles; Distributor access may be direct or inherited | Scoped roles are recommended, but separate partner/distributor membership tables and a global hierarchy are assumed | Use organization memberships, role templates, membership roles, access scopes, and an access-path-aware request context |
+| Tenant model | Agencies and Distributors are stable organizations connected by time-bound governance | Original hierarchy treats a Distributor as permanently nested under an Agency | Use unified organizations plus governance relationships; do not encode permanent ownership in identity or routes |
+| Membership and roles | One user can hold multiple organization memberships and roles; Distributor access may be direct or inherited | Scoped roles are recommended, but separate agency/distributor membership tables and a global hierarchy are assumed | Use organization memberships, role templates, membership roles, access scopes, and an access-path-aware request context |
 | Distributor transfers | Approval, preflight, scheduled execution, entitlement reconciliation, historical policy, and audit | Not present in the original core model or implementation order | Add governance history, transfer workflow, immutable attribution, and idempotent execution from the start of schema design |
-| Record ownership | Distributor-owned records follow the stable Distributor; historical events retain attributed Partner | Architecture says to copy `partner_id` onto all Distributor-owned records | Store `distributor_id` on Distributor-owned state; add immutable `attributed_partner_id` only where historical attribution is required |
+| Record ownership | Distributor-owned records follow the stable Distributor; historical events retain attributed Agency | Architecture says to copy `agency_id` onto all Distributor-owned records | Store `distributor_id` on Distributor-owned state; add immutable `attributed_agency_id` only where historical attribution is required |
 | Applications and launch | Public application, review, provisioning, invitation, checklist, and lifecycle | State machines and a first vertical slice are described | Implement as the first end-to-end production slice after IAM |
 | Program configuration | Brand, card, app, features, benefits, currency, and vertical-aware settings | Core tables and module boundaries are identified | Add versioning, optimistic concurrency, entitlement provenance, validation, moderation policy, and publication semantics |
-| Site builder and domains | Partner and Distributor sites, preview, publishing, moderation, rollback, and branded domains | Architecture lists sites and versions but not the complete workflow | Implement the dedicated builder and domain specifications on top of the shared IAM, audit, job, and publishing foundations |
+| Site builder and domains | Agency and Distributor sites, preview, publishing, moderation, rollback, and branded domains | Architecture lists sites and versions but not the complete workflow | Implement the dedicated builder and domain specifications on top of the shared IAM, audit, job, and publishing foundations |
 | Cardholder onboarding | Real contact verification, enrollment, digital-card record, and app handoff | Cardholder tables and mCards boundary are outlined | Define identity versus enrollment, verification provider, issuance orchestration, recovery, consent, and failure handling |
 | Engagement | Imports, one-time campaigns, automated journeys, perks, messages, and real delivery | Campaign, perk, message, and delivery tables are proposed | Add consent/suppression, provider adapters, scheduling, audience snapshots, delivery events, and retry rules |
 | Ledger and analytics | Distributor and portfolio reporting, transaction search, audit history, and exports | Transaction mirror and aggregates are recommended | Define synchronization freshness, immutable attribution, PII masking, export jobs, and historical transfer visibility |
@@ -69,7 +70,7 @@ The following decisions reconcile the documents and should be recorded as archit
 Use a unified organization model:
 
 ```text
-organizations (partner | distributor)
+organizations (agency | distributor)
   ├── organization_profiles
   ├── organization_memberships
   │     ├── membership_roles
@@ -78,18 +79,18 @@ organizations (partner | distributor)
 ```
 
 - A Distributor's ID and public route do not change when governance changes.
-- A Distributor has at most one active governing Partner.
+- A Distributor has at most one active governing Agency.
 - Direct Distributor membership survives a transfer.
-- Inherited Distributor access requires both an active Partner membership and an active governance relationship.
+- Inherited Distributor access requires both an active Agency membership and an active governance relationship.
 - Authorization returns the access path used, and audit events preserve it.
 - The Better Auth session identifies the user; it is not the source of truth for current memberships or permissions.
 - The existing global `users.role` may support a short migration bridge, but it must not authorize production domain operations.
 
 ### 3.2 Ownership and historical attribution
 
-- Partner-owned records store `partner_organization_id`.
-- Distributor-owned mutable records store `distributor_organization_id`, not a copied current Partner ID.
-- Historical facts that feed Partner reporting store an immutable `attributed_partner_organization_id` and `occurred_at`.
+- Agency-owned records store `agency_organization_id`.
+- Distributor-owned mutable records store `distributor_organization_id`, not a copied current Agency ID.
+- Historical facts that feed Agency reporting store an immutable `attributed_agency_organization_id` and `occurred_at`.
 - Tenant checks resolve current or historical access according to the operation and transfer history policy.
 - Organization deletion is archival; it must not cascade through operational history.
 
@@ -111,6 +112,8 @@ integrations          audit-jobs             education-support
 ```
 
 Route handlers and server components call application services. Services own transactions and state transitions. Repositories enforce tenant filters. Adapters isolate mCards, email, SMS, push, storage, domain-provider, and search-provider contracts.
+
+Better Auth and PostgreSQL own all Partner Admin users, sessions, organizations, memberships, roles, and authorization. There is no shared end-user authentication layer with mCards. Server-side adapters use explicit connection credentials and connection-scoped mappings from local resources to mCards UUIDs only after local authorization succeeds.
 
 ### 3.5 Shared production primitives
 
@@ -164,7 +167,8 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 - Confirm the decisions listed in Section 9, especially mCards ownership, publishing policy, providers, domains, and transfer history.
 - Disable or protect `/api/mcards/auth`; never return the shared service token to a caller.
 - Protect all mCards proxy routes with a validated server session, scoped permission, local external mapping, input validation, rate limits, and safe error mapping.
-- Enforce accepted mCards JWT issuer and audience; remove full claim and sensitive-identity logging.
+- Retire the prototype mCards WebView SSO/JWT path from the target architecture; Partner Admin users authenticate only through Better Auth.
+- Replace older `/api/management/*` assumptions with contract-tested adapters for the reviewed mCards Distributors v1, Cards v1, and Currency v2 endpoints documented in [mCards API and Data Requirements](mcards-api-and-data-requirements-2026-07-22.md).
 - Make production authentication impossible to bypass through development configuration.
 - Establish test tooling and scripts for unit, integration, API contract, and browser end-to-end tests. The repository currently has no test command or test suite.
 - Add CI gates for type-check, lint, tests, migrations, dependency/security scanning, and production build.
@@ -179,7 +183,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 
 **Deliverables:**
 
-- Add organizations, Partner and Distributor profiles, governance relationships, memberships, role templates, membership roles, membership access scopes, and membership validity windows.
+- Add organizations, Agency and Distributor profiles, governance relationships, memberships, role templates, membership roles, membership access scopes, and membership validity windows.
 - Add invitations with hashed single-use tokens, expiry, revocation, acceptance, and resend behavior.
 - Add entitlement catalog and entitlement assignments with source and transfer behavior.
 - Add audit events, outbox jobs, idempotency records, webhook events, external connections, and external mappings.
@@ -188,7 +192,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 - Replace fixture-driven portal selection with a membership-driven organization switcher and remembered last selection.
 - Support platform support/admin access through separate, audited membership or elevation rules.
 - Create a compatibility migration from the current global role field without trusting it after migration.
-- Add a tenant-isolation test matrix covering Partner, Distributor, direct access, inherited access, expired membership, ended governance, and unrelated organizations.
+- Add a tenant-isolation test matrix covering Agency, Distributor, direct access, inherited access, expired membership, ended governance, and unrelated organizations.
 
 **Exit gate:** A user can belong to multiple organizations and switch among them; direct and inherited access are evaluated correctly; cross-tenant reads and writes fail in API and repository tests; every privileged mutation creates an audit event.
 
@@ -207,7 +211,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 - Calculate the launch checklist from persisted readiness rules rather than UI flags.
 - Add administrative retry and diagnostics for failed invitation or provisioning jobs.
 
-**Exit gate:** A new applicant can submit; a Partner operator can review and approve; the Distributor owner can securely accept access; both parties see the same durable Distributor and correct organization-scoped dashboard from separate browsers.
+**Exit gate:** A new applicant can submit; an Agency operator can review and approve; the Distributor owner can securely accept access; both parties see the same durable Distributor and correct organization-scoped dashboard from separate browsers.
 
 **Release milestone:** Internal production alpha.
 
@@ -219,7 +223,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 
 - Persist brand, card product, app configuration, feature selection, benefits, merchant eligibility, custom currency, and operational settings.
 - Use explicit draft/published versions for customer-facing configuration and optimistic concurrency for mutable drafts.
-- Enforce Partner and platform entitlements; a Distributor may enable only entitled features.
+- Enforce Agency and platform entitlements; a Distributor may enable only entitled features.
 - Add entitlement provenance and `retain`, `revoke`, `inherit_from_target`, or `requires_review` behavior.
 - Implement server-side validation, preview projections, publish commands, rollback where appropriate, and consistent cross-surface reads.
 - Implement configurable moderation policies and submissions for card, app, campaign, profile, import, and governed content changes.
@@ -230,7 +234,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 
 ### Phase 4 — Site builder, publishing, and domains
 
-**Goal:** Deliver safe, durable Partner and Distributor public acquisition sites.
+**Goal:** Deliver safe, durable Agency and Distributor public acquisition sites.
 
 **Deliverables:**
 
@@ -238,13 +242,13 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 - Persist one optimistic-concurrency working draft, assets, immutable published versions, version history, and rollback-by-republication.
 - Implement autosave, conflict UX, validation, secure preview grants, direct or moderated publishing, audit, and cache invalidation.
 - Render public routes only from the published snapshot; remove production fallback to fixture or locally created Distributors.
-- Implement Partner and Distributor page profiles, required legal content, navigation, SEO, social metadata, accessible forms, and responsive/visual regression coverage.
+- Implement Agency and Distributor page profiles, required legal content, navigation, SEO, social metadata, accessible forms, and responsive/visual regression coverage.
 - Add slug reservation, aliases, default platform URLs, canonical URLs, redirects, and not-found behavior.
 - Add exact-host custom-domain resolution, provider adapter, provider-supplied DNS instructions, verification/TLS polling, activation, primary selection, removal, reconciliation, and takeover protection.
 
 **Exit gate:** An authorized user can build, preview, publish, and roll back a site; the public site never exposes a draft; unknown tenants and domains fail closed; a verified custom hostname serves only its assigned published site.
 
-**Release milestone:** Partner and Distributor launch beta.
+**Release milestone:** Agency and Distributor launch beta.
 
 ### Phase 5 — Cardholder enrollment and mCards operations
 
@@ -254,7 +258,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 
 - Separate person identity, Distributor enrollment, and card instance records.
 - Implement signup consent, duplicate/re-entry handling, email verification, expiry, resend, rate limiting, and recovery.
-- Orchestrate card issuance through an mCards adapter with idempotency, external mappings, observable failure states, reconciliation, and safe operator retry.
+- Orchestrate card issuance through an mCards adapter with external mappings, observable failure states, reconciliation, and safe operator retry only after the selected mCards command has a documented idempotency strategy. The reviewed direct-issuance endpoint performs identity verification and remains disabled while KYC is outside scope.
 - Render the cardholder app from the published Distributor configuration and the authenticated user's enrollment.
 - Synchronize card status, balance, and settled activity through scoped reads, webhooks where available, periodic reconciliation, and freshness indicators.
 - Implement supported Currency API operations with permission, validation, ledger/audit entries, idempotency, and separation of duties for sensitive adjustments.
@@ -283,12 +287,12 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 
 ### Phase 7 — Portfolio governance, transfers, analytics, and access at scale
 
-**Goal:** Complete Partner-level governance and advanced multi-organization operation.
+**Goal:** Complete Agency-level governance and advanced multi-organization operation.
 
 **Deliverables:**
 
-- Replace Partner and Distributor dashboard, ledger, analytics, status mix, funnel, top-Distributor, and program-health fixtures with aggregates derived from authoritative data.
-- Define metric contracts, time zones, currency handling, freshness targets, late-event correction, and immutable historical Partner attribution.
+- Replace Agency and Distributor dashboard, ledger, analytics, status mix, funnel, top-Distributor, and program-health fixtures with aggregates derived from authoritative data.
+- Define metric contracts, time zones, currency handling, freshness targets, late-event correction, and immutable historical Agency attribution.
 - Implement scheduled/materialized aggregates, scoped drill-down, PII-safe historical access, and audited exports.
 - Implement Distributor transfer request, approvals, preflight, scheduling, cancellation, execution, failure recovery, notifications, and platform override.
 - Reconcile entitlements, pending moderation, jobs, integrations, public configuration, and history policy during transfer.
@@ -313,7 +317,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 - Write runbooks for access recovery, invitations, failed provisioning, publishing, domains, imports, delivery, mCards synchronization, transfers, and incident escalation.
 - Measure onboarding completion, time to first published site, time to first cardholder, help search success, ticket deflection, and support resolution time.
 
-**Exit gate:** New Partner and Distributor administrators can complete the core launch journeys using product guidance and published help; support can diagnose common failures using audited tools and runbooks rather than database access.
+**Exit gate:** New Agency and Distributor administrators can complete the core launch journeys using product guidance and published help; support can diagnose common failures using audited tools and runbooks rather than database access.
 
 ### Phase 9 — Migration, hardening, staged rollout, and GA
 
@@ -327,7 +331,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 - Complete threat modeling, penetration testing, dependency review, secret rotation, rate-limit validation, privacy review, data retention, and incident-response exercises.
 - Complete performance/load testing, accessibility audit, cross-browser/mobile coverage, disaster-recovery restore, job recovery, and external-provider failure exercises.
 - Define SLOs and alerts for authentication, APIs, jobs, publishing, public sites, domains, enrollment, issuance, integrations, and message delivery.
-- Run staff-only, design-partner, limited-availability, and general-availability cohorts behind feature flags with explicit rollback criteria.
+- Run staff-only, pilot-customer, limited-availability, and general-availability cohorts behind feature flags with explicit rollback criteria.
 - Reconcile documentation, sales material, demos, and support claims to the actual production boundary.
 
 **Exit gate:** All critical journeys pass end-to-end in production-like infrastructure; no critical data comes from prototype state; security and recovery findings are closed or explicitly accepted; launch SLOs, on-call ownership, support readiness, and rollback plans are approved.
@@ -341,7 +345,7 @@ Phases 4 and 5 can run in parallel after Phase 3 when separate teams are availab
 | Authentication containment, scoped roles, multi-organization selection | 0–1 |
 | Applications, pipeline, provisioning, owner invitation, launch overview | 2 |
 | Card, app, features, benefits, currency, settings, moderation, audit history | 3 |
-| Partner/Distributor site builder, public sites, publishing, rollback, domains | 4 |
+| Agency/Distributor site builder, public sites, publishing, rollback, domains | 4 |
 | Signup, verification, issuance, cardholder app, balances, activity, support | 5 |
 | Contacts, promotion hub, campaigns, journeys, perks, delivery, exports | 6 |
 | Portfolio dashboards, analytics, ledgers, transfers, batch access management | 7 |
@@ -371,7 +375,7 @@ Recommended parallel workstreams after Phase 1:
 
 With one cross-functional team, the dependency sequence should be treated as roughly 35–50 calendar weeks. With two product squads plus shared platform/integration capacity, Phases 4 and 5 and portions of Phases 6–8 can overlap, giving a rough planning range of 24–34 calendar weeks. These are scope-ordering ranges, not commitments; provider readiness, compliance review, staffing, and the decisions below must be resolved before dates are baselined.
 
-Each phase should be decomposed into vertical stories no larger than one deployable workflow, and each milestone should be released behind organization-level flags to real internal or design-partner tenants before broader rollout.
+Each phase should be decomposed into vertical stories no larger than one deployable workflow, and each milestone should be released behind organization-level flags to real internal or pilot-customer tenants before broader rollout.
 
 ## 9. Decisions required before schedule commitment
 
@@ -379,8 +383,8 @@ Each phase should be decomposed into vertical stories no larger than one deploya
 |---|---|---|
 | Canonical tenant schema | Unified organizations and time-bound `governs` relationships | Phase 0 |
 | Role assignment | Role templates on memberships; no production authorization from `users.role` | Phase 0 |
-| Partner inherited scope | Explicit Partner membership scope: partner-only, all governed, or selected Distributors | Phase 1 |
-| Initial publishing policy | Direct publishing for trusted Distributor admins with configurable Partner moderation | Phase 3 |
+| Agency inherited scope | Explicit Agency membership scope: agency-only, all governed, or selected Distributors | Phase 1 |
+| Initial publishing policy | Direct publishing for trusted Distributor admins with configurable Agency moderation | Phase 3 |
 | mCards resource ownership | Local drafts; mCards authoritative only after supported publication/issuance | Phase 0–3 |
 | Verification and communication providers | Transactional email first; add SMS/push only after consent and suppression design | Phase 0–5 |
 | Job runtime and dead-letter tooling | One durable PostgreSQL-backed or managed queue abstraction with idempotent workers | Phase 0 |

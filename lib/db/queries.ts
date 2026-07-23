@@ -7,9 +7,3 @@ export async function getUser(userId: string) {
     where: eq(users.id, userId),
   });
 }
-
-export async function getUserByMCardsId(mcardCardholderId: string) {
-  return db.query.users.findFirst({
-    where: eq(users.mcardCardholderId, mcardCardholderId),
-  });
-}

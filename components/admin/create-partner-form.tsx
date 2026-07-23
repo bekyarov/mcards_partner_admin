@@ -11,6 +11,8 @@ export function CreatePartnerForm() {
   const router = useRouter();
   const [form, setForm] = useState({
     name: '',
+    slug: '',
+    ownerEmail: '',
     legalName: '',
     supportEmail: '',
     billingEmail: '',
@@ -29,7 +31,7 @@ export function CreatePartnerForm() {
         'Idempotency-Key': crypto.randomUUID(),
         'X-Request-ID': crypto.randomUUID(),
       },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, slug: form.slug || undefined }),
     });
     setSubmitting(false);
     if (!response.ok) {
@@ -54,14 +56,14 @@ export function CreatePartnerForm() {
                 [name]: name === 'defaultCurrency' ? event.target.value.toUpperCase() : event.target.value,
               }))
             }
-            required={name === 'name' || name === 'timeZone' || name === 'defaultCurrency'}
+            required={name === 'name' || name === 'ownerEmail' || name === 'timeZone' || name === 'defaultCurrency'}
             type={name.endsWith('Email') ? 'email' : 'text'}
             value={value}
           />
         </div>
       ))}
       <Button disabled={submitting} type="submit">
-        {submitting ? 'Creating…' : 'Create Partner organization'}
+        {submitting ? 'Creating and inviting…' : 'Create organization and invite owner'}
       </Button>
     </form>
   );

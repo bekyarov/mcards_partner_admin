@@ -12,6 +12,7 @@ Define provider boundaries and the reliable asynchronous mechanisms used for mCa
 ## Established decisions
 
 - Shared provider credentials never reach a browser.
+- Partner Admin and mCards do not share an end-user authentication layer. Better Auth and local organization policy authorize the actor before a server-side adapter resolves mCards UUID mappings and uses the connection credential.
 - Provider adapters translate transport contracts but do not make business authorization decisions.
 - External mappings explicitly connect local stable IDs to provider IDs.
 - Local database transactions write outbox jobs; workers perform external effects after commit.
@@ -23,7 +24,7 @@ Define provider boundaries and the reliable asynchronous mechanisms used for mCa
 
 ## Initial integration families
 
-- mCards SSO, Management API, Currency API, and supported webhooks.
+- mCards Distributors API v1, Cards API v1, Currency API v2, and any separately contracted webhooks. Reviewed endpoints and gaps are cataloged in [mCards API and Data Requirements](../specs/mcards-api-and-data-requirements-2026-07-22.md).
 - Transactional email, bulk email, SMS, and push.
 - Vercel domain and certificate lifecycle.
 - Object storage, asset delivery, and file scanning.
@@ -43,6 +44,7 @@ pending → claimed → running → succeeded
 - Select job runtime and define claim/lease, heartbeat, concurrency, ordering, and schedule semantics.
 - Finalize registered payload schemas, outbox lease indexes, webhook normalization, mapping, sync-run, and dead-letter schemas.
 - Define provider error taxonomy, retry budgets, circuit breakers, and degraded behavior.
-- Define mCards contract tests, issuer/audience configuration, scopes, and token lifecycle.
+- Define mCards OpenAPI contract tests, `Authorization` credential format/scopes/lifecycle, explicit environment base URLs, and external-ID mapping fixtures.
+- Obtain a separate signed-webhook contract or document polling-only freshness and reconciliation limits; the reviewed UAT OpenAPI files do not include webhook operations.
 - Define replay and reconciliation operator tools.
 - Define secrets, rotation, provider environments, rate limits, and SLOs.

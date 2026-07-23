@@ -8,18 +8,18 @@
 
 ## Purpose
 
-Define stable Partner and Distributor identities, governance relationships, tenant ownership, access implications, transfers, and historical visibility.
+Define stable Agency and Distributor identities, governance relationships, tenant ownership, access implications, transfers, and historical visibility.
 
 ## Established decisions
 
-- `Organization` has exactly two domain types: Partner and Distributor.
-- A Distributor is not permanently nested under a Partner.
-- An active time-bound `governs` relationship connects a Partner to a Distributor.
-- A Distributor has at most one active governing Partner.
+- `Organization` has exactly two domain types: Agency and Distributor.
+- A Distributor is not permanently nested under an Agency.
+- An active time-bound `governs` relationship connects an Agency to a Distributor.
+- A Distributor has at most one active governing Agency.
 - A transfer changes governance without changing the Distributor ID, route claim, direct memberships, or Distributor-owned data.
-- Direct Distributor access survives a transfer; inherited Partner access follows the active relationship.
-- Partner-owned records retain Partner ownership; Distributor-owned records store Distributor ownership only.
-- Historical facts store immutable Distributor, attributed Partner, and occurrence time.
+- Direct Distributor access survives a transfer; inherited Agency access follows the active relationship.
+- Agency-owned records retain Agency ownership; Distributor-owned records store Distributor ownership only.
+- Historical facts store immutable Distributor, attributed Agency, and occurrence time.
 - Organization deletion is archival rather than cascading.
 
 ## Core model
@@ -44,14 +44,14 @@ requested/scheduled → cancelled
 executing → failed
 ```
 
-Execution locks the Distributor and active governance relationship, changes the relationship atomically, records immutable history, and queues entitlement, cache, notification, and integration work after commit. The initial model resolves current governance from the indexed relationship and does not maintain a duplicate current-Partner pointer.
+Execution locks the Distributor and active governance relationship, changes the relationship atomically, records immutable history, and queues entitlement, cache, notification, and integration work after commit. The initial model resolves current governance from the indexed relationship and does not maintain a duplicate current-Agency pointer.
 
 ## Tenant-resolution rules
 
-- Distributor routes resolve a stable `route_claims` value to Distributor/site identity and never encode the current Partner.
-- Partner-scoped queries resolve governance at the requested current or historical time.
+- Distributor routes resolve a stable `route_claims` value to Distributor/site identity and never encode the current Agency.
+- Agency-scoped queries resolve governance at the requested current or historical time.
 - Current operational access and historical reporting access are distinct policies.
-- Current Partner access to Distributor PII must not be inferred from historical attribution alone.
+- Current Agency access to Distributor PII must not be inferred from historical attribution alone.
 
 ## Deep-dive work remaining
 

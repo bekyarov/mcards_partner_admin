@@ -35,7 +35,7 @@ Relational usage projections record every referenced asset, content-entry versio
 ## 3. Site aggregate
 
 ```ts
-type SiteType = "partner" | "distributor";
+type SiteType = "agency" | "distributor";
 
 type Site = {
   id: string;
@@ -49,8 +49,8 @@ type Site = {
 };
 ```
 
-- `ownerOrganizationId` points to a Partner for a Partner site and a Distributor for a Distributor site.
-- A Distributor site never stores the current governing Partner as ownership.
+- `ownerOrganizationId` points to an Agency for an Agency site and a Distributor for a Distributor site.
+- A Distributor site never stores the current governing Agency as ownership.
 - The site UUID is identity. Public slugs, aliases, and tombstones are owned by the cross-tenant `route_claims` registry, not duplicated on the site row.
 - `site_drafts.site_id` is unique, so a second draft pointer on `sites` would be a redundant source of truth. Only the published-version pointer is retained for atomic reads.
 - First release permits at most one primary public site for an organization/site type.
@@ -834,7 +834,7 @@ Each usage row has a check constraint requiring exactly one of `draft_id` or `ve
 | `site_assets` | Supabase Storage metadata, ownership, validation, and lifecycle |
 | `site_content_entries` | Reusable content identity and lifecycle |
 | `site_content_entry_versions` | Immutable validated content values |
-| `governed_site_packages` | Partner-owned governed theme/content identity and lifecycle |
+| `governed_site_packages` | Agency-owned governed theme/content identity and lifecycle |
 | `governed_site_package_drafts` | One optimistic-concurrency governed-content proposal |
 | `governed_site_package_versions` | Immutable upstream values referenced by inherited/locked fields |
 | `site_asset_usages` | Relational asset reference projection |
@@ -843,7 +843,7 @@ Each usage row has a check constraint requiring exactly one of `draft_id` or `ve
 | `site_binding_usages` | Relational operational-binding projection |
 | `route_claims` | Globally coherent primary slugs, aliases, reservations, and tombstones |
 | `route_claim_events` | Append-only claim, redirect, release, cooldown, and reassignment history |
-| `moderation_policies` / `moderation_policy_versions` | Shared, versioned direct-versus-Partner-reviewed rules |
+| `moderation_policies` / `moderation_policy_versions` | Shared, versioned direct-versus-Agency-reviewed rules |
 | `moderation_submissions` / `site_moderation_snapshots` | Shared workflow plus exact site-specific submitted revision and immutable payload |
 | `site_preview_grants` | Optional nonce hash, user, site/revision, expiry, and revocation |
 | `custom_domains` | Exact hostname, provider verification/TLS state, primary routing |
@@ -907,7 +907,7 @@ Failed validation or database work leaves the current published pointer unchange
 ## 20. Remaining product decisions
 
 - Exact first-release section variants and their stable keys.
-- Whether Partner sites use the same initial catalog or a smaller capability profile.
+- Whether Agency sites use the same initial catalog or a smaller capability profile.
 - Exact fields that are inherited, overrideable, or locked.
 - Which binding types are snapshot versus dynamic.
 - Approved font catalog, asset limits, and accessibility publish blockers.

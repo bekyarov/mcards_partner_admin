@@ -37,6 +37,10 @@ export default async function WorkspacesPage({
     userId: session.user.id,
     permissionKey: 'platform.governance.override_transfer',
   });
+  const canManageMCards = await hasPlatformPermission(db, {
+    userId: session.user.id,
+    permissionKey: 'platform.integrations.read',
+  });
 
   return (
     <main className="min-h-screen bg-zinc-50 px-4 py-12">
@@ -62,7 +66,7 @@ export default async function WorkspacesPage({
           </div>
           {canCreatePartner ? (
             <Button asChild className="mt-5" variant="outline">
-              <Link href="/platform/organizations/new">Create Partner organization</Link>
+              <Link href="/platform">Platform operations</Link>
             </Button>
           ) : null}
           {canUseSupportAccess ? (
@@ -73,6 +77,11 @@ export default async function WorkspacesPage({
           {canOverrideTransfers ? (
             <Button asChild className="ml-2 mt-5" variant="outline">
               <Link href="/platform/transfers">Transfer control</Link>
+            </Button>
+          ) : null}
+          {canManageMCards ? (
+            <Button asChild className="ml-2 mt-5" variant="outline">
+              <Link href="/platform/mcards">mCards operations</Link>
             </Button>
           ) : null}
         </section>

@@ -25,8 +25,10 @@ export type {
 } from './domain/organization';
 
 export {
+  archiveOrganizationAsPlatform,
   createGovernedDistributor,
   createPartnerOrganization,
+  loadPlatformOrganizations,
   loadOrganizationSettings,
   loadPartnerOrganizationManagement,
   updateGovernedDistributorStatus,

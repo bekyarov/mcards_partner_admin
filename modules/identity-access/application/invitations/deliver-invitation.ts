@@ -4,6 +4,7 @@ import type { Database } from '@/lib/db';
 import { organizations } from '@/modules/organizations/infrastructure/db/schema';
 import type { OutboxJobHandler } from '@/platform/jobs/application/process-outbox';
 import type { InvitationTokenService } from '@/platform/security/invitation-token';
+import { renderActionEmail, sendTransactionalEmail } from '@/platform/email';
 import { invitations } from '../../infrastructure/db/invitation-schema';
 import { roleTemplates } from '../../infrastructure/db/schema';
 
@@ -79,32 +80,24 @@ export function createInvitationDeliveryHandler(
     const appUrl = process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL;
     if (!appUrl) throw new Error('Application URL is not configured');
     const invitationUrl = new URL(`/invitations/${token.token}`, appUrl).toString();
-    const webhookUrl = process.env.AUTH_EMAIL_WEBHOOK_URL;
-    if (!webhookUrl) {
-      throw new Error('AUTH_EMAIL_WEBHOOK_URL is not configured');
-    }
-
-    const response = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': job.idempotencyKey,
-        ...(process.env.AUTH_EMAIL_WEBHOOK_TOKEN
-          ? { Authorization: `Bearer ${process.env.AUTH_EMAIL_WEBHOOK_TOKEN}` }
-          : {}),
-      },
-      body: JSON.stringify({
-        template: 'organization-invitation',
-        to: invitation.email,
-        organizationName: invitation.organizationName,
-        roleName: invitation.roleName,
-        invitationUrl,
-        expiresAt: invitation.expiresAt.toISOString(),
-      }),
+    const content = renderActionEmail({
+      title: `Join ${invitation.organizationName}`,
+      preheader: `You have been invited to ${invitation.organizationName}.`,
+      body: `You have been invited to join ${invitation.organizationName} as ${invitation.roleName}. Review and accept the invitation to activate your access.`,
+      actionLabel: 'Review invitation',
+      actionUrl: invitationUrl,
+      footer: `This single-use invitation expires ${invitation.expiresAt.toISOString()}. If you were not expecting it, you can ignore this email.`,
     });
-    if (!response.ok) {
-      throw new Error(`Invitation email provider returned ${response.status}`);
-    }
+    await sendTransactionalEmail({
+      to: invitation.email,
+      subject: `You’re invited to ${invitation.organizationName}`,
+      ...content,
+      idempotencyKey: job.idempotencyKey,
+      tags: [
+        { name: 'email_type', value: 'organization_invitation' },
+        { name: 'invitation_id', value: invitation.id.replaceAll('-', '') },
+      ],
+    });
     return { outcome: 'succeeded' };
   };
 }

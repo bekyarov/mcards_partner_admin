@@ -4,6 +4,7 @@ import { users } from '@/lib/db/schema/auth';
 import { appendAuditEvent } from '@/modules/governance-audit';
 import { organizations } from '@/modules/organizations/infrastructure/db/schema';
 import { enqueueOutboxJob } from '@/platform/jobs';
+import { databaseTimestamp } from '@/platform/db/timestamp';
 import {
   canAcceptInvitation,
   hashInvitationToken,
@@ -104,10 +105,12 @@ export async function acceptInvitation(
         };
       }
 
-      const nowRows = await transaction.execute<{ now: Date }>(
+      const nowRows = await transaction.execute<{ now: Date | string }>(
         sql`select current_timestamp as now`
       );
-      const now = nowRows[0]?.now ?? new Date();
+      const now = nowRows[0]?.now
+        ? databaseTimestamp(nowRows[0].now)
+        : new Date();
 
       if (!canAcceptInvitation(invitation, now)) {
         throw new InvitationClaimError();
@@ -142,7 +145,7 @@ export async function acceptInvitation(
           and(
             eq(roleTemplates.id, invitation.roleTemplateId),
             isNull(roleTemplates.archivedAt),
-            eq(roleTemplates.scopeType, organizations.type),
+            sql`${roleTemplates.scopeType} = ${organizations.type}::text`,
             eq(organizations.status, 'active')
           )
         )
@@ -241,6 +244,13 @@ export async function acceptInvitation(
         )
         .returning({ id: invitations.id });
       if (!accepted[0]) throw new InvitationClaimError();
+
+      // Possession of the single-use invitation delivered to this address is
+      // the verification proof for invitation-only account creation.
+      await transaction
+        .update(users)
+        .set({ emailVerified: true, updatedAt: now })
+        .where(eq(users.id, input.userId));
 
       await appendAuditEvent(transaction, {
         actorType: 'user',

@@ -44,7 +44,7 @@ Approval remains conditional on resolving the launch gates in section 9 and prov
 | M-05 | P0 | Several current pointers were not specified as same-aggregate references | A root could point to another root's version while satisfying a simple FK | Required composite same-aggregate FKs for published/current version pointers |
 | M-06 | P0 | Transaction-local RLS context could be mistaken for authentication against server compromise | Any code using the runtime role can set its own GUC values | Documented the trust boundary: RLS catches missing tenant predicates; trusted policy, narrow grants, and repositories remain primary controls |
 | M-07 | P1 | Program configuration used a separate root/draft/version family per configuration type | Publication, migration, moderation, and indexing behavior would drift across near-identical implementations | Consolidated into a closed, typed configuration root/draft/version store with per-type domain schemas |
-| M-08 | P1 | One feature row pinned one entitlement even though multiple grants may contribute | Transfers, platform grants, and Partner grants could produce arbitrary or lossy provenance | Separated immutable grants, effective entitlement projections, contributing-source rows, and typed effective limits |
+| M-08 | P1 | One feature row pinned one entitlement even though multiple grants may contribute | Transfers, platform grants, and Agency grants could produce arbitrary or lossy provenance | Separated immutable grants, effective entitlement projections, contributing-source rows, and typed effective limits |
 | M-09 | P1 | Site root, document, and page structures duplicated draft pointers, site type, preset, and ordering | Concurrent or partial writes could leave contradictory state | Removed the redundant draft pointer, mutable-document site metadata, and numeric page order |
 | M-10 | P1 | Field ownership existed only as section-local path metadata | Theme/page inheritance needed a second model and reorder-sensitive paths were hard to validate | Added one root-level ownership list keyed by stable page/section IDs and relative JSON pointers |
 | M-11 | P1 | Bindings allowed arbitrary filters and sort fields | Cache keys and authorization behavior could change without a schema/version change | Replaced the generic binding object with a closed discriminated union |
@@ -52,18 +52,18 @@ Approval remains conditional on resolving the launch gates in section 9 and prov
 | M-13 | P1 | “Reproducible publication” included unrestricted dynamic bindings | Live operational values can vary even when the published version is unchanged | Snapshot by default; allow dynamic resolvers only through an explicit public, cached, degraded-mode contract |
 | M-14 | P1 | Outbox, webhook, idempotency, and notification envelopes were broad JSON/body holders | Retried work could become a durable copy of PII, tokens, or unbounded payloads | Made envelopes versioned, bounded, reference-oriented, schema-owned, and retention-limited |
 | M-15 | P1 | Custom role templates were modeled before assignment and ownership semantics were defined | Tenant role keys, privilege ceilings, and role copying would be ambiguous | Ship platform-managed roles first; retain owner-aware schema compatibility for a later custom-role design |
-| M-16 | P2 | Current governing Partner was cached on the Distributor profile | Transfer writes could leave the cache inconsistent with temporal governance | Removed the cache until profiling demonstrates a material query need |
+| M-16 | P2 | Current governing Agency was cached on the Distributor profile | Transfer writes could leave the cache inconsistent with temporal governance | Removed the cache until profiling demonstrates a material query need |
 | M-17 | P2 | Generic publication events duplicated immutable versions and audit | Multiple histories would drift and complicate incident reconstruction | Version rows own published state; audit owns accountability; workflow rows own moderation state |
 | M-18 | P1 | The site contract exposed published offers but the persistence catalog had no offer authority | Site implementation would invent an integration-time model or bind directly to provider-shaped campaign data | Added versioned offer/perk aggregates, typed eligibility references, campaign-to-offer-version joins, and version-aware site selection |
 | M-19 | P0 | Signup/contact bindings and a generic metric-set ID had no declared aggregate owner | Public forms could accept fields or consent policy unrelated to the reviewed site, and metric resolution had no enforceable source | Added immutable signup/contact-flow versions with submission provenance; public metrics use registered keys over analytics projections |
-| M-20 | P0 | Inherited/locked site fields named abstract Partner sources with no versioned authority | Upstream changes could not be pinned, reviewed, referenced by FK, or reproduced | Added Partner-owned governed-site package drafts/versions and a relational usage projection |
+| M-20 | P0 | Inherited/locked site fields named abstract Agency sources with no versioned authority | Upstream changes could not be pinned, reviewed, referenced by FK, or reproduced | Added Agency-owned governed-site package drafts/versions and a relational usage projection |
 | M-21 | P1 | Site publishing policy/review tables duplicated cross-resource moderation policy/submission tables | Policy and approval states could disagree for the same publication | Retained one versioned moderation policy/workflow and added a typed site snapshot child keyed by submission |
 
 ## 4. Canonical source-of-truth matrix
 
 | Concern | Authoritative model | Derived or historical companion |
 |---|---|---|
-| Partner/Distributor identity | `organizations` | Type-specific profile row |
+| Agency/Distributor identity | `organizations` | Type-specific profile row |
 | Current governance | `organization_relationships` at transaction time | Transfer workflow and immutable historical attribution |
 | Public handle or alias | `route_claims` | `route_claim_events` |
 | Direct user access | Current `organization_memberships` plus role/scope joins | Audit and access reviews |
@@ -79,7 +79,7 @@ Approval remains conditional on resolving the launch gates in section 9 and prov
 | Campaign audience/message/schedule | `campaigns` plus immutable `campaign_versions` | Pinned offer versions, deliveries, and status events |
 | Public signup behavior | `signup_flows` plus immutable versions | Enrollment source provenance and verification/consent evidence |
 | Public lead/contact behavior | `contact_flows` plus immutable versions | Lead submission, contact, consent, and transactional notification records |
-| Partner-governed site values | `governed_site_packages` plus immutable versions | Stable-ID/path ownership metadata and site usage projections |
+| Agency-governed site values | `governed_site_packages` plus immutable versions | Stable-ID/path ownership metadata and site usage projections |
 | Publication approval | Versioned `moderation_policies` and `moderation_submissions` | Module-owned immutable submission snapshot and append-only decisions |
 | Consent evidence | Append-only consent events | Effective consent projections |
 | Provider transaction history | `transaction_streams` plus immutable `transaction_facts` | `transaction_current` and analytics projections |
@@ -133,7 +133,7 @@ Every custom constraint needs a positive migration test and at least one negativ
 
 - Tenant-leading indexes and keyset pagination are correct defaults.
 - Avoid speculative table partitioning. Add it only after retention volume, vacuum pressure, or query plans justify the operational cost.
-- Do not add a current-Partner cache until measured query cost justifies maintaining it transactionally.
+- Do not add a current-Agency cache until measured query cost justifies maintaining it transactionally.
 - JSONB documents need schema version, bounded size, Zod validation, and preferably a canonical content hash on immutable versions.
 - High-volume facts need provider identity, occurrence time, receipt time, and deterministic late-event ordering.
 - Projections need owner, freshness timestamp/watermark, resolver version, replay procedure, and mismatch metric.
@@ -146,7 +146,7 @@ Every custom constraint needs a positive migration test and at least one negativ
 - One giant tenant JSON document containing relationships and operational state.
 - One independent table family for every structurally identical configuration type.
 - Generic `resource_type/resource_id` references in core domain tables where a real FK is possible.
-- Copied current Partner ownership on Distributor records.
+- Copied current Agency ownership on Distributor records.
 - Browser-to-database domain access with a second authentication model.
 - Treating RLS session variables as proof that server code is trustworthy.
 

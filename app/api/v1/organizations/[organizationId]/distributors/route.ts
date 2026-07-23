@@ -10,7 +10,13 @@ import {
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(200),
+  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100).optional(),
+  ownerEmail: z.email().max(320),
   vertical: z.string().trim().max(100).nullable().optional(),
+  contactEmail: z.union([z.email().max(320), z.literal(''), z.null()]).optional(),
+  contactPhone: z.string().trim().max(32).nullable().optional(),
+  websiteUrl: z.union([z.url().max(2048), z.literal(''), z.null()]).optional(),
+  brandColor: z.union([z.string().regex(/^#[0-9A-Fa-f]{6}$/), z.literal(''), z.null()]).optional(),
   timeZone: z.string().trim().min(1).max(64).default('UTC'),
   defaultCurrency: z.string().regex(/^[A-Z]{3}$/).default('USD'),
 });

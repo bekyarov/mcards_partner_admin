@@ -104,4 +104,32 @@ describe('authorization catalog', () => {
       'platform.governance.override_transfer'
     );
   });
+
+  it('reserves mCards mapping and go-live mutations for platform administrators', () => {
+    const platformAdmin = systemRoleCatalog.find(
+      ({ key }) => key === 'platform_admin'
+    );
+    const platformSupport = systemRoleCatalog.find(
+      ({ key }) => key === 'platform_support'
+    );
+    const distributorOwner = systemRoleCatalog.find(
+      ({ key }) => key === 'distributor_owner'
+    );
+
+    expect(platformAdmin?.permissionKeys).toEqual(
+      expect.arrayContaining([
+        'platform.integrations.manage',
+        'platform.distributors.launch',
+      ])
+    );
+    expect(platformSupport?.permissionKeys).toContain(
+      'platform.integrations.read'
+    );
+    expect(platformSupport?.permissionKeys).not.toContain(
+      'platform.integrations.manage'
+    );
+    expect(distributorOwner?.permissionKeys).not.toContain(
+      'platform.integrations.manage'
+    );
+  });
 });
