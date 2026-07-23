@@ -7,10 +7,12 @@ import {
   distributors,
   featureCatalog,
   invitations,
+  merchants,
   network,
   transactions,
 } from "./fixtures";
 import { createPrototypeDistributor } from "./prototype-created-distributors";
+import { anonymizePaygraphParticipants } from "./paygraph";
 
 export function getNetwork() {
   return network;
@@ -58,6 +60,14 @@ export function getCardholders() {
 
 export function getTransactions() {
   return transactions;
+}
+
+export function getMerchants() {
+  return merchants;
+}
+
+export function getPaygraphParticipants() {
+  return anonymizePaygraphParticipants(cardholders);
 }
 
 export function getInvitationForDistributor(distributorId: string) {

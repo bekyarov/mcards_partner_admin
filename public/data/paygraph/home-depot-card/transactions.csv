@@ -1,0 +1,1237 @@
+id,merchant_id,user_id,amount,currency,description,created_at
+txn-5,merchant-home-north,ch-5,319,USD,Project rewards earn,2026-06-29
+txn-9,merchant-home-north,ch-5,67.4,USD,Tool rental rewards earn,2026-07-03
+txn-14,merchant-home-rental,ch-5,12.5,USD,Workshop perk redemption,2026-07-08
+txn-18,merchant-home-rental,ch-5,489.25,USD,Project materials rewards earn,2026-07-12
+txn-23,merchant-home-garden,ch-5,94.6,USD,Garden center rewards earn,2026-07-15
+txn-49,merchant-home-north,ch-16,214.8,USD,Home repair materials purchase,2026-07-16
+txn-50,merchant-home-rental,ch-17,79,USD,Equipment rental rewards earn,2026-07-17
+txn-51,merchant-home-garden,ch-18,54.35,USD,Seasonal garden purchase,2026-07-18
+txn-52,merchant-home-pro,ch-5,630,USD,Contractor materials purchase,2026-07-19
+txn-53,merchant-home-garden,ch-16,18.5,USD,Workshop perk redemption,2026-07-20
+txn-54,merchant-home-rental,ch-17,35,USD,Rental credit adjustment,2026-07-21
+txn-55,merchant-home-north,ch-18,127.9,USD,Hardware rewards earn,2026-07-22
+txn-56,merchant-home-pro,ch-5,342.65,USD,Pro account purchase,2026-07-23
+txn-65,merchant-home-north,ch-5,86.45,USD,Electrical supplies purchase,2026-07-16
+txn-66,merchant-home-rental,ch-5,129,USD,Weekend equipment rental,2026-07-17
+txn-67,merchant-home-garden,ch-5,43.2,USD,Garden rewards earn,2026-07-18
+txn-68,merchant-home-pro,ch-5,518.75,USD,Pro desk materials purchase,2026-07-19
+txn-69,merchant-home-north,ch-5,24,USD,Hardware perk redemption,2026-07-20
+txn-70,merchant-home-rental,ch-5,15,USD,Rental loyalty adjustment,2026-07-21
+txn-71,merchant-home-garden,ch-5,72.6,USD,Outdoor project purchase,2026-07-22
+txn-72,merchant-home-garden,ch-16,38.9,USD,Plant care purchase,2026-07-16
+txn-73,merchant-home-north,ch-16,164.3,USD,Paint supplies rewards earn,2026-07-17
+txn-74,merchant-home-pro,ch-16,275,USD,Pro account materials purchase,2026-07-18
+txn-75,merchant-home-rental,ch-16,62,USD,Power tool rental purchase,2026-07-19
+txn-76,merchant-home-garden,ch-16,19.95,USD,Garden workshop perk redemption,2026-07-20
+txn-77,merchant-home-north,ch-16,47.8,USD,Fasteners purchase,2026-07-21
+txn-78,merchant-home-pro,ch-16,30,USD,Project credit adjustment,2026-07-22
+txn-79,merchant-home-rental,ch-17,145,USD,Floor care rental purchase,2026-07-16
+txn-80,merchant-home-pro,ch-17,384.4,USD,Lumber package purchase,2026-07-17
+txn-81,merchant-home-north,ch-17,55.25,USD,Lighting rewards earn,2026-07-18
+txn-82,merchant-home-garden,ch-17,33.1,USD,Seasonal plants purchase,2026-07-19
+txn-83,merchant-home-rental,ch-17,21,USD,Rental perk redemption,2026-07-20
+txn-84,merchant-home-pro,ch-17,96.7,USD,Jobsite supplies purchase,2026-07-21
+txn-85,merchant-home-north,ch-17,12.5,USD,Member credit adjustment,2026-07-22
+txn-86,merchant-home-north,ch-18,118.6,USD,Storage solutions purchase,2026-07-16
+txn-87,merchant-home-garden,ch-18,67.75,USD,Patio rewards earn,2026-07-17
+txn-88,merchant-home-rental,ch-18,89,USD,Landscape tool rental purchase,2026-07-18
+txn-89,merchant-home-pro,ch-18,442.2,USD,Contractor order purchase,2026-07-19
+txn-90,merchant-home-north,ch-18,28.4,USD,Safety equipment purchase,2026-07-20
+txn-91,merchant-home-garden,ch-18,17,USD,Seasonal perk redemption,2026-07-21
+txn-92,merchant-home-rental,ch-18,25,USD,Rental credit adjustment,2026-07-22
+txn-home-generated-005-1,merchant-home-generated-057,ch-home-generated-005,456.38,USD,Seasonal garden purchase,2026-07-22
+txn-home-generated-005-2,merchant-home-generated-036,ch-home-generated-005,417.43,USD,Project materials purchase,2026-07-09
+txn-home-generated-005-3,merchant-home-generated-053,ch-home-generated-005,419.5,USD,Workshop perk redemption,2026-07-16
+txn-home-generated-006-1,merchant-home-generated-021,ch-home-generated-006,223.76,USD,Tool rental purchase,2026-07-20
+txn-home-generated-006-2,merchant-home-generated-098,ch-home-generated-006,355.33,USD,Tool rental purchase,2026-07-16
+txn-home-generated-006-3,merchant-home-generated-061,ch-home-generated-006,146.74,USD,Project materials purchase,2026-07-18
+txn-home-generated-006-4,merchant-home-generated-025,ch-home-generated-006,421.43,USD,Hardware rewards earn,2026-07-01
+txn-home-generated-007-1,merchant-home-generated-064,ch-home-generated-007,280.81,USD,Project materials purchase,2026-07-21
+txn-home-generated-007-2,merchant-home-generated-092,ch-home-generated-007,370.81,USD,Equipment rental rewards earn,2026-07-04
+txn-home-generated-008-1,merchant-home-generated-077,ch-home-generated-008,22.93,USD,Pro account purchase,2026-07-05
+txn-home-generated-008-2,merchant-home-generated-070,ch-home-generated-008,366.72,USD,Pro account purchase,2026-07-09
+txn-home-generated-008-3,merchant-home-generated-040,ch-home-generated-008,126.58,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-008-4,merchant-home-generated-090,ch-home-generated-008,135.59,USD,Tool rental purchase,2026-07-04
+txn-home-generated-009-1,merchant-home-generated-055,ch-home-generated-009,206.68,USD,Hardware rewards earn,2026-07-23
+txn-home-generated-009-2,merchant-home-generated-097,ch-home-generated-009,206.77,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-009-3,merchant-home-generated-023,ch-home-generated-009,295.57,USD,Seasonal garden purchase,2026-07-17
+txn-home-generated-009-4,merchant-home-rental,ch-home-generated-009,390.21,USD,Seasonal garden purchase,2026-07-18
+txn-home-generated-010-1,merchant-home-generated-051,ch-home-generated-010,319.48,USD,Project credit adjustment,2026-07-01
+txn-home-generated-010-2,merchant-home-generated-072,ch-home-generated-010,381.67,USD,Equipment rental rewards earn,2026-07-06
+txn-home-generated-011-1,merchant-home-generated-068,ch-home-generated-011,361.37,USD,Hardware rewards earn,2026-07-12
+txn-home-generated-011-2,merchant-home-generated-033,ch-home-generated-011,148.92,USD,Pro account purchase,2026-07-23
+txn-home-generated-012-1,merchant-home-generated-076,ch-home-generated-012,102.36,USD,Tool rental purchase,2026-07-18
+txn-home-generated-012-2,merchant-home-generated-027,ch-home-generated-012,142.77,USD,Tool rental purchase,2026-07-03
+txn-home-generated-012-3,merchant-home-generated-081,ch-home-generated-012,409.5,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-013-1,merchant-home-generated-028,ch-home-generated-013,72.73,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-013-2,merchant-home-generated-056,ch-home-generated-013,448.94,USD,Project credit adjustment,2026-07-14
+txn-home-generated-013-3,merchant-home-generated-006,ch-home-generated-013,387.08,USD,Project credit adjustment,2026-07-22
+txn-home-generated-014-1,merchant-home-generated-052,ch-home-generated-014,148.05,USD,Hardware rewards earn,2026-07-13
+txn-home-generated-014-2,merchant-home-generated-017,ch-home-generated-014,480.08,USD,Project credit adjustment,2026-07-08
+txn-home-generated-014-3,merchant-home-generated-095,ch-home-generated-014,91.38,USD,Tool rental purchase,2026-07-19
+txn-home-generated-014-4,merchant-home-generated-014,ch-home-generated-014,467.94,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-015-1,merchant-home-generated-059,ch-home-generated-015,170.31,USD,Project materials purchase,2026-07-02
+txn-home-generated-015-2,merchant-home-garden,ch-home-generated-015,157.55,USD,Workshop perk redemption,2026-07-05
+txn-home-generated-015-3,merchant-home-generated-018,ch-home-generated-015,77.62,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-015-4,merchant-home-generated-077,ch-home-generated-015,352.57,USD,Project materials purchase,2026-07-06
+txn-home-generated-016-1,merchant-home-generated-015,ch-home-generated-016,202.7,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-016-2,merchant-home-generated-050,ch-home-generated-016,48.09,USD,Pro account purchase,2026-07-22
+txn-home-generated-016-3,merchant-home-generated-058,ch-home-generated-016,92.54,USD,Project credit adjustment,2026-07-14
+txn-home-generated-017-1,merchant-home-generated-063,ch-home-generated-017,324.44,USD,Equipment rental rewards earn,2026-07-15
+txn-home-generated-017-2,merchant-home-generated-091,ch-home-generated-017,187.02,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-018-1,merchant-home-generated-019,ch-home-generated-018,274.7,USD,Seasonal garden purchase,2026-07-17
+txn-home-generated-018-2,merchant-home-generated-012,ch-home-generated-018,378.23,USD,Pro account purchase,2026-07-17
+txn-home-generated-018-3,merchant-home-generated-030,ch-home-generated-018,20.24,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-019-1,merchant-home-garden,ch-home-generated-019,400.33,USD,Project credit adjustment,2026-07-20
+txn-home-generated-019-2,merchant-home-generated-038,ch-home-generated-019,39.47,USD,Project credit adjustment,2026-07-05
+txn-home-generated-019-3,merchant-home-generated-067,ch-home-generated-019,375.5,USD,Pro account purchase,2026-07-03
+txn-home-generated-020-1,merchant-home-generated-070,ch-home-generated-020,257.43,USD,Workshop perk redemption,2026-07-02
+txn-home-generated-020-2,merchant-home-generated-077,ch-home-generated-020,267.15,USD,Tool rental purchase,2026-07-11
+txn-home-generated-021-1,merchant-home-generated-086,ch-home-generated-021,153.76,USD,Project credit adjustment,2026-07-17
+txn-home-generated-021-2,merchant-home-rental,ch-home-generated-021,33.92,USD,Equipment rental rewards earn,2026-07-10
+txn-home-generated-022-1,merchant-home-generated-081,ch-home-generated-022,154.18,USD,Workshop perk redemption,2026-07-12
+txn-home-generated-022-2,merchant-home-generated-067,ch-home-generated-022,332.48,USD,Hardware rewards earn,2026-07-08
+txn-home-generated-023-1,merchant-home-generated-073,ch-home-generated-023,201.07,USD,Workshop perk redemption,2026-07-23
+txn-home-generated-023-2,merchant-home-generated-038,ch-home-generated-023,317.81,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-023-3,merchant-home-generated-072,ch-home-generated-023,78.43,USD,Pro account purchase,2026-07-11
+txn-home-generated-023-4,merchant-home-generated-096,ch-home-generated-023,187.51,USD,Hardware rewards earn,2026-07-09
+txn-home-generated-024-1,merchant-home-generated-058,ch-home-generated-024,178.6,USD,Project credit adjustment,2026-07-11
+txn-home-generated-024-2,merchant-home-generated-016,ch-home-generated-024,247.44,USD,Pro account purchase,2026-07-16
+txn-home-generated-024-3,merchant-home-generated-098,ch-home-generated-024,463.81,USD,Project credit adjustment,2026-07-19
+txn-home-generated-025-1,merchant-home-generated-026,ch-home-generated-025,236.87,USD,Seasonal garden purchase,2026-07-20
+txn-home-generated-025-2,merchant-home-generated-096,ch-home-generated-025,374.98,USD,Workshop perk redemption,2026-07-22
+txn-home-generated-025-3,merchant-home-generated-034,ch-home-generated-025,154.02,USD,Equipment rental rewards earn,2026-07-18
+txn-home-generated-026-1,merchant-home-generated-031,ch-home-generated-026,214.38,USD,Workshop perk redemption,2026-07-12
+txn-home-generated-026-2,merchant-home-generated-024,ch-home-generated-026,252.95,USD,Project materials purchase,2026-07-04
+txn-home-generated-027-1,merchant-home-generated-100,ch-home-generated-027,189.72,USD,Tool rental purchase,2026-07-22
+txn-home-generated-027-2,merchant-home-generated-079,ch-home-generated-027,465.35,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-027-3,merchant-home-generated-061,ch-home-generated-027,441.54,USD,Hardware rewards earn,2026-07-23
+txn-home-generated-028-1,merchant-home-generated-007,ch-home-generated-028,430.85,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-028-2,merchant-home-generated-028,ch-home-generated-028,483.59,USD,Hardware rewards earn,2026-07-06
+txn-home-generated-029-1,merchant-home-generated-016,ch-home-generated-029,116.38,USD,Tool rental purchase,2026-07-16
+txn-home-generated-029-2,merchant-home-generated-065,ch-home-generated-029,95.65,USD,Tool rental purchase,2026-07-09
+txn-home-generated-029-3,merchant-home-generated-027,ch-home-generated-029,351.54,USD,Tool rental purchase,2026-07-08
+txn-home-generated-029-4,merchant-home-generated-022,ch-home-generated-029,440.29,USD,Tool rental purchase,2026-07-02
+txn-home-generated-030-1,merchant-home-generated-015,ch-home-generated-030,128.21,USD,Hardware rewards earn,2026-07-23
+txn-home-generated-030-2,merchant-home-generated-099,ch-home-generated-030,364.07,USD,Pro account purchase,2026-07-22
+txn-home-generated-030-3,merchant-home-generated-027,ch-home-generated-030,171.4,USD,Equipment rental rewards earn,2026-07-02
+txn-home-generated-030-4,merchant-home-garden,ch-home-generated-030,40.79,USD,Seasonal garden purchase,2026-07-23
+txn-home-generated-031-1,merchant-home-generated-091,ch-home-generated-031,249.56,USD,Workshop perk redemption,2026-07-15
+txn-home-generated-031-2,merchant-home-generated-063,ch-home-generated-031,189.22,USD,Pro account purchase,2026-07-13
+txn-home-generated-031-3,merchant-home-generated-008,ch-home-generated-031,103.07,USD,Tool rental purchase,2026-07-11
+txn-home-generated-031-4,merchant-home-generated-092,ch-home-generated-031,283.8,USD,Pro account purchase,2026-07-21
+txn-home-generated-032-1,merchant-home-generated-020,ch-home-generated-032,405.62,USD,Seasonal garden purchase,2026-07-18
+txn-home-generated-032-2,merchant-home-generated-048,ch-home-generated-032,60.77,USD,Project credit adjustment,2026-07-06
+txn-home-generated-032-3,merchant-home-generated-057,ch-home-generated-032,422.46,USD,Project materials purchase,2026-07-11
+txn-home-generated-033-1,merchant-home-generated-055,ch-home-generated-033,441.09,USD,Equipment rental rewards earn,2026-07-12
+txn-home-generated-033-2,merchant-home-generated-006,ch-home-generated-033,135.74,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-033-3,merchant-home-generated-023,ch-home-generated-033,125.78,USD,Project credit adjustment,2026-07-09
+txn-home-generated-033-4,merchant-home-generated-049,ch-home-generated-033,229.93,USD,Project materials purchase,2026-07-13
+txn-home-generated-034-1,merchant-home-generated-025,ch-home-generated-034,49.04,USD,Pro account purchase,2026-07-01
+txn-home-generated-034-2,merchant-home-generated-053,ch-home-generated-034,219.34,USD,Seasonal garden purchase,2026-07-21
+txn-home-generated-034-3,merchant-home-generated-022,ch-home-generated-034,366.22,USD,Equipment rental rewards earn,2026-07-09
+txn-home-generated-035-1,merchant-home-generated-069,ch-home-generated-035,272.04,USD,Workshop perk redemption,2026-07-17
+txn-home-generated-035-2,merchant-home-generated-062,ch-home-generated-035,177.13,USD,Project materials purchase,2026-07-13
+txn-home-generated-035-3,merchant-home-generated-078,ch-home-generated-035,263.25,USD,Tool rental purchase,2026-07-14
+txn-home-generated-035-4,merchant-home-generated-089,ch-home-generated-035,260.83,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-036-1,merchant-home-generated-034,ch-home-generated-036,247.5,USD,Seasonal garden purchase,2026-07-05
+txn-home-generated-036-2,merchant-home-generated-020,ch-home-generated-036,458.45,USD,Workshop perk redemption,2026-07-19
+txn-home-generated-036-3,merchant-home-generated-017,ch-home-generated-036,238.91,USD,Equipment rental rewards earn,2026-07-02
+txn-home-generated-037-1,merchant-home-generated-092,ch-home-generated-037,396.36,USD,Tool rental purchase,2026-07-12
+txn-home-generated-037-2,merchant-home-generated-092,ch-home-generated-037,386.29,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-037-3,merchant-home-generated-007,ch-home-generated-037,340.35,USD,Pro account purchase,2026-07-22
+txn-home-generated-038-1,merchant-home-generated-008,ch-home-generated-038,343.68,USD,Tool rental purchase,2026-07-11
+txn-home-generated-038-2,merchant-home-generated-050,ch-home-generated-038,98.7,USD,Seasonal garden purchase,2026-07-07
+txn-home-generated-039-1,merchant-home-generated-027,ch-home-generated-039,53.83,USD,Seasonal garden purchase,2026-07-04
+txn-home-generated-039-2,merchant-home-generated-069,ch-home-generated-039,323.67,USD,Project credit adjustment,2026-07-12
+txn-home-generated-039-3,merchant-home-generated-077,ch-home-generated-039,229.86,USD,Hardware rewards earn,2026-07-06
+txn-home-generated-040-1,merchant-home-generated-053,ch-home-generated-040,454.44,USD,Hardware rewards earn,2026-07-13
+txn-home-generated-040-2,merchant-home-generated-074,ch-home-generated-040,464.93,USD,Project materials purchase,2026-07-03
+txn-home-generated-041-1,merchant-home-generated-046,ch-home-generated-041,226.94,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-041-2,merchant-home-generated-081,ch-home-generated-041,153.8,USD,Project credit adjustment,2026-07-16
+txn-home-generated-041-3,merchant-home-generated-005,ch-home-generated-041,121.42,USD,Pro account purchase,2026-07-06
+txn-home-generated-042-1,merchant-home-pro,ch-home-generated-042,272.76,USD,Tool rental purchase,2026-07-04
+txn-home-generated-042-2,merchant-home-generated-039,ch-home-generated-042,163.7,USD,Project credit adjustment,2026-07-06
+txn-home-generated-042-3,merchant-home-generated-097,ch-home-generated-042,301.4,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-043-1,merchant-home-generated-084,ch-home-generated-043,36.38,USD,Tool rental purchase,2026-07-21
+txn-home-generated-043-2,merchant-home-generated-021,ch-home-generated-043,240.45,USD,Equipment rental rewards earn,2026-07-08
+txn-home-generated-043-3,merchant-home-generated-005,ch-home-generated-043,250.78,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-044-1,merchant-home-generated-070,ch-home-generated-044,113.8,USD,Hardware rewards earn,2026-07-12
+txn-home-generated-044-2,merchant-home-generated-091,ch-home-generated-044,413.27,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-044-3,merchant-home-generated-093,ch-home-generated-044,63.05,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-045-1,merchant-home-generated-049,ch-home-generated-045,138.94,USD,Workshop perk redemption,2026-07-04
+txn-home-generated-045-2,merchant-home-generated-042,ch-home-generated-045,287.78,USD,Project credit adjustment,2026-07-15
+txn-home-generated-045-3,merchant-home-generated-013,ch-home-generated-045,201.28,USD,Pro account purchase,2026-07-14
+txn-home-generated-046-1,merchant-home-generated-052,ch-home-generated-046,200.7,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-046-2,merchant-home-generated-045,ch-home-generated-046,176.06,USD,Hardware rewards earn,2026-07-15
+txn-home-generated-046-3,merchant-home-generated-088,ch-home-generated-046,400.29,USD,Tool rental purchase,2026-07-08
+txn-home-generated-046-4,merchant-home-generated-032,ch-home-generated-046,484.05,USD,Pro account purchase,2026-07-06
+txn-home-generated-047-1,merchant-home-generated-008,ch-home-generated-047,146.49,USD,Pro account purchase,2026-07-15
+txn-home-generated-047-2,merchant-home-generated-029,ch-home-generated-047,91.26,USD,Hardware rewards earn,2026-07-06
+txn-home-generated-047-3,merchant-home-generated-047,ch-home-generated-047,426.94,USD,Workshop perk redemption,2026-07-11
+txn-home-generated-047-4,merchant-home-generated-046,ch-home-generated-047,345.04,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-048-1,merchant-home-generated-059,ch-home-generated-048,175.36,USD,Pro account purchase,2026-07-21
+txn-home-generated-048-2,merchant-home-generated-087,ch-home-generated-048,342.84,USD,Pro account purchase,2026-07-07
+txn-home-generated-048-3,merchant-home-generated-067,ch-home-generated-048,56.7,USD,Project materials purchase,2026-07-04
+txn-home-generated-048-4,merchant-home-generated-053,ch-home-generated-048,351.91,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-049-1,merchant-home-generated-067,ch-home-generated-049,436.19,USD,Project materials purchase,2026-07-16
+txn-home-generated-049-2,merchant-home-generated-039,ch-home-generated-049,404.02,USD,Project credit adjustment,2026-07-22
+txn-home-generated-049-3,merchant-home-generated-070,ch-home-generated-049,159.67,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-050-1,merchant-home-generated-072,ch-home-generated-050,255.54,USD,Project credit adjustment,2026-07-06
+txn-home-generated-050-2,merchant-home-generated-100,ch-home-generated-050,196.51,USD,Project credit adjustment,2026-07-10
+txn-home-generated-050-3,merchant-home-generated-015,ch-home-generated-050,18.76,USD,Workshop perk redemption,2026-07-06
+txn-home-generated-050-4,merchant-home-garden,ch-home-generated-050,278.47,USD,Workshop perk redemption,2026-07-17
+txn-home-generated-051-1,merchant-home-generated-094,ch-home-generated-051,266.38,USD,Equipment rental rewards earn,2026-07-05
+txn-home-generated-051-2,merchant-home-generated-031,ch-home-generated-051,188.96,USD,Workshop perk redemption,2026-07-19
+txn-home-generated-051-3,merchant-home-generated-058,ch-home-generated-051,69.51,USD,Project materials purchase,2026-07-23
+txn-home-generated-051-4,merchant-home-generated-016,ch-home-generated-051,304.3,USD,Project credit adjustment,2026-07-06
+txn-home-generated-052-1,merchant-home-generated-053,ch-home-generated-052,98.31,USD,Project credit adjustment,2026-07-23
+txn-home-generated-052-2,merchant-home-generated-018,ch-home-generated-052,379.58,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-052-3,merchant-home-generated-012,ch-home-generated-052,353.74,USD,Equipment rental rewards earn,2026-07-12
+txn-home-generated-052-4,merchant-home-generated-071,ch-home-generated-052,60.06,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-053-1,merchant-home-generated-062,ch-home-generated-053,227.49,USD,Tool rental purchase,2026-07-13
+txn-home-generated-053-2,merchant-home-generated-069,ch-home-generated-053,392.57,USD,Project credit adjustment,2026-07-07
+txn-home-generated-053-3,merchant-home-generated-065,ch-home-generated-053,279.69,USD,Tool rental purchase,2026-07-09
+txn-home-generated-054-1,merchant-home-generated-036,ch-home-generated-054,471.44,USD,Project materials purchase,2026-07-07
+txn-home-generated-054-2,merchant-home-generated-043,ch-home-generated-054,168.08,USD,Project credit adjustment,2026-07-09
+txn-home-generated-054-3,merchant-home-generated-039,ch-home-generated-054,361.08,USD,Project credit adjustment,2026-07-16
+txn-home-generated-054-4,merchant-home-generated-021,ch-home-generated-054,322.65,USD,Pro account purchase,2026-07-04
+txn-home-generated-055-1,merchant-home-generated-091,ch-home-generated-055,294.5,USD,Project credit adjustment,2026-07-03
+txn-home-generated-055-2,merchant-home-generated-098,ch-home-generated-055,349.63,USD,Workshop perk redemption,2026-07-09
+txn-home-generated-056-1,merchant-home-generated-075,ch-home-generated-056,487.87,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-056-2,merchant-home-generated-019,ch-home-generated-056,136.87,USD,Seasonal garden purchase,2026-07-17
+txn-home-generated-056-3,merchant-home-generated-064,ch-home-generated-056,141.03,USD,Pro account purchase,2026-07-20
+txn-home-generated-057-1,merchant-home-generated-017,ch-home-generated-057,413.26,USD,Tool rental purchase,2026-07-03
+txn-home-generated-057-2,merchant-home-generated-024,ch-home-generated-057,468.77,USD,Tool rental purchase,2026-07-01
+txn-home-generated-057-3,merchant-home-generated-009,ch-home-generated-057,172.41,USD,Project materials purchase,2026-07-05
+txn-home-generated-057-4,merchant-home-generated-082,ch-home-generated-057,173.99,USD,Seasonal garden purchase,2026-07-14
+txn-home-generated-058-1,merchant-home-generated-014,ch-home-generated-058,122.89,USD,Pro account purchase,2026-07-01
+txn-home-generated-058-2,merchant-home-generated-084,ch-home-generated-058,467.52,USD,Tool rental purchase,2026-07-19
+txn-home-generated-058-3,merchant-home-generated-057,ch-home-generated-058,139.64,USD,Project materials purchase,2026-07-17
+txn-home-generated-058-4,merchant-home-north,ch-home-generated-058,342.26,USD,Tool rental purchase,2026-07-20
+txn-home-generated-059-1,merchant-home-generated-073,ch-home-generated-059,421.95,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-059-2,merchant-home-generated-080,ch-home-generated-059,406.74,USD,Equipment rental rewards earn,2026-07-12
+txn-home-generated-059-3,merchant-home-generated-015,ch-home-generated-059,146.51,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-059-4,merchant-home-generated-097,ch-home-generated-059,167.49,USD,Pro account purchase,2026-07-08
+txn-home-generated-060-1,merchant-home-generated-066,ch-home-generated-060,114.72,USD,Project credit adjustment,2026-07-11
+txn-home-generated-060-2,merchant-home-generated-010,ch-home-generated-060,104.89,USD,Tool rental purchase,2026-07-03
+txn-home-generated-060-3,merchant-home-generated-098,ch-home-generated-060,159.5,USD,Workshop perk redemption,2026-07-10
+txn-home-generated-060-4,merchant-home-generated-009,ch-home-generated-060,471.59,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-061-1,merchant-home-generated-041,ch-home-generated-061,223.14,USD,Tool rental purchase,2026-07-02
+txn-home-generated-061-2,merchant-home-generated-069,ch-home-generated-061,424.42,USD,Project credit adjustment,2026-07-12
+txn-home-generated-061-3,merchant-home-generated-078,ch-home-generated-061,284.72,USD,Equipment rental rewards earn,2026-07-16
+txn-home-generated-061-4,merchant-home-generated-068,ch-home-generated-061,114.18,USD,Pro account purchase,2026-07-01
+txn-home-generated-062-1,merchant-home-generated-095,ch-home-generated-062,219.45,USD,Workshop perk redemption,2026-07-20
+txn-home-generated-062-2,merchant-home-generated-046,ch-home-generated-062,433.11,USD,Tool rental purchase,2026-07-23
+txn-home-generated-062-3,merchant-home-generated-064,ch-home-generated-062,480.45,USD,Pro account purchase,2026-07-03
+txn-home-generated-062-4,merchant-home-generated-069,ch-home-generated-062,430.63,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-063-1,merchant-home-generated-038,ch-home-generated-063,355.24,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-063-2,merchant-home-generated-066,ch-home-generated-063,24.59,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-063-3,merchant-home-generated-009,ch-home-generated-063,283.29,USD,Project credit adjustment,2026-07-21
+txn-home-generated-063-4,merchant-home-generated-041,ch-home-generated-063,435.4,USD,Project credit adjustment,2026-07-17
+txn-home-generated-064-1,merchant-home-generated-035,ch-home-generated-064,183.74,USD,Project credit adjustment,2026-07-09
+txn-home-generated-064-2,merchant-home-generated-014,ch-home-generated-064,134.12,USD,Pro account purchase,2026-07-21
+txn-home-generated-064-3,merchant-home-generated-043,ch-home-generated-064,297.94,USD,Pro account purchase,2026-07-16
+txn-home-generated-065-1,merchant-home-generated-014,ch-home-generated-065,167.38,USD,Hardware rewards earn,2026-07-18
+txn-home-generated-065-2,merchant-home-generated-007,ch-home-generated-065,481.93,USD,Project materials purchase,2026-07-09
+txn-home-generated-065-3,merchant-home-generated-066,ch-home-generated-065,456.93,USD,Pro account purchase,2026-07-09
+txn-home-generated-066-1,merchant-home-generated-091,ch-home-generated-066,153.08,USD,Tool rental purchase,2026-07-04
+txn-home-generated-066-2,merchant-home-generated-056,ch-home-generated-066,193.77,USD,Project credit adjustment,2026-07-22
+txn-home-generated-066-3,merchant-home-generated-005,ch-home-generated-066,74.99,USD,Workshop perk redemption,2026-07-16
+txn-home-generated-066-4,merchant-home-generated-057,ch-home-generated-066,196.05,USD,Tool rental purchase,2026-07-14
+txn-home-generated-067-1,merchant-home-generated-073,ch-home-generated-067,82.82,USD,Pro account purchase,2026-07-11
+txn-home-generated-067-2,merchant-home-generated-010,ch-home-generated-067,473.89,USD,Project credit adjustment,2026-07-01
+txn-home-generated-067-3,merchant-home-generated-027,ch-home-generated-067,476.59,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-067-4,merchant-home-generated-081,ch-home-generated-067,347.69,USD,Workshop perk redemption,2026-07-04
+txn-home-generated-068-1,merchant-home-generated-066,ch-home-generated-068,253.6,USD,Pro account purchase,2026-07-11
+txn-home-generated-068-2,merchant-home-generated-024,ch-home-generated-068,405.06,USD,Pro account purchase,2026-07-22
+txn-home-generated-068-3,merchant-home-generated-083,ch-home-generated-068,455.74,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-069-1,merchant-home-generated-078,ch-home-generated-069,163.16,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-069-2,merchant-home-generated-022,ch-home-generated-069,351.93,USD,Equipment rental rewards earn,2026-07-06
+txn-home-generated-069-3,merchant-home-generated-028,ch-home-generated-069,121.44,USD,Hardware rewards earn,2026-07-22
+txn-home-generated-070-1,merchant-home-generated-076,ch-home-generated-070,468.24,USD,Equipment rental rewards earn,2026-07-11
+txn-home-generated-070-2,merchant-home-generated-034,ch-home-generated-070,421.54,USD,Project credit adjustment,2026-07-07
+txn-home-generated-070-3,merchant-home-generated-068,ch-home-generated-070,116.76,USD,Equipment rental rewards earn,2026-07-03
+txn-home-generated-071-1,merchant-home-generated-067,ch-home-generated-071,186.84,USD,Workshop perk redemption,2026-07-17
+txn-home-generated-071-2,merchant-home-generated-060,ch-home-generated-071,387.15,USD,Seasonal garden purchase,2026-07-02
+txn-home-generated-071-3,merchant-home-generated-099,ch-home-generated-071,407.85,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-071-4,merchant-home-generated-072,ch-home-generated-071,114.37,USD,Pro account purchase,2026-07-14
+txn-home-generated-072-1,merchant-home-generated-078,ch-home-generated-072,212.65,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-072-2,merchant-home-generated-071,ch-home-generated-072,349.83,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-072-3,merchant-home-generated-032,ch-home-generated-072,479.39,USD,Hardware rewards earn,2026-07-09
+txn-home-generated-072-4,merchant-home-generated-058,ch-home-generated-072,167.66,USD,Equipment rental rewards earn,2026-07-18
+txn-home-generated-073-1,merchant-home-generated-043,ch-home-generated-073,149.46,USD,Equipment rental rewards earn,2026-07-15
+txn-home-generated-073-2,merchant-home-generated-022,ch-home-generated-073,397.35,USD,Seasonal garden purchase,2026-07-17
+txn-home-generated-073-3,merchant-home-generated-084,ch-home-generated-073,46.11,USD,Workshop perk redemption,2026-07-01
+txn-home-generated-074-1,merchant-home-generated-084,ch-home-generated-074,198.76,USD,Tool rental purchase,2026-07-02
+txn-home-generated-074-2,merchant-home-generated-070,ch-home-generated-074,374.28,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-074-3,merchant-home-generated-032,ch-home-generated-074,34.81,USD,Pro account purchase,2026-07-19
+txn-home-generated-075-1,merchant-home-generated-059,ch-home-generated-075,482.75,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-075-2,merchant-home-generated-010,ch-home-generated-075,378.76,USD,Project credit adjustment,2026-07-04
+txn-home-generated-075-3,merchant-home-generated-046,ch-home-generated-075,357.91,USD,Project materials purchase,2026-07-04
+txn-home-generated-075-4,merchant-home-generated-070,ch-home-generated-075,93.71,USD,Tool rental purchase,2026-07-18
+txn-home-generated-076-1,merchant-home-generated-011,ch-home-generated-076,279.95,USD,Project credit adjustment,2026-07-16
+txn-home-generated-076-2,merchant-home-generated-095,ch-home-generated-076,30.94,USD,Project credit adjustment,2026-07-10
+txn-home-generated-077-1,merchant-home-generated-009,ch-home-generated-077,91.52,USD,Project materials purchase,2026-07-17
+txn-home-generated-077-2,merchant-home-generated-016,ch-home-generated-077,246.95,USD,Project materials purchase,2026-07-21
+txn-home-generated-077-3,merchant-home-generated-069,ch-home-generated-077,206.4,USD,Workshop perk redemption,2026-07-02
+txn-home-generated-078-1,merchant-home-generated-026,ch-home-generated-078,20.79,USD,Project materials purchase,2026-07-15
+txn-home-generated-078-2,merchant-home-generated-005,ch-home-generated-078,112.35,USD,Project credit adjustment,2026-07-08
+txn-home-generated-079-1,merchant-home-generated-044,ch-home-generated-079,360.25,USD,Hardware rewards earn,2026-07-21
+txn-home-generated-079-2,merchant-home-generated-030,ch-home-generated-079,115.22,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-080-1,merchant-home-generated-019,ch-home-generated-080,18.91,USD,Pro account purchase,2026-07-12
+txn-home-generated-080-2,merchant-home-generated-012,ch-home-generated-080,35.77,USD,Tool rental purchase,2026-07-05
+txn-home-generated-081-1,merchant-home-pro,ch-home-generated-081,386.58,USD,Tool rental purchase,2026-07-10
+txn-home-generated-081-2,merchant-home-generated-018,ch-home-generated-081,363.59,USD,Seasonal garden purchase,2026-07-08
+txn-home-generated-082-1,merchant-home-generated-031,ch-home-generated-082,198.76,USD,Seasonal garden purchase,2026-07-19
+txn-home-generated-082-2,merchant-home-generated-017,ch-home-generated-082,78.45,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-082-3,merchant-home-generated-012,ch-home-generated-082,84.17,USD,Workshop perk redemption,2026-07-08
+txn-home-generated-083-1,merchant-home-generated-067,ch-home-generated-083,403.1,USD,Hardware rewards earn,2026-07-06
+txn-home-generated-083-2,merchant-home-generated-060,ch-home-generated-083,416.9,USD,Tool rental purchase,2026-07-07
+txn-home-generated-084-1,merchant-home-generated-005,ch-home-generated-084,306.71,USD,Project materials purchase,2026-07-04
+txn-home-generated-084-2,merchant-home-generated-061,ch-home-generated-084,349.69,USD,Project materials purchase,2026-07-20
+txn-home-generated-084-3,merchant-home-generated-045,ch-home-generated-084,159.15,USD,Project credit adjustment,2026-07-02
+txn-home-generated-084-4,merchant-home-generated-098,ch-home-generated-084,451.28,USD,Seasonal garden purchase,2026-07-08
+txn-home-generated-085-1,merchant-home-generated-099,ch-home-generated-085,285.49,USD,Equipment rental rewards earn,2026-07-18
+txn-home-generated-085-2,merchant-home-generated-029,ch-home-generated-085,91.07,USD,Seasonal garden purchase,2026-07-23
+txn-home-generated-086-1,merchant-home-generated-091,ch-home-generated-086,322.11,USD,Project credit adjustment,2026-07-09
+txn-home-generated-086-2,merchant-home-generated-091,ch-home-generated-086,187.29,USD,Pro account purchase,2026-07-19
+txn-home-generated-086-3,merchant-home-generated-013,ch-home-generated-086,438.68,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-087-1,merchant-home-generated-008,ch-home-generated-087,443.32,USD,Project materials purchase,2026-07-10
+txn-home-generated-087-2,merchant-home-generated-043,ch-home-generated-087,259.61,USD,Pro account purchase,2026-07-18
+txn-home-generated-087-3,merchant-home-generated-010,ch-home-generated-087,89.59,USD,Project credit adjustment,2026-07-15
+txn-home-generated-088-1,merchant-home-generated-017,ch-home-generated-088,321.11,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-088-2,merchant-home-generated-094,ch-home-generated-088,294.35,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-088-3,merchant-home-generated-040,ch-home-generated-088,92.86,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-088-4,merchant-home-generated-071,ch-home-generated-088,53.63,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-089-1,merchant-home-generated-014,ch-home-generated-089,228.63,USD,Seasonal garden purchase,2026-07-11
+txn-home-generated-089-2,merchant-home-generated-070,ch-home-generated-089,398.23,USD,Workshop perk redemption,2026-07-09
+txn-home-generated-089-3,merchant-home-generated-017,ch-home-generated-089,67.41,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-090-1,merchant-home-generated-069,ch-home-generated-090,336.1,USD,Workshop perk redemption,2026-07-18
+txn-home-generated-090-2,merchant-home-generated-083,ch-home-generated-090,385.21,USD,Seasonal garden purchase,2026-07-01
+txn-home-generated-090-3,merchant-home-generated-019,ch-home-generated-090,164.67,USD,Project credit adjustment,2026-07-21
+txn-home-generated-090-4,merchant-home-generated-066,ch-home-generated-090,435.73,USD,Project materials purchase,2026-07-05
+txn-home-generated-091-1,merchant-home-generated-058,ch-home-generated-091,259.75,USD,Workshop perk redemption,2026-07-20
+txn-home-generated-091-2,merchant-home-generated-079,ch-home-generated-091,386.88,USD,Equipment rental rewards earn,2026-07-02
+txn-home-generated-092-1,merchant-home-generated-078,ch-home-generated-092,67.43,USD,Pro account purchase,2026-07-19
+txn-home-generated-092-2,merchant-home-generated-064,ch-home-generated-092,370.47,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-093-1,merchant-home-generated-013,ch-home-generated-093,152.05,USD,Project materials purchase,2026-07-02
+txn-home-generated-093-2,merchant-home-generated-097,ch-home-generated-093,92.21,USD,Project materials purchase,2026-07-07
+txn-home-generated-093-3,merchant-home-generated-086,ch-home-generated-093,191.17,USD,Project materials purchase,2026-07-21
+txn-home-generated-094-1,merchant-home-generated-034,ch-home-generated-094,342.53,USD,Tool rental purchase,2026-07-23
+txn-home-generated-094-2,merchant-home-generated-034,ch-home-generated-094,256.72,USD,Hardware rewards earn,2026-07-20
+txn-home-generated-095-1,merchant-home-generated-078,ch-home-generated-095,262.77,USD,Equipment rental rewards earn,2026-07-09
+txn-home-generated-095-2,merchant-home-generated-043,ch-home-generated-095,255.12,USD,Project credit adjustment,2026-07-12
+txn-home-generated-096-1,merchant-home-garden,ch-home-generated-096,131.63,USD,Workshop perk redemption,2026-07-13
+txn-home-generated-096-2,merchant-home-generated-080,ch-home-generated-096,479.8,USD,Pro account purchase,2026-07-01
+txn-home-generated-096-3,merchant-home-generated-078,ch-home-generated-096,361.88,USD,Seasonal garden purchase,2026-07-13
+txn-home-generated-096-4,merchant-home-generated-099,ch-home-generated-096,318.63,USD,Project credit adjustment,2026-07-02
+txn-home-generated-097-1,merchant-home-generated-011,ch-home-generated-097,158.65,USD,Workshop perk redemption,2026-07-04
+txn-home-generated-097-2,merchant-home-generated-067,ch-home-generated-097,234.48,USD,Pro account purchase,2026-07-01
+txn-home-generated-097-3,merchant-home-generated-061,ch-home-generated-097,280.43,USD,Hardware rewards earn,2026-07-23
+txn-home-generated-098-1,merchant-home-generated-024,ch-home-generated-098,289.77,USD,Hardware rewards earn,2026-07-12
+txn-home-generated-098-2,merchant-home-generated-038,ch-home-generated-098,160.93,USD,Seasonal garden purchase,2026-07-11
+txn-home-generated-099-1,merchant-home-generated-009,ch-home-generated-099,173.35,USD,Workshop perk redemption,2026-07-01
+txn-home-generated-099-2,merchant-home-generated-093,ch-home-generated-099,54.02,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-100-1,merchant-home-garden,ch-home-generated-100,393.24,USD,Seasonal garden purchase,2026-07-04
+txn-home-generated-100-2,merchant-home-generated-010,ch-home-generated-100,458.71,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-101-1,merchant-home-generated-087,ch-home-generated-101,203.23,USD,Pro account purchase,2026-07-22
+txn-home-generated-101-2,merchant-home-generated-059,ch-home-generated-101,200.59,USD,Project materials purchase,2026-07-18
+txn-home-generated-101-3,merchant-home-generated-090,ch-home-generated-101,291.77,USD,Pro account purchase,2026-07-10
+txn-home-generated-101-4,merchant-home-generated-040,ch-home-generated-101,416.17,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-102-1,merchant-home-generated-058,ch-home-generated-102,200.68,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-102-2,merchant-home-generated-037,ch-home-generated-102,41.28,USD,Project credit adjustment,2026-07-06
+txn-home-generated-103-1,merchant-home-generated-018,ch-home-generated-103,385.66,USD,Tool rental purchase,2026-07-10
+txn-home-generated-103-2,merchant-home-generated-074,ch-home-generated-103,296.23,USD,Pro account purchase,2026-07-18
+txn-home-generated-103-3,merchant-home-generated-035,ch-home-generated-103,122.25,USD,Workshop perk redemption,2026-07-11
+txn-home-generated-104-1,merchant-home-generated-045,ch-home-generated-104,315.64,USD,Pro account purchase,2026-07-22
+txn-home-generated-104-2,merchant-home-generated-087,ch-home-generated-104,145.14,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-104-3,merchant-home-generated-090,ch-home-generated-104,481.21,USD,Project credit adjustment,2026-07-04
+txn-home-generated-104-4,merchant-home-generated-035,ch-home-generated-104,378.11,USD,Hardware rewards earn,2026-07-13
+txn-home-generated-105-1,merchant-home-generated-024,ch-home-generated-105,92.42,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-105-2,merchant-home-generated-087,ch-home-generated-105,110.76,USD,Pro account purchase,2026-07-01
+txn-home-generated-106-1,merchant-home-generated-031,ch-home-generated-106,47.46,USD,Seasonal garden purchase,2026-07-22
+txn-home-generated-106-2,merchant-home-generated-094,ch-home-generated-106,29.88,USD,Seasonal garden purchase,2026-07-20
+txn-home-generated-107-1,merchant-home-generated-100,ch-home-generated-107,267.01,USD,Pro account purchase,2026-07-09
+txn-home-generated-107-2,merchant-home-generated-051,ch-home-generated-107,250.3,USD,Project credit adjustment,2026-07-02
+txn-home-generated-107-3,merchant-home-generated-055,ch-home-generated-107,229.35,USD,Pro account purchase,2026-07-05
+txn-home-generated-107-4,merchant-home-generated-070,ch-home-generated-107,34.58,USD,Seasonal garden purchase,2026-07-06
+txn-home-generated-108-1,merchant-home-generated-033,ch-home-generated-108,43.37,USD,Seasonal garden purchase,2026-07-19
+txn-home-generated-108-2,merchant-home-generated-012,ch-home-generated-108,67.43,USD,Seasonal garden purchase,2026-07-22
+txn-home-generated-109-1,merchant-home-generated-013,ch-home-generated-109,49.46,USD,Project materials purchase,2026-07-10
+txn-home-generated-109-2,merchant-home-generated-048,ch-home-generated-109,18.1,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-109-3,merchant-home-rental,ch-home-generated-109,312.61,USD,Pro account purchase,2026-07-11
+txn-home-generated-110-1,merchant-home-generated-054,ch-home-generated-110,378.29,USD,Seasonal garden purchase,2026-07-05
+txn-home-generated-110-2,merchant-home-generated-005,ch-home-generated-110,404.61,USD,Equipment rental rewards earn,2026-07-18
+txn-home-generated-110-3,merchant-home-generated-083,ch-home-generated-110,67.75,USD,Tool rental purchase,2026-07-16
+txn-home-generated-111-1,merchant-home-generated-020,ch-home-generated-111,102.04,USD,Project materials purchase,2026-07-04
+txn-home-generated-111-2,merchant-home-generated-076,ch-home-generated-111,255.83,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-111-3,merchant-home-generated-022,ch-home-generated-111,85.7,USD,Project materials purchase,2026-07-19
+txn-home-generated-112-1,merchant-home-generated-055,ch-home-generated-112,380.39,USD,Workshop perk redemption,2026-07-17
+txn-home-generated-112-2,merchant-home-generated-006,ch-home-generated-112,369.12,USD,Project credit adjustment,2026-07-06
+txn-home-generated-112-3,merchant-home-generated-038,ch-home-generated-112,302.09,USD,Tool rental purchase,2026-07-23
+txn-home-generated-112-4,merchant-home-generated-044,ch-home-generated-112,408.9,USD,Seasonal garden purchase,2026-07-11
+txn-home-generated-113-1,merchant-home-generated-054,ch-home-generated-113,482.81,USD,Project credit adjustment,2026-07-21
+txn-home-generated-113-2,merchant-home-generated-047,ch-home-generated-113,222.95,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-113-3,merchant-home-generated-060,ch-home-generated-113,228.08,USD,Project credit adjustment,2026-07-11
+txn-home-generated-114-1,merchant-home-generated-066,ch-home-generated-114,107.09,USD,Tool rental purchase,2026-07-13
+txn-home-generated-114-2,merchant-home-generated-038,ch-home-generated-114,84.59,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-115-1,merchant-home-generated-053,ch-home-generated-115,100.68,USD,Workshop perk redemption,2026-07-12
+txn-home-generated-115-2,merchant-home-generated-074,ch-home-generated-115,20.1,USD,Tool rental purchase,2026-07-09
+txn-home-generated-116-1,merchant-home-generated-086,ch-home-generated-116,269.49,USD,Hardware rewards earn,2026-07-15
+txn-home-generated-116-2,merchant-home-generated-023,ch-home-generated-116,397.82,USD,Pro account purchase,2026-07-01
+txn-home-generated-117-1,merchant-home-generated-040,ch-home-generated-117,456.07,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-117-2,merchant-home-generated-005,ch-home-generated-117,456.03,USD,Hardware rewards earn,2026-07-12
+txn-home-generated-117-3,merchant-home-generated-093,ch-home-generated-117,75.77,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-118-1,merchant-home-generated-071,ch-home-generated-118,26.6,USD,Seasonal garden purchase,2026-07-11
+txn-home-generated-118-2,merchant-home-generated-015,ch-home-generated-118,175.94,USD,Pro account purchase,2026-07-09
+txn-home-generated-118-3,merchant-home-generated-062,ch-home-generated-118,56.2,USD,Project credit adjustment,2026-07-02
+txn-home-generated-118-4,merchant-home-generated-054,ch-home-generated-118,29.27,USD,Seasonal garden purchase,2026-07-14
+txn-home-generated-119-1,merchant-home-generated-019,ch-home-generated-119,429.25,USD,Tool rental purchase,2026-07-20
+txn-home-generated-119-2,merchant-home-generated-089,ch-home-generated-119,411.96,USD,Pro account purchase,2026-07-14
+txn-home-generated-119-3,merchant-home-generated-078,ch-home-generated-119,464.13,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-119-4,merchant-home-generated-062,ch-home-generated-119,312.93,USD,Pro account purchase,2026-07-23
+txn-home-generated-120-1,merchant-home-generated-054,ch-home-generated-120,486.21,USD,Project credit adjustment,2026-07-22
+txn-home-generated-120-2,merchant-home-generated-033,ch-home-generated-120,234.14,USD,Project materials purchase,2026-07-18
+txn-home-generated-120-3,merchant-home-generated-083,ch-home-generated-120,214.4,USD,Workshop perk redemption,2026-07-19
+txn-home-generated-120-4,merchant-home-generated-017,ch-home-generated-120,456.64,USD,Project materials purchase,2026-07-12
+txn-home-generated-121-1,merchant-home-generated-015,ch-home-generated-121,428.74,USD,Equipment rental rewards earn,2026-07-06
+txn-home-generated-121-2,merchant-home-generated-092,ch-home-generated-121,450.72,USD,Project materials purchase,2026-07-10
+txn-home-generated-121-3,merchant-home-generated-010,ch-home-generated-121,256.07,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-122-1,merchant-home-generated-043,ch-home-generated-122,447.34,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-122-2,merchant-home-generated-050,ch-home-generated-122,58.16,USD,Workshop perk redemption,2026-07-20
+txn-home-generated-123-1,merchant-home-generated-090,ch-home-generated-123,51.49,USD,Hardware rewards earn,2026-07-14
+txn-home-generated-123-2,merchant-home-generated-097,ch-home-generated-123,32.41,USD,Project materials purchase,2026-07-10
+txn-home-generated-124-1,merchant-home-generated-028,ch-home-generated-124,64.15,USD,Tool rental purchase,2026-07-12
+txn-home-generated-124-2,merchant-home-generated-028,ch-home-generated-124,92.47,USD,Hardware rewards earn,2026-07-01
+txn-home-generated-124-3,merchant-home-generated-067,ch-home-generated-124,325.48,USD,Tool rental purchase,2026-07-19
+txn-home-generated-125-1,merchant-home-generated-057,ch-home-generated-125,473.84,USD,Project credit adjustment,2026-07-08
+txn-home-generated-125-2,merchant-home-generated-078,ch-home-generated-125,393.38,USD,Tool rental purchase,2026-07-11
+txn-home-generated-126-1,merchant-home-generated-044,ch-home-generated-126,436.22,USD,Pro account purchase,2026-07-22
+txn-home-generated-126-2,merchant-home-generated-051,ch-home-generated-126,147.72,USD,Equipment rental rewards earn,2026-07-19
+txn-home-generated-126-3,merchant-home-generated-010,ch-home-generated-126,185.89,USD,Pro account purchase,2026-07-09
+txn-home-generated-127-1,merchant-home-generated-050,ch-home-generated-127,225.35,USD,Hardware rewards earn,2026-07-06
+txn-home-generated-127-2,merchant-home-generated-071,ch-home-generated-127,414.63,USD,Project credit adjustment,2026-07-04
+txn-home-generated-128-1,merchant-home-generated-060,ch-home-generated-128,211.48,USD,Project materials purchase,2026-07-08
+txn-home-generated-128-2,merchant-home-generated-018,ch-home-generated-128,157.24,USD,Pro account purchase,2026-07-09
+txn-home-generated-129-1,merchant-home-generated-061,ch-home-generated-129,250.82,USD,Pro account purchase,2026-07-16
+txn-home-generated-129-2,merchant-home-generated-005,ch-home-generated-129,321.89,USD,Project materials purchase,2026-07-03
+txn-home-generated-129-3,merchant-home-generated-037,ch-home-generated-129,384.5,USD,Equipment rental rewards earn,2026-07-11
+txn-home-generated-130-1,merchant-home-generated-019,ch-home-generated-130,272.06,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-130-2,merchant-home-generated-012,ch-home-generated-130,19.7,USD,Project credit adjustment,2026-07-17
+txn-home-generated-130-3,merchant-home-generated-010,ch-home-generated-130,487.2,USD,Project materials purchase,2026-07-05
+txn-home-generated-130-4,merchant-home-generated-052,ch-home-generated-130,248.31,USD,Seasonal garden purchase,2026-07-01
+txn-home-generated-131-1,merchant-home-generated-097,ch-home-generated-131,40.85,USD,Workshop perk redemption,2026-07-16
+txn-home-generated-131-2,merchant-home-generated-083,ch-home-generated-131,265.54,USD,Project materials purchase,2026-07-22
+txn-home-generated-132-1,merchant-home-generated-087,ch-home-generated-132,342.19,USD,Hardware rewards earn,2026-07-21
+txn-home-generated-132-2,merchant-home-generated-045,ch-home-generated-132,300.57,USD,Pro account purchase,2026-07-19
+txn-home-generated-132-3,merchant-home-generated-083,ch-home-generated-132,55.99,USD,Pro account purchase,2026-07-01
+txn-home-generated-133-1,merchant-home-generated-072,ch-home-generated-133,49.87,USD,Tool rental purchase,2026-07-17
+txn-home-generated-133-2,merchant-home-generated-009,ch-home-generated-133,142.32,USD,Project credit adjustment,2026-07-15
+txn-home-generated-133-3,merchant-home-generated-019,ch-home-generated-133,464.84,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-134-1,merchant-home-generated-077,ch-home-generated-134,318.37,USD,Seasonal garden purchase,2026-07-15
+txn-home-generated-134-2,merchant-home-generated-021,ch-home-generated-134,247.81,USD,Equipment rental rewards earn,2026-07-15
+txn-home-generated-134-3,merchant-home-generated-031,ch-home-generated-134,372.02,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-134-4,merchant-home-generated-078,ch-home-generated-134,300.53,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-135-1,merchant-home-generated-099,ch-home-generated-135,319.41,USD,Pro account purchase,2026-07-08
+txn-home-generated-135-2,merchant-home-generated-057,ch-home-generated-135,258.34,USD,Project credit adjustment,2026-07-16
+txn-home-generated-136-1,merchant-home-north,ch-home-generated-136,379.46,USD,Project credit adjustment,2026-07-15
+txn-home-generated-136-2,merchant-home-generated-008,ch-home-generated-136,66.55,USD,Equipment rental rewards earn,2026-07-02
+txn-home-generated-136-3,merchant-home-generated-038,ch-home-generated-136,384.44,USD,Equipment rental rewards earn,2026-07-11
+txn-home-generated-137-1,merchant-home-generated-022,ch-home-generated-137,121.74,USD,Project materials purchase,2026-07-10
+txn-home-generated-137-2,merchant-home-generated-008,ch-home-generated-137,414.13,USD,Workshop perk redemption,2026-07-11
+txn-home-generated-137-3,merchant-home-generated-097,ch-home-generated-137,103.43,USD,Pro account purchase,2026-07-15
+txn-home-generated-138-1,merchant-home-generated-087,ch-home-generated-138,158.84,USD,Project credit adjustment,2026-07-10
+txn-home-generated-138-2,merchant-home-generated-038,ch-home-generated-138,103.71,USD,Seasonal garden purchase,2026-07-05
+txn-home-generated-139-1,merchant-home-generated-034,ch-home-generated-139,419.43,USD,Equipment rental rewards earn,2026-07-04
+txn-home-generated-139-2,merchant-home-generated-048,ch-home-generated-139,284.89,USD,Workshop perk redemption,2026-07-14
+txn-home-generated-139-3,merchant-home-generated-025,ch-home-generated-139,165.56,USD,Workshop perk redemption,2026-07-17
+txn-home-generated-139-4,merchant-home-generated-033,ch-home-generated-139,261.34,USD,Equipment rental rewards earn,2026-07-07
+txn-home-generated-140-1,merchant-home-generated-009,ch-home-generated-140,388.51,USD,Project materials purchase,2026-07-19
+txn-home-generated-140-2,merchant-home-generated-037,ch-home-generated-140,357.09,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-140-3,merchant-home-generated-096,ch-home-generated-140,459.44,USD,Hardware rewards earn,2026-07-08
+txn-home-generated-141-1,merchant-home-generated-095,ch-home-generated-141,61.56,USD,Pro account purchase,2026-07-06
+txn-home-generated-141-2,merchant-home-generated-018,ch-home-generated-141,261.9,USD,Seasonal garden purchase,2026-07-15
+txn-home-generated-141-3,merchant-home-generated-073,ch-home-generated-141,100.93,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-142-1,merchant-home-generated-016,ch-home-generated-142,159.34,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-142-2,merchant-home-generated-079,ch-home-generated-142,220.34,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-142-3,merchant-home-generated-077,ch-home-generated-142,392.27,USD,Hardware rewards earn,2026-07-14
+txn-home-generated-142-4,merchant-home-generated-048,ch-home-generated-142,41.38,USD,Equipment rental rewards earn,2026-07-15
+txn-home-generated-143-1,merchant-home-generated-016,ch-home-generated-143,67.39,USD,Workshop perk redemption,2026-07-10
+txn-home-generated-143-2,merchant-home-rental,ch-home-generated-143,141.93,USD,Hardware rewards earn,2026-07-02
+txn-home-generated-143-3,merchant-home-generated-007,ch-home-generated-143,410.15,USD,Project materials purchase,2026-07-16
+txn-home-generated-144-1,merchant-home-generated-073,ch-home-generated-144,360.96,USD,Project credit adjustment,2026-07-12
+txn-home-generated-144-2,merchant-home-generated-066,ch-home-generated-144,310.12,USD,Pro account purchase,2026-07-19
+txn-home-generated-144-3,merchant-home-generated-015,ch-home-generated-144,107.9,USD,Tool rental purchase,2026-07-05
+txn-home-generated-145-1,merchant-home-generated-069,ch-home-generated-145,253.34,USD,Equipment rental rewards earn,2026-07-22
+txn-home-generated-145-2,merchant-home-generated-055,ch-home-generated-145,381.63,USD,Hardware rewards earn,2026-07-08
+txn-home-generated-145-3,merchant-home-generated-031,ch-home-generated-145,97.86,USD,Seasonal garden purchase,2026-07-14
+txn-home-generated-145-4,merchant-home-generated-033,ch-home-generated-145,181.12,USD,Equipment rental rewards earn,2026-07-04
+txn-home-generated-146-1,merchant-home-generated-099,ch-home-generated-146,340.36,USD,Hardware rewards earn,2026-07-22
+txn-home-generated-146-2,merchant-home-generated-043,ch-home-generated-146,432.78,USD,Equipment rental rewards earn,2026-07-22
+txn-home-generated-147-1,merchant-home-generated-049,ch-home-generated-147,408.61,USD,Seasonal garden purchase,2026-07-19
+txn-home-generated-147-2,merchant-home-generated-063,ch-home-generated-147,388.1,USD,Workshop perk redemption,2026-07-14
+txn-home-generated-148-1,merchant-home-generated-005,ch-home-generated-148,141.86,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-148-2,merchant-home-generated-068,ch-home-generated-148,282.68,USD,Tool rental purchase,2026-07-20
+txn-home-generated-148-3,merchant-home-generated-062,ch-home-generated-148,237.19,USD,Workshop perk redemption,2026-07-15
+txn-home-generated-148-4,merchant-home-generated-076,ch-home-generated-148,299.03,USD,Project materials purchase,2026-07-03
+txn-home-generated-149-1,merchant-home-generated-039,ch-home-generated-149,231.77,USD,Tool rental purchase,2026-07-21
+txn-home-generated-149-2,merchant-home-generated-053,ch-home-generated-149,54.66,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-149-3,merchant-home-generated-072,ch-home-generated-149,229.34,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-149-4,merchant-home-generated-066,ch-home-generated-149,478.59,USD,Seasonal garden purchase,2026-07-11
+txn-home-generated-150-1,merchant-home-generated-008,ch-home-generated-150,371.34,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-150-2,merchant-home-generated-092,ch-home-generated-150,399.32,USD,Tool rental purchase,2026-07-01
+txn-home-generated-151-1,merchant-home-generated-025,ch-home-generated-151,400.39,USD,Project materials purchase,2026-07-02
+txn-home-generated-151-2,merchant-home-generated-046,ch-home-generated-151,453.84,USD,Hardware rewards earn,2026-07-08
+txn-home-generated-151-3,merchant-home-generated-066,ch-home-generated-151,377.43,USD,Project materials purchase,2026-07-14
+txn-home-generated-152-1,merchant-home-generated-084,ch-home-generated-152,322.27,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-152-2,merchant-home-generated-063,ch-home-generated-152,94.94,USD,Equipment rental rewards earn,2026-07-19
+txn-home-generated-152-3,merchant-home-generated-073,ch-home-generated-152,44.89,USD,Project materials purchase,2026-07-20
+txn-home-generated-153-1,merchant-home-generated-075,ch-home-generated-153,147.41,USD,Seasonal garden purchase,2026-07-23
+txn-home-generated-153-2,merchant-home-generated-012,ch-home-generated-153,361.24,USD,Hardware rewards earn,2026-07-18
+txn-home-generated-153-3,merchant-home-generated-030,ch-home-generated-153,172.82,USD,Seasonal garden purchase,2026-07-22
+txn-home-generated-154-1,merchant-home-generated-015,ch-home-generated-154,362.92,USD,Project credit adjustment,2026-07-11
+txn-home-generated-154-2,merchant-home-generated-099,ch-home-generated-154,35.17,USD,Pro account purchase,2026-07-01
+txn-home-generated-155-1,merchant-home-generated-030,ch-home-generated-155,98.28,USD,Project credit adjustment,2026-07-17
+txn-home-generated-155-2,merchant-home-generated-079,ch-home-generated-155,50.47,USD,Pro account purchase,2026-07-06
+txn-home-generated-156-1,merchant-home-generated-099,ch-home-generated-156,483.6,USD,Pro account purchase,2026-07-07
+txn-home-generated-156-2,merchant-home-generated-050,ch-home-generated-156,24.91,USD,Tool rental purchase,2026-07-08
+txn-home-generated-157-1,merchant-home-generated-099,ch-home-generated-157,251.94,USD,Pro account purchase,2026-07-05
+txn-home-generated-157-2,merchant-home-generated-071,ch-home-generated-157,440.19,USD,Pro account purchase,2026-07-09
+txn-home-generated-157-3,merchant-home-generated-060,ch-home-generated-157,227.16,USD,Hardware rewards earn,2026-07-03
+txn-home-generated-158-1,merchant-home-generated-006,ch-home-generated-158,389.76,USD,Project materials purchase,2026-07-17
+txn-home-generated-158-2,merchant-home-generated-013,ch-home-generated-158,469.1,USD,Seasonal garden purchase,2026-07-18
+txn-home-generated-158-3,merchant-home-generated-089,ch-home-generated-158,39.7,USD,Hardware rewards earn,2026-07-03
+txn-home-generated-159-1,merchant-home-generated-043,ch-home-generated-159,227.23,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-159-2,merchant-home-generated-071,ch-home-generated-159,150.8,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-160-1,merchant-home-generated-035,ch-home-generated-160,165.71,USD,Seasonal garden purchase,2026-07-16
+txn-home-generated-160-2,merchant-home-generated-014,ch-home-generated-160,22.55,USD,Hardware rewards earn,2026-07-15
+txn-home-generated-160-3,merchant-home-generated-044,ch-home-generated-160,417.87,USD,Equipment rental rewards earn,2026-07-12
+txn-home-generated-161-1,merchant-home-generated-070,ch-home-generated-161,65.98,USD,Equipment rental rewards earn,2026-07-15
+txn-home-generated-161-2,merchant-home-generated-028,ch-home-generated-161,25.27,USD,Workshop perk redemption,2026-07-09
+txn-home-generated-161-3,merchant-home-generated-013,ch-home-generated-161,33.83,USD,Tool rental purchase,2026-07-08
+txn-home-generated-162-1,merchant-home-generated-021,ch-home-generated-162,162.88,USD,Equipment rental rewards earn,2026-07-05
+txn-home-generated-162-2,merchant-home-generated-056,ch-home-generated-162,167.72,USD,Project materials purchase,2026-07-10
+txn-home-generated-163-1,merchant-home-generated-074,ch-home-generated-163,390.64,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-163-2,merchant-home-generated-081,ch-home-generated-163,252.47,USD,Tool rental purchase,2026-07-07
+txn-home-generated-163-3,merchant-home-generated-062,ch-home-generated-163,263.94,USD,Pro account purchase,2026-07-15
+txn-home-generated-163-4,merchant-home-generated-036,ch-home-generated-163,306.27,USD,Seasonal garden purchase,2026-07-06
+txn-home-generated-164-1,merchant-home-generated-045,ch-home-generated-164,142.93,USD,Equipment rental rewards earn,2026-07-05
+txn-home-generated-164-2,merchant-home-generated-038,ch-home-generated-164,188.76,USD,Pro account purchase,2026-07-12
+txn-home-generated-164-3,merchant-home-generated-061,ch-home-generated-164,390.74,USD,Project credit adjustment,2026-07-09
+txn-home-generated-165-1,merchant-home-rental,ch-home-generated-165,294.16,USD,Project credit adjustment,2026-07-01
+txn-home-generated-165-2,merchant-home-generated-058,ch-home-generated-165,203.83,USD,Tool rental purchase,2026-07-21
+txn-home-generated-165-3,merchant-home-generated-099,ch-home-generated-165,354.94,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-166-1,merchant-home-generated-015,ch-home-generated-166,268.58,USD,Hardware rewards earn,2026-07-01
+txn-home-generated-166-2,merchant-home-generated-099,ch-home-generated-166,462.2,USD,Workshop perk redemption,2026-07-15
+txn-home-generated-166-3,merchant-home-generated-031,ch-home-generated-166,168.73,USD,Pro account purchase,2026-07-16
+txn-home-generated-167-1,merchant-home-generated-085,ch-home-generated-167,187.44,USD,Workshop perk redemption,2026-07-14
+txn-home-generated-167-2,merchant-home-generated-078,ch-home-generated-167,385.45,USD,Equipment rental rewards earn,2026-07-10
+txn-home-generated-168-1,merchant-home-generated-089,ch-home-generated-168,233.72,USD,Pro account purchase,2026-07-11
+txn-home-generated-168-2,merchant-home-generated-005,ch-home-generated-168,32.96,USD,Project credit adjustment,2026-07-08
+txn-home-generated-168-3,merchant-home-generated-017,ch-home-generated-168,450.55,USD,Project credit adjustment,2026-07-15
+txn-home-generated-168-4,merchant-home-generated-093,ch-home-generated-168,154.79,USD,Hardware rewards earn,2026-07-14
+txn-home-generated-169-1,merchant-home-generated-072,ch-home-generated-169,438.04,USD,Workshop perk redemption,2026-07-14
+txn-home-generated-169-2,merchant-home-generated-051,ch-home-generated-169,451,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-169-3,merchant-home-generated-075,ch-home-generated-169,267.97,USD,Tool rental purchase,2026-07-15
+txn-home-generated-169-4,merchant-home-generated-033,ch-home-generated-169,376.79,USD,Project credit adjustment,2026-07-12
+txn-home-generated-170-1,merchant-home-generated-020,ch-home-generated-170,242.56,USD,Tool rental purchase,2026-07-04
+txn-home-generated-170-2,merchant-home-generated-090,ch-home-generated-170,460.56,USD,Project credit adjustment,2026-07-06
+txn-home-generated-171-1,merchant-home-generated-096,ch-home-generated-171,257.11,USD,Project materials purchase,2026-07-08
+txn-home-generated-171-2,merchant-home-generated-005,ch-home-generated-171,45.69,USD,Project credit adjustment,2026-07-22
+txn-home-generated-172-1,merchant-home-generated-099,ch-home-generated-172,224.24,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-172-2,merchant-home-generated-099,ch-home-generated-172,176.95,USD,Hardware rewards earn,2026-07-23
+txn-home-generated-173-1,merchant-home-generated-093,ch-home-generated-173,156.91,USD,Equipment rental rewards earn,2026-07-02
+txn-home-generated-173-2,merchant-home-generated-093,ch-home-generated-173,141.46,USD,Workshop perk redemption,2026-07-06
+txn-home-generated-173-3,merchant-home-generated-075,ch-home-generated-173,83.44,USD,Tool rental purchase,2026-07-23
+txn-home-generated-174-1,merchant-home-generated-059,ch-home-generated-174,406.18,USD,Seasonal garden purchase,2026-07-13
+txn-home-generated-174-2,merchant-home-generated-024,ch-home-generated-174,128.09,USD,Pro account purchase,2026-07-13
+txn-home-generated-175-1,merchant-home-generated-022,ch-home-generated-175,262.89,USD,Project materials purchase,2026-07-23
+txn-home-generated-175-2,merchant-home-generated-099,ch-home-generated-175,119.44,USD,Pro account purchase,2026-07-19
+txn-home-generated-175-3,merchant-home-generated-049,ch-home-generated-175,439.76,USD,Project credit adjustment,2026-07-16
+txn-home-generated-175-4,merchant-home-generated-059,ch-home-generated-175,173.08,USD,Workshop perk redemption,2026-07-13
+txn-home-generated-176-1,merchant-home-generated-014,ch-home-generated-176,351.11,USD,Tool rental purchase,2026-07-22
+txn-home-generated-176-2,merchant-home-generated-014,ch-home-generated-176,421.19,USD,Project credit adjustment,2026-07-15
+txn-home-generated-177-1,merchant-home-generated-009,ch-home-generated-177,130.82,USD,Tool rental purchase,2026-07-12
+txn-home-generated-177-2,merchant-home-generated-030,ch-home-generated-177,403.71,USD,Hardware rewards earn,2026-07-22
+txn-home-generated-177-3,merchant-home-generated-006,ch-home-generated-177,264.95,USD,Project materials purchase,2026-07-11
+txn-home-generated-177-4,merchant-home-generated-024,ch-home-generated-177,91.68,USD,Workshop perk redemption,2026-07-15
+txn-home-generated-178-1,merchant-home-generated-064,ch-home-generated-178,362.88,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-178-2,merchant-home-generated-071,ch-home-generated-178,258.81,USD,Pro account purchase,2026-07-05
+txn-home-generated-178-3,merchant-home-generated-032,ch-home-generated-178,203.47,USD,Seasonal garden purchase,2026-07-08
+txn-home-generated-179-1,merchant-home-generated-025,ch-home-generated-179,243.63,USD,Project credit adjustment,2026-07-13
+txn-home-generated-179-2,merchant-home-generated-060,ch-home-generated-179,126.53,USD,Pro account purchase,2026-07-20
+txn-home-generated-180-1,merchant-home-generated-096,ch-home-generated-180,341.51,USD,Project credit adjustment,2026-07-16
+txn-home-generated-180-2,merchant-home-generated-075,ch-home-generated-180,23.8,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-180-3,merchant-home-generated-029,ch-home-generated-180,201.14,USD,Equipment rental rewards earn,2026-07-15
+txn-home-generated-180-4,merchant-home-generated-098,ch-home-generated-180,225.61,USD,Seasonal garden purchase,2026-07-01
+txn-home-generated-181-1,merchant-home-generated-098,ch-home-generated-181,155.83,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-181-2,merchant-home-generated-049,ch-home-generated-181,139.23,USD,Equipment rental rewards earn,2026-07-12
+txn-home-generated-182-1,merchant-home-generated-045,ch-home-generated-182,173.54,USD,Seasonal garden purchase,2026-07-21
+txn-home-generated-182-2,merchant-home-generated-094,ch-home-generated-182,246.87,USD,Pro account purchase,2026-07-08
+txn-home-generated-183-1,merchant-home-generated-006,ch-home-generated-183,310.06,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-183-2,merchant-home-generated-062,ch-home-generated-183,482.08,USD,Project materials purchase,2026-07-18
+txn-home-generated-183-3,merchant-home-generated-086,ch-home-generated-183,444.68,USD,Seasonal garden purchase,2026-07-16
+txn-home-generated-183-4,merchant-home-generated-045,ch-home-generated-183,469.95,USD,Workshop perk redemption,2026-07-08
+txn-home-generated-184-1,merchant-home-generated-079,ch-home-generated-184,65.67,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-184-2,merchant-home-generated-065,ch-home-generated-184,209.93,USD,Project materials purchase,2026-07-10
+txn-home-generated-184-3,merchant-home-generated-010,ch-home-generated-184,201.45,USD,Seasonal garden purchase,2026-07-02
+txn-home-generated-184-4,merchant-home-generated-054,ch-home-generated-184,288.31,USD,Project materials purchase,2026-07-15
+txn-home-generated-185-1,merchant-home-generated-078,ch-home-generated-185,94.57,USD,Tool rental purchase,2026-07-19
+txn-home-generated-185-2,merchant-home-generated-099,ch-home-generated-185,263.13,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-185-3,merchant-home-generated-059,ch-home-generated-185,98.93,USD,Workshop perk redemption,2026-07-08
+txn-home-generated-186-1,merchant-home-generated-024,ch-home-generated-186,385.21,USD,Project materials purchase,2026-07-11
+txn-home-generated-186-2,merchant-home-generated-038,ch-home-generated-186,338.62,USD,Workshop perk redemption,2026-07-23
+txn-home-generated-186-3,merchant-home-generated-008,ch-home-generated-186,431.57,USD,Pro account purchase,2026-07-02
+txn-home-generated-186-4,merchant-home-generated-035,ch-home-generated-186,40.92,USD,Tool rental purchase,2026-07-10
+txn-home-generated-187-1,merchant-home-generated-069,ch-home-generated-187,320.13,USD,Pro account purchase,2026-07-20
+txn-home-generated-187-2,merchant-home-generated-027,ch-home-generated-187,301.76,USD,Tool rental purchase,2026-07-06
+txn-home-generated-187-3,merchant-home-generated-024,ch-home-generated-187,454.06,USD,Seasonal garden purchase,2026-07-22
+txn-home-generated-187-4,merchant-home-generated-009,ch-home-generated-187,85.52,USD,Project materials purchase,2026-07-17
+txn-home-generated-188-1,merchant-home-generated-028,ch-home-generated-188,432.55,USD,Pro account purchase,2026-07-04
+txn-home-generated-188-2,merchant-home-generated-077,ch-home-generated-188,360.6,USD,Project credit adjustment,2026-07-16
+txn-home-generated-188-3,merchant-home-generated-012,ch-home-generated-188,378.01,USD,Workshop perk redemption,2026-07-18
+txn-home-generated-188-4,merchant-home-generated-075,ch-home-generated-188,405.55,USD,Seasonal garden purchase,2026-07-17
+txn-home-generated-189-1,merchant-home-generated-026,ch-home-generated-189,328.47,USD,Pro account purchase,2026-07-14
+txn-home-generated-189-2,merchant-home-generated-012,ch-home-generated-189,192.5,USD,Project materials purchase,2026-07-20
+txn-home-generated-189-3,merchant-home-generated-084,ch-home-generated-189,59.19,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-190-1,merchant-home-generated-057,ch-home-generated-190,257.68,USD,Hardware rewards earn,2026-07-03
+txn-home-generated-190-2,merchant-home-generated-085,ch-home-generated-190,447.75,USD,Pro account purchase,2026-07-12
+txn-home-generated-190-3,merchant-home-generated-020,ch-home-generated-190,353.79,USD,Seasonal garden purchase,2026-07-16
+txn-home-generated-191-1,merchant-home-generated-023,ch-home-generated-191,306.46,USD,Pro account purchase,2026-07-12
+txn-home-generated-191-2,merchant-home-generated-093,ch-home-generated-191,121.64,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-191-3,merchant-home-generated-017,ch-home-generated-191,42.5,USD,Seasonal garden purchase,2026-07-21
+txn-home-generated-192-1,merchant-home-generated-086,ch-home-generated-192,315.58,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-192-2,merchant-home-generated-051,ch-home-generated-192,200.48,USD,Hardware rewards earn,2026-07-09
+txn-home-generated-193-1,merchant-home-generated-098,ch-home-generated-193,95.5,USD,Hardware rewards earn,2026-07-02
+txn-home-generated-193-2,merchant-home-generated-042,ch-home-generated-193,110.14,USD,Project credit adjustment,2026-07-01
+txn-home-generated-193-3,merchant-home-generated-074,ch-home-generated-193,379.44,USD,Pro account purchase,2026-07-11
+txn-home-generated-193-4,merchant-home-generated-092,ch-home-generated-193,116.39,USD,Pro account purchase,2026-07-20
+txn-home-generated-194-1,merchant-home-generated-099,ch-home-generated-194,414.73,USD,Tool rental purchase,2026-07-18
+txn-home-generated-194-2,merchant-home-generated-029,ch-home-generated-194,443.42,USD,Equipment rental rewards earn,2026-07-22
+txn-home-generated-194-3,merchant-home-generated-079,ch-home-generated-194,204.78,USD,Hardware rewards earn,2026-07-01
+txn-home-generated-195-1,merchant-home-generated-044,ch-home-generated-195,471.25,USD,Tool rental purchase,2026-07-18
+txn-home-generated-195-2,merchant-home-generated-009,ch-home-generated-195,233.46,USD,Project materials purchase,2026-07-22
+txn-home-generated-195-3,merchant-home-generated-090,ch-home-generated-195,132.24,USD,Project credit adjustment,2026-07-16
+txn-home-generated-195-4,merchant-home-generated-011,ch-home-generated-195,408.96,USD,Pro account purchase,2026-07-10
+txn-home-generated-196-1,merchant-home-garden,ch-home-generated-196,156.18,USD,Workshop perk redemption,2026-07-02
+txn-home-generated-196-2,merchant-home-generated-073,ch-home-generated-196,391.08,USD,Pro account purchase,2026-07-02
+txn-home-generated-197-1,merchant-home-generated-020,ch-home-generated-197,195.85,USD,Workshop perk redemption,2026-07-08
+txn-home-generated-197-2,merchant-home-generated-090,ch-home-generated-197,468.87,USD,Pro account purchase,2026-07-14
+txn-home-generated-197-3,merchant-home-generated-051,ch-home-generated-197,412.83,USD,Workshop perk redemption,2026-07-22
+txn-home-generated-198-1,merchant-home-generated-064,ch-home-generated-198,434.2,USD,Tool rental purchase,2026-07-21
+txn-home-generated-198-2,merchant-home-generated-092,ch-home-generated-198,154.87,USD,Project materials purchase,2026-07-15
+txn-home-generated-198-3,merchant-home-generated-021,ch-home-generated-198,188.6,USD,Project materials purchase,2026-07-02
+txn-home-generated-198-4,merchant-home-generated-026,ch-home-generated-198,466.15,USD,Tool rental purchase,2026-07-05
+txn-home-generated-199-1,merchant-home-generated-011,ch-home-generated-199,48.15,USD,Workshop perk redemption,2026-07-06
+txn-home-generated-199-2,merchant-home-generated-053,ch-home-generated-199,98.64,USD,Tool rental purchase,2026-07-15
+txn-home-generated-200-1,merchant-home-generated-065,ch-home-generated-200,467.24,USD,Workshop perk redemption,2026-07-17
+txn-home-generated-200-2,merchant-home-generated-037,ch-home-generated-200,339.22,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-200-3,merchant-home-generated-007,ch-home-generated-200,144.62,USD,Project materials purchase,2026-07-20
+txn-home-generated-200-4,merchant-home-generated-068,ch-home-generated-200,293.74,USD,Equipment rental rewards earn,2026-07-06
+txn-home-generated-201-1,merchant-home-generated-058,ch-home-generated-201,193.34,USD,Project materials purchase,2026-07-01
+txn-home-generated-201-2,merchant-home-generated-058,ch-home-generated-201,387.77,USD,Pro account purchase,2026-07-17
+txn-home-generated-201-3,merchant-home-generated-024,ch-home-generated-201,74.88,USD,Hardware rewards earn,2026-07-18
+txn-home-generated-201-4,merchant-home-generated-063,ch-home-generated-201,58.67,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-202-1,merchant-home-generated-040,ch-home-generated-202,227.36,USD,Tool rental purchase,2026-07-17
+txn-home-generated-202-2,merchant-home-generated-005,ch-home-generated-202,166.24,USD,Tool rental purchase,2026-07-15
+txn-home-generated-202-3,merchant-home-generated-097,ch-home-generated-202,73.89,USD,Hardware rewards earn,2026-07-20
+txn-home-generated-202-4,merchant-home-generated-100,ch-home-generated-202,243.66,USD,Project credit adjustment,2026-07-19
+txn-home-generated-203-1,merchant-home-generated-045,ch-home-generated-203,316.86,USD,Seasonal garden purchase,2026-07-18
+txn-home-generated-203-2,merchant-home-generated-080,ch-home-generated-203,418.96,USD,Project credit adjustment,2026-07-18
+txn-home-generated-203-3,merchant-home-generated-055,ch-home-generated-203,328.35,USD,Workshop perk redemption,2026-07-18
+txn-home-generated-204-1,merchant-home-generated-038,ch-home-generated-204,312.67,USD,Seasonal garden purchase,2026-07-08
+txn-home-generated-204-2,merchant-home-generated-024,ch-home-generated-204,343.56,USD,Tool rental purchase,2026-07-23
+txn-home-generated-204-3,merchant-home-generated-040,ch-home-generated-204,104.22,USD,Tool rental purchase,2026-07-11
+txn-home-generated-205-1,merchant-home-generated-051,ch-home-generated-205,50.42,USD,Pro account purchase,2026-07-20
+txn-home-generated-205-2,merchant-home-generated-072,ch-home-generated-205,121.59,USD,Pro account purchase,2026-07-08
+txn-home-generated-205-3,merchant-home-generated-067,ch-home-generated-205,101.89,USD,Tool rental purchase,2026-07-01
+txn-home-generated-206-1,merchant-home-generated-034,ch-home-generated-206,299.73,USD,Project materials purchase,2026-07-15
+txn-home-generated-206-2,merchant-home-generated-020,ch-home-generated-206,283.79,USD,Workshop perk redemption,2026-07-08
+txn-home-generated-207-1,merchant-home-generated-091,ch-home-generated-207,343.69,USD,Tool rental purchase,2026-07-19
+txn-home-generated-207-2,merchant-home-generated-028,ch-home-generated-207,469.84,USD,Project credit adjustment,2026-07-08
+txn-home-generated-207-3,merchant-home-generated-033,ch-home-generated-207,273.5,USD,Seasonal garden purchase,2026-07-11
+txn-home-generated-208-1,merchant-home-generated-090,ch-home-generated-208,61.59,USD,Tool rental purchase,2026-07-04
+txn-home-generated-208-2,merchant-home-generated-069,ch-home-generated-208,148.78,USD,Project credit adjustment,2026-07-11
+txn-home-generated-209-1,merchant-home-generated-078,ch-home-generated-209,242.63,USD,Tool rental purchase,2026-07-08
+txn-home-generated-209-2,merchant-home-generated-071,ch-home-generated-209,483.16,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-209-3,merchant-home-generated-005,ch-home-generated-209,66.67,USD,Project materials purchase,2026-07-07
+txn-home-generated-210-1,merchant-home-generated-076,ch-home-generated-210,355.89,USD,Workshop perk redemption,2026-07-19
+txn-home-generated-210-2,merchant-home-generated-041,ch-home-generated-210,21.71,USD,Tool rental purchase,2026-07-10
+txn-home-generated-210-3,merchant-home-generated-071,ch-home-generated-210,250.16,USD,Workshop perk redemption,2026-07-01
+txn-home-generated-211-1,merchant-home-generated-008,ch-home-generated-211,61.58,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-211-2,merchant-home-generated-078,ch-home-generated-211,217.05,USD,Equipment rental rewards earn,2026-07-02
+txn-home-generated-212-1,merchant-home-generated-035,ch-home-generated-212,158.64,USD,Project materials purchase,2026-07-12
+txn-home-generated-212-2,merchant-home-generated-007,ch-home-generated-212,240.32,USD,Tool rental purchase,2026-07-18
+txn-home-generated-212-3,merchant-home-generated-061,ch-home-generated-212,298.45,USD,Project materials purchase,2026-07-09
+txn-home-generated-213-1,merchant-home-generated-013,ch-home-generated-213,84.15,USD,Seasonal garden purchase,2026-07-02
+txn-home-generated-213-2,merchant-home-generated-055,ch-home-generated-213,300.48,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-213-3,merchant-home-generated-031,ch-home-generated-213,126.53,USD,Hardware rewards earn,2026-07-08
+txn-home-generated-213-4,merchant-home-pro,ch-home-generated-213,94.48,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-214-1,merchant-home-generated-075,ch-home-generated-214,297.15,USD,Workshop perk redemption,2026-07-12
+txn-home-generated-214-2,merchant-home-generated-012,ch-home-generated-214,382.55,USD,Equipment rental rewards earn,2026-07-03
+txn-home-generated-214-3,merchant-home-generated-014,ch-home-generated-214,397.3,USD,Tool rental purchase,2026-07-05
+txn-home-generated-214-4,merchant-home-generated-043,ch-home-generated-214,50.96,USD,Equipment rental rewards earn,2026-07-06
+txn-home-generated-215-1,merchant-home-generated-078,ch-home-generated-215,453.13,USD,Tool rental purchase,2026-07-14
+txn-home-generated-215-2,merchant-home-generated-078,ch-home-generated-215,279.27,USD,Workshop perk redemption,2026-07-15
+txn-home-generated-216-1,merchant-home-generated-041,ch-home-generated-216,230.41,USD,Project credit adjustment,2026-07-14
+txn-home-generated-216-2,merchant-home-generated-048,ch-home-generated-216,360.78,USD,Project credit adjustment,2026-07-19
+txn-home-generated-217-1,merchant-home-generated-093,ch-home-generated-217,473.39,USD,Pro account purchase,2026-07-17
+txn-home-generated-217-2,merchant-home-generated-023,ch-home-generated-217,198.11,USD,Project materials purchase,2026-07-16
+txn-home-generated-217-3,merchant-home-generated-041,ch-home-generated-217,434.17,USD,Workshop perk redemption,2026-07-04
+txn-home-generated-218-1,merchant-home-generated-067,ch-home-generated-218,252.54,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-218-2,merchant-home-generated-095,ch-home-generated-218,441.98,USD,Project materials purchase,2026-07-13
+txn-home-generated-218-3,merchant-home-generated-069,ch-home-generated-218,454.26,USD,Pro account purchase,2026-07-05
+txn-home-generated-218-4,merchant-home-generated-082,ch-home-generated-218,63.15,USD,Equipment rental rewards earn,2026-07-12
+txn-home-generated-219-1,merchant-home-generated-088,ch-home-generated-219,26.63,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-219-2,merchant-home-generated-060,ch-home-generated-219,156.42,USD,Pro account purchase,2026-07-07
+txn-home-generated-219-3,merchant-home-generated-026,ch-home-generated-219,93.43,USD,Workshop perk redemption,2026-07-08
+txn-home-generated-220-1,merchant-home-generated-082,ch-home-generated-220,431.5,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-220-2,merchant-home-generated-005,ch-home-generated-220,407.81,USD,Workshop perk redemption,2026-07-16
+txn-home-generated-220-3,merchant-home-generated-100,ch-home-generated-220,224.31,USD,Project credit adjustment,2026-07-16
+txn-home-generated-221-1,merchant-home-generated-028,ch-home-generated-221,167.93,USD,Workshop perk redemption,2026-07-04
+txn-home-generated-221-2,merchant-home-generated-091,ch-home-generated-221,353.96,USD,Project materials purchase,2026-07-17
+txn-home-generated-221-3,merchant-home-generated-036,ch-home-generated-221,265.73,USD,Pro account purchase,2026-07-12
+txn-home-generated-221-4,merchant-home-generated-083,ch-home-generated-221,291.59,USD,Pro account purchase,2026-07-08
+txn-home-generated-222-1,merchant-home-generated-052,ch-home-generated-222,62.11,USD,Seasonal garden purchase,2026-07-14
+txn-home-generated-222-2,merchant-home-generated-094,ch-home-generated-222,24.74,USD,Equipment rental rewards earn,2026-07-15
+txn-home-generated-222-3,merchant-home-generated-075,ch-home-generated-222,282.58,USD,Project credit adjustment,2026-07-19
+txn-home-generated-223-1,merchant-home-generated-073,ch-home-generated-223,19.03,USD,Project materials purchase,2026-07-09
+txn-home-generated-223-2,merchant-home-generated-066,ch-home-generated-223,161.33,USD,Hardware rewards earn,2026-07-13
+txn-home-generated-223-3,merchant-home-generated-056,ch-home-generated-223,290.86,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-223-4,merchant-home-generated-093,ch-home-generated-223,119.91,USD,Project credit adjustment,2026-07-20
+txn-home-generated-224-1,merchant-home-generated-079,ch-home-generated-224,271.89,USD,Project materials purchase,2026-07-13
+txn-home-generated-224-2,merchant-home-generated-023,ch-home-generated-224,465.03,USD,Project credit adjustment,2026-07-18
+txn-home-generated-225-1,merchant-home-generated-089,ch-home-generated-225,37.68,USD,Hardware rewards earn,2026-07-03
+txn-home-generated-225-2,merchant-home-generated-061,ch-home-generated-225,158.82,USD,Project credit adjustment,2026-07-05
+txn-home-generated-225-3,merchant-home-generated-038,ch-home-generated-225,325.52,USD,Pro account purchase,2026-07-01
+txn-home-generated-226-1,merchant-home-generated-069,ch-home-generated-226,317.38,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-226-2,merchant-home-generated-069,ch-home-generated-226,100.59,USD,Tool rental purchase,2026-07-11
+txn-home-generated-227-1,merchant-home-generated-012,ch-home-generated-227,369.59,USD,Project credit adjustment,2026-07-16
+txn-home-generated-227-2,merchant-home-generated-040,ch-home-generated-227,101.67,USD,Tool rental purchase,2026-07-08
+txn-home-generated-227-3,merchant-home-generated-072,ch-home-generated-227,201.71,USD,Tool rental purchase,2026-07-19
+txn-home-generated-228-1,merchant-home-generated-018,ch-home-generated-228,176.52,USD,Project materials purchase,2026-07-03
+txn-home-generated-228-2,merchant-home-generated-018,ch-home-generated-228,305.05,USD,Project materials purchase,2026-07-03
+txn-home-generated-228-3,merchant-home-generated-029,ch-home-generated-228,361.21,USD,Project credit adjustment,2026-07-21
+txn-home-generated-228-4,merchant-home-generated-070,ch-home-generated-228,91.97,USD,Equipment rental rewards earn,2026-07-16
+txn-home-generated-229-1,merchant-home-generated-099,ch-home-generated-229,87.61,USD,Pro account purchase,2026-07-06
+txn-home-generated-229-2,merchant-home-generated-057,ch-home-generated-229,127.08,USD,Project materials purchase,2026-07-05
+txn-home-generated-229-3,merchant-home-generated-044,ch-home-generated-229,252.32,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-229-4,merchant-home-generated-033,ch-home-generated-229,230.24,USD,Tool rental purchase,2026-07-02
+txn-home-generated-230-1,merchant-home-generated-010,ch-home-generated-230,406.68,USD,Tool rental purchase,2026-07-16
+txn-home-generated-230-2,merchant-home-generated-073,ch-home-generated-230,408.67,USD,Tool rental purchase,2026-07-06
+txn-home-generated-230-3,merchant-home-generated-005,ch-home-generated-230,181.28,USD,Hardware rewards earn,2026-07-12
+txn-home-generated-230-4,merchant-home-generated-089,ch-home-generated-230,255.16,USD,Project materials purchase,2026-07-18
+txn-home-generated-231-1,merchant-home-generated-007,ch-home-generated-231,149.53,USD,Project materials purchase,2026-07-10
+txn-home-generated-231-2,merchant-home-generated-063,ch-home-generated-231,28.03,USD,Seasonal garden purchase,2026-07-17
+txn-home-generated-232-1,merchant-home-generated-064,ch-home-generated-232,63.27,USD,Project credit adjustment,2026-07-07
+txn-home-generated-232-2,merchant-home-generated-099,ch-home-generated-232,187.11,USD,Project materials purchase,2026-07-08
+txn-home-generated-232-3,merchant-home-generated-096,ch-home-generated-232,179.36,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-233-1,merchant-home-generated-076,ch-home-generated-233,98.67,USD,Pro account purchase,2026-07-10
+txn-home-generated-233-2,merchant-home-generated-083,ch-home-generated-233,327.26,USD,Hardware rewards earn,2026-07-09
+txn-home-generated-233-3,merchant-home-generated-021,ch-home-generated-233,161.55,USD,Tool rental purchase,2026-07-14
+txn-home-generated-233-4,merchant-home-generated-007,ch-home-generated-233,320.31,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-234-1,merchant-home-garden,ch-home-generated-234,475.08,USD,Pro account purchase,2026-07-16
+txn-home-generated-234-2,merchant-home-generated-045,ch-home-generated-234,23.16,USD,Hardware rewards earn,2026-07-03
+txn-home-generated-235-1,merchant-home-generated-073,ch-home-generated-235,352.52,USD,Equipment rental rewards earn,2026-07-11
+txn-home-generated-235-2,merchant-home-generated-038,ch-home-generated-235,322.95,USD,Seasonal garden purchase,2026-07-16
+txn-home-generated-235-3,merchant-home-generated-076,ch-home-generated-235,199.41,USD,Seasonal garden purchase,2026-07-17
+txn-home-generated-235-4,merchant-home-generated-042,ch-home-generated-235,146.82,USD,Project materials purchase,2026-07-08
+txn-home-generated-236-1,merchant-home-generated-010,ch-home-generated-236,279.64,USD,Pro account purchase,2026-07-08
+txn-home-generated-236-2,merchant-home-generated-087,ch-home-generated-236,27.46,USD,Project materials purchase,2026-07-10
+txn-home-generated-236-3,merchant-home-generated-069,ch-home-generated-236,219.41,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-237-1,merchant-home-generated-051,ch-home-generated-237,443.03,USD,Tool rental purchase,2026-07-13
+txn-home-generated-237-2,merchant-home-generated-009,ch-home-generated-237,482.98,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-237-3,merchant-home-generated-045,ch-home-generated-237,45.53,USD,Equipment rental rewards earn,2026-07-08
+txn-home-generated-237-4,merchant-home-generated-054,ch-home-generated-237,182.78,USD,Equipment rental rewards earn,2026-07-04
+txn-home-generated-238-1,merchant-home-generated-060,ch-home-generated-238,476.98,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-238-2,merchant-home-generated-025,ch-home-generated-238,339.92,USD,Workshop perk redemption,2026-07-09
+txn-home-generated-239-1,merchant-home-generated-072,ch-home-generated-239,481,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-239-2,merchant-home-generated-044,ch-home-generated-239,119.97,USD,Hardware rewards earn,2026-07-02
+txn-home-generated-240-1,merchant-home-generated-009,ch-home-generated-240,285.07,USD,Project credit adjustment,2026-07-22
+txn-home-generated-240-2,merchant-home-generated-030,ch-home-generated-240,194.92,USD,Tool rental purchase,2026-07-09
+txn-home-generated-240-3,merchant-home-generated-097,ch-home-generated-240,101.08,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-240-4,merchant-home-generated-066,ch-home-generated-240,217.97,USD,Project materials purchase,2026-07-07
+txn-home-generated-241-1,merchant-home-generated-062,ch-home-generated-241,188.01,USD,Pro account purchase,2026-07-15
+txn-home-generated-241-2,merchant-home-generated-062,ch-home-generated-241,161.66,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-241-3,merchant-home-generated-031,ch-home-generated-241,462.26,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-242-1,merchant-home-generated-034,ch-home-generated-242,55.65,USD,Project materials purchase,2026-07-15
+txn-home-generated-242-2,merchant-home-generated-097,ch-home-generated-242,441.86,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-243-1,merchant-home-generated-031,ch-home-generated-243,163.6,USD,Pro account purchase,2026-07-04
+txn-home-generated-243-2,merchant-home-generated-017,ch-home-generated-243,91.49,USD,Seasonal garden purchase,2026-07-17
+txn-home-generated-243-3,merchant-home-generated-092,ch-home-generated-243,452.56,USD,Workshop perk redemption,2026-07-10
+txn-home-generated-244-1,merchant-home-generated-084,ch-home-generated-244,287.46,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-244-2,merchant-home-generated-035,ch-home-generated-244,392.48,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-244-3,merchant-home-generated-068,ch-home-generated-244,389.43,USD,Tool rental purchase,2026-07-15
+txn-home-generated-245-1,merchant-home-generated-025,ch-home-generated-245,174.72,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-245-2,merchant-home-generated-095,ch-home-generated-245,57.68,USD,Project credit adjustment,2026-07-12
+txn-home-generated-246-1,merchant-home-generated-051,ch-home-generated-246,463.27,USD,Pro account purchase,2026-07-21
+txn-home-generated-246-2,merchant-home-generated-079,ch-home-generated-246,244.6,USD,Pro account purchase,2026-07-14
+txn-home-generated-246-3,merchant-home-generated-083,ch-home-generated-246,365.42,USD,Project credit adjustment,2026-07-23
+txn-home-generated-246-4,merchant-home-generated-099,ch-home-generated-246,96.18,USD,Seasonal garden purchase,2026-07-20
+txn-home-generated-247-1,merchant-home-generated-034,ch-home-generated-247,220.3,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-247-2,merchant-home-generated-062,ch-home-generated-247,138.58,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-247-3,merchant-home-generated-015,ch-home-generated-247,331.39,USD,Tool rental purchase,2026-07-01
+txn-home-generated-248-1,merchant-home-generated-095,ch-home-generated-248,144.19,USD,Hardware rewards earn,2026-07-04
+txn-home-generated-248-2,merchant-home-generated-032,ch-home-generated-248,366.52,USD,Equipment rental rewards earn,2026-07-04
+txn-home-generated-248-3,merchant-home-north,ch-home-generated-248,337.97,USD,Hardware rewards earn,2026-07-13
+txn-home-generated-249-1,merchant-home-generated-035,ch-home-generated-249,458.14,USD,Seasonal garden purchase,2026-07-15
+txn-home-generated-249-2,merchant-home-generated-035,ch-home-generated-249,57.94,USD,Pro account purchase,2026-07-11
+txn-home-generated-249-3,merchant-home-generated-090,ch-home-generated-249,54.59,USD,Project materials purchase,2026-07-11
+txn-home-generated-249-4,merchant-home-generated-058,ch-home-generated-249,94.98,USD,Project credit adjustment,2026-07-09
+txn-home-generated-250-1,merchant-home-generated-038,ch-home-generated-250,107.95,USD,Project materials purchase,2026-07-06
+txn-home-generated-250-2,merchant-home-generated-017,ch-home-generated-250,297.18,USD,Seasonal garden purchase,2026-07-11
+txn-home-generated-251-1,merchant-home-generated-039,ch-home-generated-251,445.51,USD,Seasonal garden purchase,2026-07-08
+txn-home-generated-251-2,merchant-home-generated-067,ch-home-generated-251,231.78,USD,Hardware rewards earn,2026-07-23
+txn-home-generated-251-3,merchant-home-generated-010,ch-home-generated-251,462.57,USD,Workshop perk redemption,2026-07-10
+txn-home-generated-251-4,merchant-home-generated-093,ch-home-generated-251,453.65,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-252-1,merchant-home-generated-096,ch-home-generated-252,245.5,USD,Pro account purchase,2026-07-08
+txn-home-generated-252-2,merchant-home-generated-033,ch-home-generated-252,212.09,USD,Project credit adjustment,2026-07-13
+txn-home-generated-252-3,merchant-home-generated-007,ch-home-generated-252,435.41,USD,Workshop perk redemption,2026-07-02
+txn-home-generated-253-1,merchant-home-generated-100,ch-home-generated-253,171.2,USD,Hardware rewards earn,2026-07-13
+txn-home-generated-253-2,merchant-home-generated-051,ch-home-generated-253,305.82,USD,Project materials purchase,2026-07-01
+txn-home-generated-253-3,merchant-home-generated-048,ch-home-generated-253,395.31,USD,Pro account purchase,2026-07-16
+txn-home-generated-253-4,merchant-home-generated-019,ch-home-generated-253,261.21,USD,Pro account purchase,2026-07-14
+txn-home-generated-254-1,merchant-home-generated-051,ch-home-generated-254,127.94,USD,Project materials purchase,2026-07-02
+txn-home-generated-254-2,merchant-home-generated-037,ch-home-generated-254,359.09,USD,Pro account purchase,2026-07-12
+txn-home-generated-254-3,merchant-home-generated-039,ch-home-generated-254,381.68,USD,Seasonal garden purchase,2026-07-04
+txn-home-generated-254-4,merchant-home-generated-088,ch-home-generated-254,363.61,USD,Workshop perk redemption,2026-07-13
+txn-home-generated-255-1,merchant-home-generated-060,ch-home-generated-255,329.27,USD,Hardware rewards earn,2026-07-12
+txn-home-generated-255-2,merchant-home-generated-060,ch-home-generated-255,487.31,USD,Pro account purchase,2026-07-23
+txn-home-generated-255-3,merchant-home-generated-055,ch-home-generated-255,52.7,USD,Project materials purchase,2026-07-09
+txn-home-generated-255-4,merchant-home-generated-037,ch-home-generated-255,82.55,USD,Project materials purchase,2026-07-21
+txn-home-generated-256-1,merchant-home-generated-093,ch-home-generated-256,119.07,USD,Project credit adjustment,2026-07-16
+txn-home-generated-256-2,merchant-home-generated-093,ch-home-generated-256,418.83,USD,Hardware rewards earn,2026-07-04
+txn-home-generated-256-3,merchant-home-generated-081,ch-home-generated-256,399.35,USD,Project credit adjustment,2026-07-21
+txn-home-generated-257-1,merchant-home-generated-005,ch-home-generated-257,294.55,USD,Equipment rental rewards earn,2026-07-16
+txn-home-generated-257-2,merchant-home-generated-040,ch-home-generated-257,138.34,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-257-3,merchant-home-generated-091,ch-home-generated-257,123.64,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-258-1,merchant-home-generated-070,ch-home-generated-258,325.44,USD,Project credit adjustment,2026-07-08
+txn-home-generated-258-2,merchant-home-generated-077,ch-home-generated-258,207.56,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-258-3,merchant-home-generated-058,ch-home-generated-258,46.66,USD,Hardware rewards earn,2026-07-22
+txn-home-generated-258-4,merchant-home-generated-027,ch-home-generated-258,83.53,USD,Hardware rewards earn,2026-07-03
+txn-home-generated-259-1,merchant-home-generated-041,ch-home-generated-259,390.24,USD,Workshop perk redemption,2026-07-14
+txn-home-generated-259-2,merchant-home-generated-034,ch-home-generated-259,294.39,USD,Project materials purchase,2026-07-15
+txn-home-generated-260-1,merchant-home-generated-041,ch-home-generated-260,347.74,USD,Project materials purchase,2026-07-12
+txn-home-generated-260-2,merchant-home-generated-048,ch-home-generated-260,327.22,USD,Pro account purchase,2026-07-18
+txn-home-generated-261-1,merchant-home-generated-019,ch-home-generated-261,107.82,USD,Tool rental purchase,2026-07-05
+txn-home-generated-261-2,merchant-home-generated-075,ch-home-generated-261,160,USD,Pro account purchase,2026-07-01
+txn-home-generated-262-1,merchant-home-generated-062,ch-home-generated-262,475.1,USD,Seasonal garden purchase,2026-07-08
+txn-home-generated-262-2,merchant-home-generated-069,ch-home-generated-262,168.17,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-263-1,merchant-home-generated-061,ch-home-generated-263,239.16,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-263-2,merchant-home-generated-082,ch-home-generated-263,315.6,USD,Equipment rental rewards earn,2026-07-22
+txn-home-generated-264-1,merchant-home-generated-082,ch-home-generated-264,246.16,USD,Tool rental purchase,2026-07-07
+txn-home-generated-264-2,merchant-home-generated-054,ch-home-generated-264,252.78,USD,Project materials purchase,2026-07-11
+txn-home-generated-264-3,merchant-home-generated-016,ch-home-generated-264,422.04,USD,Seasonal garden purchase,2026-07-18
+txn-home-generated-265-1,merchant-home-generated-007,ch-home-generated-265,118.24,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-265-2,merchant-home-generated-063,ch-home-generated-265,180.86,USD,Equipment rental rewards earn,2026-07-08
+txn-home-generated-265-3,merchant-home-generated-020,ch-home-generated-265,206.52,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-266-1,merchant-home-generated-025,ch-home-generated-266,482.02,USD,Tool rental purchase,2026-07-09
+txn-home-generated-266-2,merchant-home-generated-074,ch-home-generated-266,243.67,USD,Tool rental purchase,2026-07-12
+txn-home-generated-266-3,merchant-home-generated-051,ch-home-generated-266,355.42,USD,Workshop perk redemption,2026-07-10
+txn-home-generated-267-1,merchant-home-pro,ch-home-generated-267,149.56,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-267-2,merchant-home-pro,ch-home-generated-267,419.45,USD,Project materials purchase,2026-07-17
+txn-home-generated-267-3,merchant-home-north,ch-home-generated-267,418.58,USD,Project materials purchase,2026-07-04
+txn-home-generated-268-1,merchant-home-generated-027,ch-home-generated-268,175.93,USD,Workshop perk redemption,2026-07-06
+txn-home-generated-268-2,merchant-home-generated-076,ch-home-generated-268,111.38,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-269-1,merchant-home-generated-072,ch-home-generated-269,371.63,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-269-2,merchant-home-generated-044,ch-home-generated-269,274.57,USD,Project materials purchase,2026-07-14
+txn-home-generated-269-3,merchant-home-generated-090,ch-home-generated-269,185.87,USD,Workshop perk redemption,2026-07-15
+txn-home-generated-269-4,merchant-home-generated-088,ch-home-generated-269,252.92,USD,Equipment rental rewards earn,2026-07-20
+txn-home-generated-270-1,merchant-home-generated-013,ch-home-generated-270,134.54,USD,Seasonal garden purchase,2026-07-21
+txn-home-generated-270-2,merchant-home-generated-069,ch-home-generated-270,235.11,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-270-3,merchant-home-generated-058,ch-home-generated-270,87.19,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-271-1,merchant-home-garden,ch-home-generated-271,412.39,USD,Workshop perk redemption,2026-07-18
+txn-home-generated-271-2,merchant-home-generated-052,ch-home-generated-271,180.89,USD,Pro account purchase,2026-07-03
+txn-home-generated-271-3,merchant-home-generated-091,ch-home-generated-271,113.46,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-271-4,merchant-home-generated-097,ch-home-generated-271,137.59,USD,Project materials purchase,2026-07-20
+txn-home-generated-272-1,merchant-home-generated-041,ch-home-generated-272,196.12,USD,Tool rental purchase,2026-07-19
+txn-home-generated-272-2,merchant-home-generated-027,ch-home-generated-272,188.26,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-272-3,merchant-home-generated-051,ch-home-generated-272,341.67,USD,Tool rental purchase,2026-07-18
+txn-home-generated-272-4,merchant-home-generated-046,ch-home-generated-272,357.34,USD,Hardware rewards earn,2026-07-08
+txn-home-generated-273-1,merchant-home-generated-064,ch-home-generated-273,471.78,USD,Tool rental purchase,2026-07-01
+txn-home-generated-273-2,merchant-home-north,ch-home-generated-273,186.76,USD,Pro account purchase,2026-07-09
+txn-home-generated-273-3,merchant-home-generated-012,ch-home-generated-273,470.75,USD,Equipment rental rewards earn,2026-07-20
+txn-home-generated-274-1,merchant-home-generated-023,ch-home-generated-274,302.29,USD,Project materials purchase,2026-07-07
+txn-home-generated-274-2,merchant-home-generated-086,ch-home-generated-274,208.42,USD,Project materials purchase,2026-07-03
+txn-home-generated-274-3,merchant-home-generated-095,ch-home-generated-274,237.11,USD,Project credit adjustment,2026-07-06
+txn-home-generated-275-1,merchant-home-generated-009,ch-home-generated-275,119.12,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-275-2,merchant-home-generated-079,ch-home-generated-275,170.38,USD,Pro account purchase,2026-07-12
+txn-home-generated-275-3,merchant-home-generated-078,ch-home-generated-275,133.32,USD,Hardware rewards earn,2026-07-01
+txn-home-generated-276-1,merchant-home-generated-077,ch-home-generated-276,480.52,USD,Equipment rental rewards earn,2026-07-16
+txn-home-generated-276-2,merchant-home-generated-077,ch-home-generated-276,466.26,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-276-3,merchant-home-generated-053,ch-home-generated-276,26.46,USD,Pro account purchase,2026-07-01
+txn-home-generated-276-4,merchant-home-generated-018,ch-home-generated-276,83.65,USD,Tool rental purchase,2026-07-15
+txn-home-generated-277-1,merchant-home-generated-091,ch-home-generated-277,422.12,USD,Project materials purchase,2026-07-02
+txn-home-generated-277-2,merchant-home-generated-063,ch-home-generated-277,142.76,USD,Project materials purchase,2026-07-02
+txn-home-generated-277-3,merchant-home-rental,ch-home-generated-277,480.3,USD,Project materials purchase,2026-07-17
+txn-home-generated-278-1,merchant-home-generated-033,ch-home-generated-278,311.03,USD,Tool rental purchase,2026-07-13
+txn-home-generated-278-2,merchant-home-generated-068,ch-home-generated-278,81.81,USD,Seasonal garden purchase,2026-07-06
+txn-home-generated-279-1,merchant-home-generated-024,ch-home-generated-279,99,USD,Hardware rewards earn,2026-07-20
+txn-home-generated-279-2,merchant-home-generated-066,ch-home-generated-279,319.82,USD,Pro account purchase,2026-07-18
+txn-home-generated-280-1,merchant-home-generated-075,ch-home-generated-280,171.35,USD,Tool rental purchase,2026-07-18
+txn-home-generated-280-2,merchant-home-generated-089,ch-home-generated-280,228.59,USD,Project credit adjustment,2026-07-07
+txn-home-generated-280-3,merchant-home-generated-058,ch-home-generated-280,355.07,USD,Workshop perk redemption,2026-07-17
+txn-home-generated-280-4,merchant-home-generated-043,ch-home-generated-280,151.3,USD,Workshop perk redemption,2026-07-13
+txn-home-generated-281-1,merchant-home-generated-041,ch-home-generated-281,135.7,USD,Workshop perk redemption,2026-07-23
+txn-home-generated-281-2,merchant-home-generated-076,ch-home-generated-281,114.49,USD,Equipment rental rewards earn,2026-07-16
+txn-home-generated-282-1,merchant-home-generated-099,ch-home-generated-282,145.16,USD,Project credit adjustment,2026-07-22
+txn-home-generated-282-2,merchant-home-generated-050,ch-home-generated-282,20.06,USD,Workshop perk redemption,2026-07-07
+txn-home-generated-282-3,merchant-home-generated-075,ch-home-generated-282,222.39,USD,Hardware rewards earn,2026-07-11
+txn-home-generated-282-4,merchant-home-generated-047,ch-home-generated-282,429.25,USD,Hardware rewards earn,2026-07-03
+txn-home-generated-283-1,merchant-home-generated-072,ch-home-generated-283,227.28,USD,Pro account purchase,2026-07-20
+txn-home-generated-283-2,merchant-home-generated-030,ch-home-generated-283,400.55,USD,Project materials purchase,2026-07-08
+txn-home-generated-283-3,merchant-home-garden,ch-home-generated-283,104.19,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-283-4,merchant-home-generated-017,ch-home-generated-283,114.97,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-284-1,merchant-home-generated-086,ch-home-generated-284,36.27,USD,Project credit adjustment,2026-07-12
+txn-home-generated-284-2,merchant-home-generated-065,ch-home-generated-284,472.21,USD,Workshop perk redemption,2026-07-12
+txn-home-generated-284-3,merchant-home-generated-087,ch-home-generated-284,114.64,USD,Seasonal garden purchase,2026-07-06
+txn-home-generated-284-4,merchant-home-generated-056,ch-home-generated-284,29.37,USD,Hardware rewards earn,2026-07-13
+txn-home-generated-285-1,merchant-home-generated-081,ch-home-generated-285,460.91,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-285-2,merchant-home-generated-060,ch-home-generated-285,90.76,USD,Project credit adjustment,2026-07-10
+txn-home-generated-285-3,merchant-home-generated-034,ch-home-generated-285,253.81,USD,Project materials purchase,2026-07-21
+txn-home-generated-285-4,merchant-home-generated-092,ch-home-generated-285,135.53,USD,Hardware rewards earn,2026-07-04
+txn-home-generated-286-1,merchant-home-garden,ch-home-generated-286,377.37,USD,Project materials purchase,2026-07-17
+txn-home-generated-286-2,merchant-home-generated-031,ch-home-generated-286,475.35,USD,Pro account purchase,2026-07-11
+txn-home-generated-286-3,merchant-home-generated-043,ch-home-generated-286,438.97,USD,Project materials purchase,2026-07-06
+txn-home-generated-286-4,merchant-home-generated-074,ch-home-generated-286,42.81,USD,Hardware rewards earn,2026-07-13
+txn-home-generated-287-1,merchant-home-generated-025,ch-home-generated-287,153.12,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-287-2,merchant-home-generated-032,ch-home-generated-287,435.67,USD,Project credit adjustment,2026-07-15
+txn-home-generated-287-3,merchant-home-generated-092,ch-home-generated-287,225.17,USD,Tool rental purchase,2026-07-07
+txn-home-generated-287-4,merchant-home-generated-077,ch-home-generated-287,359.18,USD,Project credit adjustment,2026-07-11
+txn-home-generated-288-1,merchant-home-generated-066,ch-home-generated-288,427.19,USD,Project credit adjustment,2026-07-20
+txn-home-generated-288-2,merchant-home-generated-073,ch-home-generated-288,174.07,USD,Project materials purchase,2026-07-14
+txn-home-generated-289-1,merchant-home-generated-057,ch-home-generated-289,50.62,USD,Project credit adjustment,2026-07-18
+txn-home-generated-289-2,merchant-home-generated-015,ch-home-generated-289,248.65,USD,Project materials purchase,2026-07-10
+txn-home-generated-289-3,merchant-home-generated-019,ch-home-generated-289,64.63,USD,Pro account purchase,2026-07-01
+txn-home-generated-290-1,merchant-home-generated-038,ch-home-generated-290,110.36,USD,Pro account purchase,2026-07-06
+txn-home-generated-290-2,merchant-home-generated-059,ch-home-generated-290,312.93,USD,Pro account purchase,2026-07-02
+txn-home-generated-291-1,merchant-home-generated-032,ch-home-generated-291,253.8,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-291-2,merchant-home-generated-046,ch-home-generated-291,258.98,USD,Project credit adjustment,2026-07-05
+txn-home-generated-291-3,merchant-home-generated-042,ch-home-generated-291,424.73,USD,Project materials purchase,2026-07-23
+txn-home-generated-292-1,merchant-home-generated-031,ch-home-generated-292,63.84,USD,Pro account purchase,2026-07-05
+txn-home-generated-292-2,merchant-home-generated-010,ch-home-generated-292,484.55,USD,Equipment rental rewards earn,2026-07-06
+txn-home-generated-293-1,merchant-home-generated-017,ch-home-generated-293,393.48,USD,Workshop perk redemption,2026-07-15
+txn-home-generated-293-2,merchant-home-generated-073,ch-home-generated-293,338.72,USD,Equipment rental rewards earn,2026-07-20
+txn-home-generated-294-1,merchant-home-generated-049,ch-home-generated-294,400.55,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-294-2,merchant-home-generated-049,ch-home-generated-294,241.29,USD,Tool rental purchase,2026-07-05
+txn-home-generated-294-3,merchant-home-generated-054,ch-home-generated-294,401.29,USD,Pro account purchase,2026-07-12
+txn-home-generated-295-1,merchant-home-generated-089,ch-home-generated-295,49.41,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-295-2,merchant-home-generated-082,ch-home-generated-295,385.15,USD,Pro account purchase,2026-07-12
+txn-home-generated-295-3,merchant-home-generated-046,ch-home-generated-295,402.43,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-295-4,merchant-home-generated-017,ch-home-generated-295,207.07,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-296-1,merchant-home-generated-077,ch-home-generated-296,230.78,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-296-2,merchant-home-generated-028,ch-home-generated-296,246.61,USD,Tool rental purchase,2026-07-16
+txn-home-generated-297-1,merchant-home-generated-019,ch-home-generated-297,31.5,USD,Tool rental purchase,2026-07-12
+txn-home-generated-297-2,merchant-home-generated-033,ch-home-generated-297,312.59,USD,Hardware rewards earn,2026-07-23
+txn-home-generated-298-1,merchant-home-generated-023,ch-home-generated-298,239.71,USD,Pro account purchase,2026-07-20
+txn-home-generated-298-2,merchant-home-generated-072,ch-home-generated-298,87.81,USD,Equipment rental rewards earn,2026-07-18
+txn-home-generated-298-3,merchant-home-generated-063,ch-home-generated-298,98.39,USD,Workshop perk redemption,2026-07-04
+txn-home-generated-299-1,merchant-home-generated-095,ch-home-generated-299,458.68,USD,Tool rental purchase,2026-07-07
+txn-home-generated-299-2,merchant-home-generated-081,ch-home-generated-299,340.84,USD,Equipment rental rewards earn,2026-07-05
+txn-home-generated-300-1,merchant-home-generated-040,ch-home-generated-300,389.06,USD,Equipment rental rewards earn,2026-07-10
+txn-home-generated-300-2,merchant-home-generated-040,ch-home-generated-300,75.39,USD,Workshop perk redemption,2026-07-16
+txn-home-generated-300-3,merchant-home-generated-073,ch-home-generated-300,106.8,USD,Project materials purchase,2026-07-11
+txn-home-generated-300-4,merchant-home-generated-081,ch-home-generated-300,418.39,USD,Project credit adjustment,2026-07-14
+txn-home-generated-301-1,merchant-home-generated-091,ch-home-generated-301,19.13,USD,Project materials purchase,2026-07-21
+txn-home-generated-301-2,merchant-home-generated-028,ch-home-generated-301,458.58,USD,Equipment rental rewards earn,2026-07-22
+txn-home-generated-301-3,merchant-home-generated-017,ch-home-generated-301,117.11,USD,Tool rental purchase,2026-07-13
+txn-home-generated-302-1,merchant-home-generated-086,ch-home-generated-302,263.33,USD,Project credit adjustment,2026-07-22
+txn-home-generated-302-2,merchant-home-generated-058,ch-home-generated-302,417.08,USD,Hardware rewards earn,2026-07-02
+txn-home-generated-302-3,merchant-home-generated-045,ch-home-generated-302,56.84,USD,Pro account purchase,2026-07-04
+txn-home-generated-303-1,merchant-home-generated-039,ch-home-generated-303,395.37,USD,Project credit adjustment,2026-07-16
+txn-home-generated-303-2,merchant-home-generated-088,ch-home-generated-303,59,USD,Project materials purchase,2026-07-10
+txn-home-generated-304-1,merchant-home-generated-047,ch-home-generated-304,96.06,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-304-2,merchant-home-generated-061,ch-home-generated-304,104.14,USD,Equipment rental rewards earn,2026-07-08
+txn-home-generated-304-3,merchant-home-generated-059,ch-home-generated-304,127.64,USD,Seasonal garden purchase,2026-07-21
+txn-home-generated-304-4,merchant-home-north,ch-home-generated-304,351.61,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-305-1,merchant-home-generated-099,ch-home-generated-305,278.52,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-305-2,merchant-home-generated-078,ch-home-generated-305,372.4,USD,Tool rental purchase,2026-07-23
+txn-home-generated-306-1,merchant-home-generated-059,ch-home-generated-306,334.63,USD,Project credit adjustment,2026-07-11
+txn-home-generated-306-2,merchant-home-generated-045,ch-home-generated-306,313.57,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-306-3,merchant-home-generated-018,ch-home-generated-306,164.44,USD,Project materials purchase,2026-07-04
+txn-home-generated-306-4,merchant-home-rental,ch-home-generated-306,159.95,USD,Equipment rental rewards earn,2026-07-11
+txn-home-generated-307-1,merchant-home-garden,ch-home-generated-307,364.06,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-307-2,merchant-home-generated-024,ch-home-generated-307,53.62,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-307-3,merchant-home-generated-025,ch-home-generated-307,75.81,USD,Pro account purchase,2026-07-13
+txn-home-generated-307-4,merchant-home-generated-007,ch-home-generated-307,99.89,USD,Workshop perk redemption,2026-07-16
+txn-home-generated-308-1,merchant-home-generated-060,ch-home-generated-308,97.72,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-308-2,merchant-home-generated-018,ch-home-generated-308,275.29,USD,Project credit adjustment,2026-07-16
+txn-home-generated-309-1,merchant-home-generated-088,ch-home-generated-309,372.51,USD,Seasonal garden purchase,2026-07-15
+txn-home-generated-309-2,merchant-home-generated-046,ch-home-generated-309,274.4,USD,Equipment rental rewards earn,2026-07-16
+txn-home-generated-309-3,merchant-home-generated-038,ch-home-generated-309,339.76,USD,Project credit adjustment,2026-07-18
+txn-home-generated-310-1,merchant-home-generated-084,ch-home-generated-310,131.33,USD,Pro account purchase,2026-07-10
+txn-home-generated-310-2,merchant-home-generated-098,ch-home-generated-310,320.92,USD,Pro account purchase,2026-07-08
+txn-home-generated-311-1,merchant-home-generated-032,ch-home-generated-311,389.53,USD,Project credit adjustment,2026-07-18
+txn-home-generated-311-2,merchant-home-generated-067,ch-home-generated-311,313.77,USD,Pro account purchase,2026-07-11
+txn-home-generated-312-1,merchant-home-generated-012,ch-home-generated-312,51.25,USD,Project credit adjustment,2026-07-03
+txn-home-generated-312-2,merchant-home-generated-033,ch-home-generated-312,308.04,USD,Equipment rental rewards earn,2026-07-18
+txn-home-generated-312-3,merchant-home-generated-011,ch-home-generated-312,247.55,USD,Project materials purchase,2026-07-01
+txn-home-generated-312-4,merchant-home-generated-039,ch-home-generated-312,27.25,USD,Workshop perk redemption,2026-07-15
+txn-home-generated-313-1,merchant-home-generated-028,ch-home-generated-313,402.44,USD,Project materials purchase,2026-07-10
+txn-home-generated-313-2,merchant-home-generated-056,ch-home-generated-313,78.46,USD,Workshop perk redemption,2026-07-18
+txn-home-generated-313-3,merchant-home-generated-057,ch-home-generated-313,433,USD,Project materials purchase,2026-07-18
+txn-home-generated-314-1,merchant-home-generated-031,ch-home-generated-314,164.4,USD,Equipment rental rewards earn,2026-07-03
+txn-home-generated-314-2,merchant-home-generated-087,ch-home-generated-314,235.93,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-314-3,merchant-home-generated-009,ch-home-generated-314,480.26,USD,Hardware rewards earn,2026-07-01
+txn-home-generated-314-4,merchant-home-generated-061,ch-home-generated-314,321.99,USD,Tool rental purchase,2026-07-14
+txn-home-generated-315-1,merchant-home-generated-027,ch-home-generated-315,237.44,USD,Hardware rewards earn,2026-07-16
+txn-home-generated-315-2,merchant-home-generated-006,ch-home-generated-315,382.4,USD,Project credit adjustment,2026-07-04
+txn-home-generated-315-3,merchant-home-generated-030,ch-home-generated-315,316.47,USD,Project materials purchase,2026-07-01
+txn-home-generated-316-1,merchant-home-generated-014,ch-home-generated-316,87.76,USD,Project credit adjustment,2026-07-21
+txn-home-generated-316-2,merchant-home-generated-098,ch-home-generated-316,294.4,USD,Project materials purchase,2026-07-03
+txn-home-generated-316-3,merchant-home-generated-092,ch-home-generated-316,268.22,USD,Tool rental purchase,2026-07-16
+txn-home-generated-317-1,merchant-home-generated-013,ch-home-generated-317,233.04,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-317-2,merchant-home-generated-055,ch-home-generated-317,242.11,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-317-3,merchant-home-generated-096,ch-home-generated-317,416.7,USD,Seasonal garden purchase,2026-07-04
+txn-home-generated-317-4,merchant-home-generated-092,ch-home-generated-317,155.62,USD,Pro account purchase,2026-07-15
+txn-home-generated-318-1,merchant-home-generated-050,ch-home-generated-318,32.7,USD,Pro account purchase,2026-07-03
+txn-home-generated-318-2,merchant-home-generated-029,ch-home-generated-318,265.24,USD,Project credit adjustment,2026-07-02
+txn-home-generated-318-3,merchant-home-generated-017,ch-home-generated-318,292.11,USD,Workshop perk redemption,2026-07-05
+txn-home-generated-318-4,merchant-home-generated-088,ch-home-generated-318,125.04,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-319-1,merchant-home-pro,ch-home-generated-319,199.12,USD,Project materials purchase,2026-07-08
+txn-home-generated-319-2,merchant-home-generated-032,ch-home-generated-319,30.63,USD,Tool rental purchase,2026-07-16
+txn-home-generated-320-1,merchant-home-generated-017,ch-home-generated-320,434.67,USD,Project credit adjustment,2026-07-04
+txn-home-generated-320-2,merchant-home-generated-073,ch-home-generated-320,432.72,USD,Equipment rental rewards earn,2026-07-05
+txn-home-generated-321-1,merchant-home-generated-025,ch-home-generated-321,248.66,USD,Workshop perk redemption,2026-07-13
+txn-home-generated-321-2,merchant-home-generated-095,ch-home-generated-321,417.26,USD,Hardware rewards earn,2026-07-06
+txn-home-generated-321-3,merchant-home-generated-066,ch-home-generated-321,266.51,USD,Pro account purchase,2026-07-23
+txn-home-generated-322-1,merchant-home-generated-053,ch-home-generated-322,32.45,USD,Workshop perk redemption,2026-07-11
+txn-home-generated-322-2,merchant-home-generated-011,ch-home-generated-322,141.05,USD,Pro account purchase,2026-07-22
+txn-home-generated-322-3,merchant-home-generated-027,ch-home-generated-322,58.26,USD,Workshop perk redemption,2026-07-22
+txn-home-generated-322-4,merchant-home-generated-038,ch-home-generated-322,372.46,USD,Project credit adjustment,2026-07-06
+txn-home-generated-323-1,merchant-home-generated-026,ch-home-generated-323,420.63,USD,Hardware rewards earn,2026-07-12
+txn-home-generated-323-2,merchant-home-generated-005,ch-home-generated-323,242.44,USD,Hardware rewards earn,2026-07-18
+txn-home-generated-323-3,merchant-home-generated-077,ch-home-generated-323,27.79,USD,Equipment rental rewards earn,2026-07-07
+txn-home-generated-323-4,merchant-home-generated-011,ch-home-generated-323,230.24,USD,Project credit adjustment,2026-07-08
+txn-home-generated-324-1,merchant-home-generated-031,ch-home-generated-324,272.04,USD,Project credit adjustment,2026-07-20
+txn-home-generated-324-2,merchant-home-generated-045,ch-home-generated-324,321.71,USD,Workshop perk redemption,2026-07-12
+txn-home-generated-324-3,merchant-home-generated-098,ch-home-generated-324,121.6,USD,Tool rental purchase,2026-07-03
+txn-home-generated-325-1,merchant-home-generated-061,ch-home-generated-325,404.56,USD,Tool rental purchase,2026-07-13
+txn-home-generated-325-2,merchant-home-generated-061,ch-home-generated-325,278.24,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-326-1,merchant-home-generated-084,ch-home-generated-326,45.23,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-326-2,merchant-home-generated-077,ch-home-generated-326,276.76,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-327-1,merchant-home-generated-066,ch-home-generated-327,109.83,USD,Project credit adjustment,2026-07-03
+txn-home-generated-327-2,merchant-home-generated-017,ch-home-generated-327,455.21,USD,Pro account purchase,2026-07-04
+txn-home-generated-327-3,merchant-home-generated-097,ch-home-generated-327,335.39,USD,Project materials purchase,2026-07-12
+txn-home-generated-327-4,merchant-home-generated-098,ch-home-generated-327,98.6,USD,Hardware rewards earn,2026-07-17
+txn-home-generated-328-1,merchant-home-generated-095,ch-home-generated-328,170.76,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-328-2,merchant-home-generated-095,ch-home-generated-328,309.41,USD,Workshop perk redemption,2026-07-06
+txn-home-generated-328-3,merchant-home-generated-055,ch-home-generated-328,162.14,USD,Equipment rental rewards earn,2026-07-06
+txn-home-generated-329-1,merchant-home-generated-093,ch-home-generated-329,92.69,USD,Seasonal garden purchase,2026-07-06
+txn-home-generated-329-2,merchant-home-generated-058,ch-home-generated-329,459.59,USD,Tool rental purchase,2026-07-15
+txn-home-generated-330-1,merchant-home-generated-012,ch-home-generated-330,481.33,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-330-2,merchant-home-generated-026,ch-home-generated-330,383.32,USD,Project credit adjustment,2026-07-05
+txn-home-generated-330-3,merchant-home-generated-048,ch-home-generated-330,400.59,USD,Project materials purchase,2026-07-04
+txn-home-generated-331-1,merchant-home-generated-056,ch-home-generated-331,402.64,USD,Equipment rental rewards earn,2026-07-12
+txn-home-generated-331-2,merchant-home-generated-028,ch-home-generated-331,409.46,USD,Hardware rewards earn,2026-07-04
+txn-home-generated-331-3,merchant-home-generated-094,ch-home-generated-331,255.35,USD,Project credit adjustment,2026-07-23
+txn-home-generated-332-1,merchant-home-generated-031,ch-home-generated-332,352.72,USD,Hardware rewards earn,2026-07-06
+txn-home-generated-332-2,merchant-home-generated-087,ch-home-generated-332,144.22,USD,Project materials purchase,2026-07-12
+txn-home-generated-333-1,merchant-home-generated-092,ch-home-generated-333,293.43,USD,Pro account purchase,2026-07-15
+txn-home-generated-333-2,merchant-home-generated-015,ch-home-generated-333,413.95,USD,Project credit adjustment,2026-07-21
+txn-home-generated-333-3,merchant-home-generated-053,ch-home-generated-333,486.05,USD,Workshop perk redemption,2026-07-19
+txn-home-generated-333-4,merchant-home-generated-032,ch-home-generated-333,274.86,USD,Project credit adjustment,2026-07-09
+txn-home-generated-334-1,merchant-home-generated-075,ch-home-generated-334,487.84,USD,Hardware rewards earn,2026-07-09
+txn-home-generated-334-2,merchant-home-generated-040,ch-home-generated-334,407.18,USD,Pro account purchase,2026-07-15
+txn-home-generated-335-1,merchant-home-generated-018,ch-home-generated-335,322.39,USD,Workshop perk redemption,2026-07-18
+txn-home-generated-335-2,merchant-home-generated-088,ch-home-generated-335,390.22,USD,Hardware rewards earn,2026-07-06
+txn-home-generated-335-3,merchant-home-generated-026,ch-home-generated-335,169.85,USD,Project materials purchase,2026-07-19
+txn-home-generated-336-1,merchant-home-generated-032,ch-home-generated-336,328.8,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-336-2,merchant-home-generated-011,ch-home-generated-336,243.07,USD,Tool rental purchase,2026-07-03
+txn-home-generated-336-3,merchant-home-generated-058,ch-home-generated-336,151.3,USD,Pro account purchase,2026-07-13
+txn-home-generated-336-4,merchant-home-generated-023,ch-home-generated-336,143.31,USD,Tool rental purchase,2026-07-16
+txn-home-generated-337-1,merchant-home-generated-041,ch-home-generated-337,79.08,USD,Equipment rental rewards earn,2026-07-03
+txn-home-generated-337-2,merchant-home-generated-020,ch-home-generated-337,151.99,USD,Seasonal garden purchase,2026-07-11
+txn-home-generated-337-3,merchant-home-generated-065,ch-home-generated-337,63.46,USD,Equipment rental rewards earn,2026-07-12
+txn-home-generated-337-4,merchant-home-generated-016,ch-home-generated-337,36.32,USD,Pro account purchase,2026-07-19
+txn-home-generated-338-1,merchant-home-generated-067,ch-home-generated-338,24.91,USD,Hardware rewards earn,2026-07-01
+txn-home-generated-338-2,merchant-home-pro,ch-home-generated-338,382.88,USD,Project credit adjustment,2026-07-19
+txn-home-generated-338-3,merchant-home-generated-020,ch-home-generated-338,279.14,USD,Pro account purchase,2026-07-04
+txn-home-generated-338-4,merchant-home-generated-071,ch-home-generated-338,451.16,USD,Project materials purchase,2026-07-21
+txn-home-generated-339-1,merchant-home-generated-015,ch-home-generated-339,439.83,USD,Tool rental purchase,2026-07-07
+txn-home-generated-339-2,merchant-home-generated-085,ch-home-generated-339,320.11,USD,Tool rental purchase,2026-07-18
+txn-home-generated-339-3,merchant-home-generated-028,ch-home-generated-339,253.28,USD,Equipment rental rewards earn,2026-07-10
+txn-home-generated-340-1,merchant-home-generated-097,ch-home-generated-340,485.73,USD,Tool rental purchase,2026-07-23
+txn-home-generated-340-2,merchant-home-generated-076,ch-home-generated-340,175.51,USD,Tool rental purchase,2026-07-17
+txn-home-generated-340-3,merchant-home-generated-079,ch-home-generated-340,262.66,USD,Project materials purchase,2026-07-17
+txn-home-generated-341-1,merchant-home-generated-100,ch-home-generated-341,483.55,USD,Workshop perk redemption,2026-07-06
+txn-home-generated-341-2,merchant-home-generated-016,ch-home-generated-341,193.82,USD,Hardware rewards earn,2026-07-12
+txn-home-generated-342-1,merchant-home-generated-014,ch-home-generated-342,80.95,USD,Equipment rental rewards earn,2026-07-03
+txn-home-generated-342-2,merchant-home-generated-014,ch-home-generated-342,244.65,USD,Hardware rewards earn,2026-07-05
+txn-home-generated-343-1,merchant-home-generated-086,ch-home-generated-343,452.86,USD,Tool rental purchase,2026-07-02
+txn-home-generated-343-2,merchant-home-generated-086,ch-home-generated-343,102.91,USD,Equipment rental rewards earn,2026-07-03
+txn-home-generated-343-3,merchant-home-generated-084,ch-home-generated-343,74.99,USD,Project materials purchase,2026-07-13
+txn-home-generated-344-1,merchant-home-generated-006,ch-home-generated-344,282.01,USD,Project credit adjustment,2026-07-11
+txn-home-generated-344-2,merchant-home-generated-041,ch-home-generated-344,393.04,USD,Workshop perk redemption,2026-07-18
+txn-home-generated-345-1,merchant-home-generated-058,ch-home-generated-345,90.31,USD,Project credit adjustment,2026-07-13
+txn-home-generated-345-2,merchant-home-generated-009,ch-home-generated-345,114.27,USD,Pro account purchase,2026-07-22
+txn-home-generated-346-1,merchant-home-generated-028,ch-home-generated-346,395.52,USD,Project materials purchase,2026-07-12
+txn-home-generated-346-2,merchant-home-generated-014,ch-home-generated-346,230.12,USD,Seasonal garden purchase,2026-07-06
+txn-home-generated-347-1,merchant-home-generated-075,ch-home-generated-347,159.96,USD,Tool rental purchase,2026-07-22
+txn-home-generated-347-2,merchant-home-generated-089,ch-home-generated-347,37.17,USD,Seasonal garden purchase,2026-07-04
+txn-home-generated-347-3,merchant-home-generated-056,ch-home-generated-347,468.01,USD,Tool rental purchase,2026-07-16
+txn-home-generated-348-1,merchant-home-generated-080,ch-home-generated-348,442.87,USD,Project credit adjustment,2026-07-23
+txn-home-generated-348-2,merchant-home-generated-031,ch-home-generated-348,478.21,USD,Project credit adjustment,2026-07-16
+txn-home-generated-348-3,merchant-home-generated-095,ch-home-generated-348,312.79,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-348-4,merchant-home-generated-028,ch-home-generated-348,278.3,USD,Equipment rental rewards earn,2026-07-13
+txn-home-generated-349-1,merchant-home-generated-061,ch-home-generated-349,82.78,USD,Project materials purchase,2026-07-07
+txn-home-generated-349-2,merchant-home-generated-089,ch-home-generated-349,486.52,USD,Project credit adjustment,2026-07-19
+txn-home-generated-349-3,merchant-home-garden,ch-home-generated-349,326.3,USD,Tool rental purchase,2026-07-19
+txn-home-generated-349-4,merchant-home-generated-036,ch-home-generated-349,191.71,USD,Project materials purchase,2026-07-05
+txn-home-generated-350-1,merchant-home-generated-035,ch-home-generated-350,258.96,USD,Workshop perk redemption,2026-07-02
+txn-home-generated-350-2,merchant-home-generated-077,ch-home-generated-350,450.5,USD,Hardware rewards earn,2026-07-09
+txn-home-generated-351-1,merchant-home-generated-018,ch-home-generated-351,363.44,USD,Tool rental purchase,2026-07-18
+txn-home-generated-351-2,merchant-home-pro,ch-home-generated-351,190.77,USD,Tool rental purchase,2026-07-12
+txn-home-generated-351-3,merchant-home-generated-066,ch-home-generated-351,138.2,USD,Equipment rental rewards earn,2026-07-17
+txn-home-generated-352-1,merchant-home-generated-051,ch-home-generated-352,465.24,USD,Project credit adjustment,2026-07-11
+txn-home-generated-352-2,merchant-home-generated-037,ch-home-generated-352,51.29,USD,Seasonal garden purchase,2026-07-15
+txn-home-generated-352-3,merchant-home-generated-028,ch-home-generated-352,382.98,USD,Tool rental purchase,2026-07-17
+txn-home-generated-353-1,merchant-home-generated-022,ch-home-generated-353,75.38,USD,Pro account purchase,2026-07-21
+txn-home-generated-353-2,merchant-home-generated-064,ch-home-generated-353,172.2,USD,Project credit adjustment,2026-07-06
+txn-home-generated-353-3,merchant-home-generated-005,ch-home-generated-353,273.93,USD,Seasonal garden purchase,2026-07-09
+txn-home-generated-353-4,merchant-home-generated-021,ch-home-generated-353,114.36,USD,Pro account purchase,2026-07-03
+txn-home-generated-354-1,merchant-home-generated-035,ch-home-generated-354,278.93,USD,Project materials purchase,2026-07-09
+txn-home-generated-354-2,merchant-home-generated-084,ch-home-generated-354,258.06,USD,Project materials purchase,2026-07-12
+txn-home-generated-354-3,merchant-home-generated-080,ch-home-generated-354,216.43,USD,Seasonal garden purchase,2026-07-18
+txn-home-generated-354-4,merchant-home-generated-075,ch-home-generated-354,176.34,USD,Hardware rewards earn,2026-07-20
+txn-home-generated-355-1,merchant-home-generated-049,ch-home-generated-355,320.09,USD,Hardware rewards earn,2026-07-22
+txn-home-generated-355-2,merchant-home-generated-077,ch-home-generated-355,457.19,USD,Project materials purchase,2026-07-14
+txn-home-generated-355-3,merchant-home-generated-079,ch-home-generated-355,109.13,USD,Hardware rewards earn,2026-07-02
+txn-home-generated-355-4,merchant-home-generated-088,ch-home-generated-355,205.83,USD,Pro account purchase,2026-07-18
+txn-home-generated-356-1,merchant-home-generated-043,ch-home-generated-356,422.98,USD,Project credit adjustment,2026-07-05
+txn-home-generated-356-2,merchant-home-generated-015,ch-home-generated-356,109.2,USD,Hardware rewards earn,2026-07-20
+txn-home-generated-357-1,merchant-home-generated-088,ch-home-generated-357,260.82,USD,Tool rental purchase,2026-07-19
+txn-home-generated-357-2,merchant-home-generated-081,ch-home-generated-357,96.77,USD,Pro account purchase,2026-07-16
+txn-home-generated-357-3,merchant-home-generated-022,ch-home-generated-357,234.19,USD,Pro account purchase,2026-07-07
+txn-home-generated-357-4,merchant-home-generated-082,ch-home-generated-357,40.32,USD,Seasonal garden purchase,2026-07-07
+txn-home-generated-358-1,merchant-home-generated-025,ch-home-generated-358,416.76,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-358-2,merchant-home-generated-095,ch-home-generated-358,85.27,USD,Tool rental purchase,2026-07-04
+txn-home-generated-358-3,merchant-home-generated-048,ch-home-generated-358,193.15,USD,Equipment rental rewards earn,2026-07-22
+txn-home-generated-358-4,merchant-home-generated-090,ch-home-generated-358,32.85,USD,Tool rental purchase,2026-07-19
+txn-home-generated-359-1,merchant-home-generated-062,ch-home-generated-359,34.58,USD,Equipment rental rewards earn,2026-07-22
+txn-home-generated-359-2,merchant-home-generated-076,ch-home-generated-359,373.98,USD,Workshop perk redemption,2026-07-12
+txn-home-generated-360-1,merchant-home-generated-066,ch-home-generated-360,403.55,USD,Project credit adjustment,2026-07-17
+txn-home-generated-360-2,merchant-home-generated-045,ch-home-generated-360,422.8,USD,Seasonal garden purchase,2026-07-15
+txn-home-generated-361-1,merchant-home-generated-087,ch-home-generated-361,105.73,USD,Seasonal garden purchase,2026-07-20
+txn-home-generated-361-2,merchant-home-generated-087,ch-home-generated-361,181.6,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-361-3,merchant-home-generated-046,ch-home-generated-361,278.5,USD,Workshop perk redemption,2026-07-19
+txn-home-generated-361-4,merchant-home-generated-095,ch-home-generated-361,184.05,USD,Equipment rental rewards earn,2026-07-05
+txn-home-generated-362-1,merchant-home-generated-044,ch-home-generated-362,390.63,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-362-2,merchant-home-generated-009,ch-home-generated-362,420.62,USD,Project materials purchase,2026-07-16
+txn-home-generated-362-3,merchant-home-generated-098,ch-home-generated-362,338.72,USD,Pro account purchase,2026-07-20
+txn-home-generated-363-1,merchant-home-generated-018,ch-home-generated-363,375.64,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-363-2,merchant-home-generated-081,ch-home-generated-363,109.81,USD,Project materials purchase,2026-07-06
+txn-home-generated-363-3,merchant-home-generated-061,ch-home-generated-363,333.96,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-364-1,merchant-home-generated-062,ch-home-generated-364,22.27,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-364-2,merchant-home-generated-062,ch-home-generated-364,32.87,USD,Equipment rental rewards earn,2026-07-11
+txn-home-generated-364-3,merchant-home-generated-053,ch-home-generated-364,274.2,USD,Project credit adjustment,2026-07-17
+txn-home-generated-364-4,merchant-home-generated-077,ch-home-generated-364,296.25,USD,Pro account purchase,2026-07-14
+txn-home-generated-365-1,merchant-home-generated-083,ch-home-generated-365,169.79,USD,Workshop perk redemption,2026-07-17
+txn-home-generated-365-2,merchant-home-generated-041,ch-home-generated-365,303.01,USD,Project credit adjustment,2026-07-05
+txn-home-generated-365-3,merchant-home-generated-064,ch-home-generated-365,389.79,USD,Workshop perk redemption,2026-07-06
+txn-home-generated-365-4,merchant-home-generated-067,ch-home-generated-365,401.03,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-366-1,merchant-home-generated-017,ch-home-generated-366,20.52,USD,Pro account purchase,2026-07-07
+txn-home-generated-366-2,merchant-home-generated-031,ch-home-generated-366,226.61,USD,Pro account purchase,2026-07-16
+txn-home-generated-367-1,merchant-home-generated-033,ch-home-generated-367,121.97,USD,Equipment rental rewards earn,2026-07-23
+txn-home-generated-367-2,merchant-home-generated-012,ch-home-generated-367,216.24,USD,Workshop perk redemption,2026-07-08
+txn-home-generated-367-3,merchant-home-generated-086,ch-home-generated-367,304.03,USD,Workshop perk redemption,2026-07-19
+txn-home-generated-367-4,merchant-home-generated-017,ch-home-generated-367,45.04,USD,Seasonal garden purchase,2026-07-20
+txn-home-generated-368-1,merchant-home-generated-087,ch-home-generated-368,442.84,USD,Project materials purchase,2026-07-07
+txn-home-generated-368-2,merchant-home-generated-017,ch-home-generated-368,71.13,USD,Equipment rental rewards earn,2026-07-05
+txn-home-generated-368-3,merchant-home-generated-022,ch-home-generated-368,477.79,USD,Project credit adjustment,2026-07-08
+txn-home-generated-369-1,merchant-home-generated-048,ch-home-generated-369,42.98,USD,Hardware rewards earn,2026-07-20
+txn-home-generated-369-2,merchant-home-generated-034,ch-home-generated-369,445.96,USD,Project materials purchase,2026-07-11
+txn-home-generated-369-3,merchant-home-pro,ch-home-generated-369,190.45,USD,Tool rental purchase,2026-07-22
+txn-home-generated-369-4,merchant-home-generated-025,ch-home-generated-369,438.24,USD,Equipment rental rewards earn,2026-07-16
+txn-home-generated-370-1,merchant-home-generated-052,ch-home-generated-370,110.75,USD,Tool rental purchase,2026-07-01
+txn-home-generated-370-2,merchant-home-generated-052,ch-home-generated-370,143.88,USD,Hardware rewards earn,2026-07-07
+txn-home-generated-371-1,merchant-home-generated-034,ch-home-generated-371,317.52,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-371-2,merchant-home-generated-062,ch-home-generated-371,227.53,USD,Seasonal garden purchase,2026-07-03
+txn-home-generated-372-1,merchant-home-generated-047,ch-home-generated-372,277.06,USD,Tool rental purchase,2026-07-06
+txn-home-generated-372-2,merchant-home-generated-033,ch-home-generated-372,106.76,USD,Project materials purchase,2026-07-17
+txn-home-generated-372-3,merchant-home-garden,ch-home-generated-372,255.24,USD,Project materials purchase,2026-07-18
+txn-home-generated-372-4,merchant-home-generated-027,ch-home-generated-372,104.29,USD,Workshop perk redemption,2026-07-20
+txn-home-generated-373-1,merchant-home-generated-007,ch-home-generated-373,55.88,USD,Workshop perk redemption,2026-07-18
+txn-home-generated-373-2,merchant-home-generated-098,ch-home-generated-373,420.51,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-374-1,merchant-home-generated-016,ch-home-generated-374,427.36,USD,Tool rental purchase,2026-07-14
+txn-home-generated-374-2,merchant-home-generated-023,ch-home-generated-374,76.72,USD,Project credit adjustment,2026-07-19
+txn-home-generated-374-3,merchant-home-generated-047,ch-home-generated-374,35.56,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-375-1,merchant-home-generated-098,ch-home-generated-375,270.54,USD,Seasonal garden purchase,2026-07-19
+txn-home-generated-375-2,merchant-home-generated-049,ch-home-generated-375,407,USD,Tool rental purchase,2026-07-17
+txn-home-generated-375-3,merchant-home-generated-044,ch-home-generated-375,145.62,USD,Project credit adjustment,2026-07-12
+txn-home-generated-376-1,merchant-home-generated-100,ch-home-generated-376,211.92,USD,Hardware rewards earn,2026-07-20
+txn-home-generated-376-2,merchant-home-generated-051,ch-home-generated-376,79.93,USD,Hardware rewards earn,2026-07-10
+txn-home-generated-376-3,merchant-home-generated-082,ch-home-generated-376,363.28,USD,Workshop perk redemption,2026-07-08
+txn-home-generated-376-4,merchant-home-generated-053,ch-home-generated-376,360.26,USD,Tool rental purchase,2026-07-20
+txn-home-generated-377-1,merchant-home-generated-071,ch-home-generated-377,95.75,USD,Tool rental purchase,2026-07-08
+txn-home-generated-377-2,merchant-home-generated-043,ch-home-generated-377,321.77,USD,Project materials purchase,2026-07-08
+txn-home-generated-377-3,merchant-home-generated-048,ch-home-generated-377,177.74,USD,Tool rental purchase,2026-07-17
+txn-home-generated-377-4,merchant-home-generated-030,ch-home-generated-377,61,USD,Project materials purchase,2026-07-13
+txn-home-generated-378-1,merchant-home-generated-067,ch-home-generated-378,433.18,USD,Pro account purchase,2026-07-03
+txn-home-generated-378-2,merchant-home-generated-018,ch-home-generated-378,462.72,USD,Project credit adjustment,2026-07-10
+txn-home-generated-378-3,merchant-home-generated-079,ch-home-generated-378,394.93,USD,Workshop perk redemption,2026-07-02
+txn-home-generated-379-1,merchant-home-generated-058,ch-home-generated-379,105.19,USD,Workshop perk redemption,2026-07-20
+txn-home-generated-379-2,merchant-home-generated-023,ch-home-generated-379,275.3,USD,Pro account purchase,2026-07-12
+txn-home-generated-380-1,merchant-home-generated-025,ch-home-generated-380,158.24,USD,Equipment rental rewards earn,2026-07-09
+txn-home-generated-380-2,merchant-home-generated-032,ch-home-generated-380,198.23,USD,Pro account purchase,2026-07-04
+txn-home-generated-381-1,merchant-home-generated-082,ch-home-generated-381,170.02,USD,Project materials purchase,2026-07-23
+txn-home-generated-381-2,merchant-home-generated-082,ch-home-generated-381,409.9,USD,Project credit adjustment,2026-07-08
+txn-home-generated-382-1,merchant-home-generated-040,ch-home-generated-382,134.33,USD,Project materials purchase,2026-07-09
+txn-home-generated-382-2,merchant-home-generated-019,ch-home-generated-382,293.53,USD,Seasonal garden purchase,2026-07-16
+txn-home-generated-382-3,merchant-home-generated-091,ch-home-generated-382,84.13,USD,Project materials purchase,2026-07-11
+txn-home-generated-383-1,merchant-home-generated-012,ch-home-generated-383,83.31,USD,Equipment rental rewards earn,2026-07-14
+txn-home-generated-383-2,merchant-home-generated-068,ch-home-generated-383,67.25,USD,Hardware rewards earn,2026-07-14
+txn-home-generated-383-3,merchant-home-generated-038,ch-home-generated-383,420.81,USD,Project credit adjustment,2026-07-19
+txn-home-generated-384-1,merchant-home-generated-033,ch-home-generated-384,83.26,USD,Equipment rental rewards earn,2026-07-21
+txn-home-generated-384-2,merchant-home-generated-061,ch-home-generated-384,189.1,USD,Project credit adjustment,2026-07-12
+txn-home-generated-385-1,merchant-home-generated-073,ch-home-generated-385,393.99,USD,Seasonal garden purchase,2026-07-10
+txn-home-generated-385-2,merchant-home-generated-094,ch-home-generated-385,29.64,USD,Project materials purchase,2026-07-13
+txn-home-generated-385-3,merchant-home-generated-036,ch-home-generated-385,434.68,USD,Project credit adjustment,2026-07-12
+txn-home-generated-385-4,merchant-home-generated-083,ch-home-generated-385,72.56,USD,Equipment rental rewards earn,2026-07-07
+txn-home-generated-386-1,merchant-home-generated-044,ch-home-generated-386,325.04,USD,Equipment rental rewards earn,2026-07-19
+txn-home-generated-386-2,merchant-home-generated-086,ch-home-generated-386,239.38,USD,Seasonal garden purchase,2026-07-05
+txn-home-generated-386-3,merchant-home-generated-007,ch-home-generated-386,318.46,USD,Workshop perk redemption,2026-07-06
+txn-home-generated-387-1,merchant-home-generated-082,ch-home-generated-387,92.44,USD,Workshop perk redemption,2026-07-16
+txn-home-generated-387-2,merchant-home-generated-019,ch-home-generated-387,142.38,USD,Tool rental purchase,2026-07-19
+txn-home-generated-388-1,merchant-home-generated-039,ch-home-generated-388,208.35,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-388-2,merchant-home-generated-018,ch-home-generated-388,61.56,USD,Seasonal garden purchase,2026-07-13
+txn-home-generated-388-3,merchant-home-garden,ch-home-generated-388,414.09,USD,Workshop perk redemption,2026-07-14
+txn-home-generated-389-1,merchant-home-generated-054,ch-home-generated-389,219.55,USD,Workshop perk redemption,2026-07-05
+txn-home-generated-389-2,merchant-home-generated-061,ch-home-generated-389,351.49,USD,Project materials purchase,2026-07-14
+txn-home-generated-390-1,merchant-home-generated-099,ch-home-generated-390,161.64,USD,Project materials purchase,2026-07-07
+txn-home-generated-390-2,merchant-home-generated-078,ch-home-generated-390,269.07,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-390-3,merchant-home-generated-063,ch-home-generated-390,305.3,USD,Tool rental purchase,2026-07-17
+txn-home-generated-390-4,merchant-home-generated-021,ch-home-generated-390,347.9,USD,Equipment rental rewards earn,2026-07-05
+txn-home-generated-391-1,merchant-home-generated-075,ch-home-generated-391,37.11,USD,Seasonal garden purchase,2026-07-06
+txn-home-generated-391-2,merchant-home-generated-068,ch-home-generated-391,457.44,USD,Tool rental purchase,2026-07-17
+txn-home-generated-391-3,merchant-home-generated-036,ch-home-generated-391,90.42,USD,Project materials purchase,2026-07-03
+txn-home-generated-391-4,merchant-home-generated-024,ch-home-generated-391,380.5,USD,Project materials purchase,2026-07-10
+txn-home-generated-392-1,merchant-home-generated-023,ch-home-generated-392,338.46,USD,Seasonal garden purchase,2026-07-23
+txn-home-generated-392-2,merchant-home-generated-065,ch-home-generated-392,82.43,USD,Equipment rental rewards earn,2026-07-16
+txn-home-generated-392-3,merchant-home-generated-033,ch-home-generated-392,209.23,USD,Seasonal garden purchase,2026-07-20
+txn-home-generated-393-1,merchant-home-generated-100,ch-home-generated-393,418.03,USD,Pro account purchase,2026-07-20
+txn-home-generated-393-2,merchant-home-generated-023,ch-home-generated-393,238.91,USD,Equipment rental rewards earn,2026-07-01
+txn-home-generated-393-3,merchant-home-generated-026,ch-home-generated-393,342.75,USD,Workshop perk redemption,2026-07-23
+txn-home-generated-394-1,merchant-home-generated-081,ch-home-generated-394,324.85,USD,Workshop perk redemption,2026-07-03
+txn-home-generated-394-2,merchant-home-generated-088,ch-home-generated-394,205.85,USD,Pro account purchase,2026-07-06
+txn-home-generated-394-3,merchant-home-generated-012,ch-home-generated-394,142.32,USD,Tool rental purchase,2026-07-04
+txn-home-generated-395-1,merchant-home-generated-058,ch-home-generated-395,82.66,USD,Hardware rewards earn,2026-07-08
+txn-home-generated-395-2,merchant-home-generated-016,ch-home-generated-395,244.13,USD,Hardware rewards earn,2026-07-02
+txn-home-generated-395-3,merchant-home-generated-087,ch-home-generated-395,467.59,USD,Pro account purchase,2026-07-02
+txn-home-generated-396-1,merchant-home-generated-086,ch-home-generated-396,165.32,USD,Hardware rewards earn,2026-07-19
+txn-home-generated-396-2,merchant-home-generated-030,ch-home-generated-396,24.71,USD,Tool rental purchase,2026-07-20
+txn-home-generated-396-3,merchant-home-generated-014,ch-home-generated-396,439.42,USD,Equipment rental rewards earn,2026-07-06
+txn-home-generated-397-1,merchant-home-generated-045,ch-home-generated-397,93.54,USD,Equipment rental rewards earn,2026-07-02
+txn-home-generated-397-2,merchant-home-generated-059,ch-home-generated-397,161.99,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-398-1,merchant-home-generated-020,ch-home-generated-398,432.31,USD,Seasonal garden purchase,2026-07-12
+txn-home-generated-398-2,merchant-home-generated-006,ch-home-generated-398,177.36,USD,Seasonal garden purchase,2026-07-23
+txn-home-generated-398-3,merchant-home-generated-096,ch-home-generated-398,48.88,USD,Workshop perk redemption,2026-07-21
+txn-home-generated-398-4,merchant-home-generated-030,ch-home-generated-398,31.06,USD,Equipment rental rewards earn,2026-07-19
+txn-home-generated-399-1,merchant-home-generated-090,ch-home-generated-399,304.62,USD,Pro account purchase,2026-07-19
+txn-home-generated-399-2,merchant-home-generated-083,ch-home-generated-399,231.72,USD,Hardware rewards earn,2026-07-15
+txn-home-generated-400-1,merchant-home-generated-074,ch-home-generated-400,370.51,USD,Project credit adjustment,2026-07-14
+txn-home-generated-400-2,merchant-home-generated-011,ch-home-generated-400,443.14,USD,Pro account purchase,2026-07-21
+txn-home-generated-400-3,merchant-home-generated-049,ch-home-generated-400,424.09,USD,Project materials purchase,2026-07-09
+txn-home-generated-400-4,merchant-home-generated-031,ch-home-generated-400,94.63,USD,Tool rental purchase,2026-07-06

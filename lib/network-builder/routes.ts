@@ -10,6 +10,7 @@ export const routes = {
   networkLandingEditor: "/networks/admin/landing",
   partnerModeration: "/networks/admin/moderation",
   partnerTransactions: "/networks/admin/transactions",
+  partnerPaygraph: "/networks/admin/paygraph",
   partnerAnalytics: "/networks/admin/analytics",
   partnerUsers: "/networks/admin/users",
   partnerSettings: "/networks/admin/settings",

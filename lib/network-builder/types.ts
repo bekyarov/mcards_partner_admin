@@ -141,9 +141,25 @@ export type Cardholder = {
   cardIssuedAt?: string;
 };
 
+export type Merchant = {
+  id: string;
+  distributorId: string;
+  name: string;
+  category:
+    | "donation"
+    | "entertainment"
+    | "events"
+    | "food_and_beverage"
+    | "grocery"
+    | "retail"
+    | "services";
+  location: string;
+};
+
 export type Transaction = {
   id: string;
   distributorId: string;
+  merchantId: string;
   cardholderId: string;
   amount: number;
   currency: string;
