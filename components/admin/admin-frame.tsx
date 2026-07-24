@@ -68,6 +68,13 @@ export type AdminNavItem = {
   prototypeOnly?: boolean;
 };
 
+type AdminShellProps = {
+  children: React.ReactNode;
+  navItems: AdminNavItem[];
+  role: Role;
+  scope: string;
+};
+
 const icons: Record<AdminIcon, LucideIcon> = {
   activity: Activity,
   analytics: BarChart3,
@@ -89,19 +96,144 @@ const icons: Record<AdminIcon, LucideIcon> = {
   app: Smartphone,
 };
 
-export function AdminFrame({
+export function AdminShell({
   children,
   navItems,
   role,
   scope,
+}: AdminShellProps) {
+  const pathname = usePathname();
+  const workspaceContext = useWorkspace();
+  const visibleNavItems = workspaceContext
+    ? navItems
+        .filter(
+          ({ requiredPermission }) =>
+            !requiredPermission ||
+            workspaceContext.selectedWorkspace.permissionKeys.includes(
+              requiredPermission
+            )
+        )
+        .filter(({ prototypeOnly }) => !prototypeOnly)
+    : navItems;
+  const groupedNavItems = visibleNavItems.reduce<
+    { section?: string; items: AdminNavItem[] }[]
+  >((groups, item) => {
+    const section = item.section;
+    const group = groups.find((current) => current.section === section);
+    if (group) {
+      group.items.push(item);
+      return groups;
+    }
+
+    return [...groups, { section, items: [item] }];
+  }, []);
+  const hasNavSections = visibleNavItems.some((item) => item.section);
+  const isNetworkAdmin = role === "network_admin";
+  const supportElevated = Boolean(
+    workspaceContext?.selectedWorkspace.accessPaths.includes("platform") &&
+      workspaceContext.selectedWorkspace.roleTemplateKeys.includes(
+        "platform_support"
+      )
+  );
+
+  return (
+    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">
+      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="border-b border-[var(--app-border)] bg-[var(--app-sidebar-bg)] text-[var(--app-sidebar-text)] lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
+          <div className="flex h-full min-h-0 flex-col">
+            {!isNetworkAdmin ? (
+              <Link
+                href={routes.home}
+                className="hidden h-16 shrink-0 items-center border-b border-[var(--app-border)] px-5 lg:flex"
+                aria-label="mCards home"
+              >
+                <MCardsLogo className="h-6 w-[124px]" />
+              </Link>
+            ) : null}
+            <div className="flex gap-1 overflow-x-auto p-2 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:p-3">
+              {isNetworkAdmin ? (
+                <DistributorSidebarIdentity scope={scope} />
+              ) : (
+                <PartnerSidebarIdentity scope={scope} />
+              )}
+              {hasNavSections
+                ? groupedNavItems.map((group) => (
+                    <div
+                      className="flex shrink-0 gap-1 lg:flex-col"
+                      key={group.section ?? "primary"}
+                    >
+                      {group.section ? (
+                        <p className="hidden px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--app-muted)] lg:block">
+                          {group.section}
+                        </p>
+                      ) : null}
+                      {group.items.map((item) => (
+                        <SidebarLink
+                          key={item.href}
+                          item={item}
+                          active={isNavItemActive(
+                            pathname,
+                            item.href,
+                            navItems.indexOf(item)
+                          )}
+                        />
+                      ))}
+                    </div>
+                  ))
+                : visibleNavItems.map((item) => (
+                    <SidebarLink
+                      key={item.href}
+                      item={item}
+                      active={isNavItemActive(
+                        pathname,
+                        item.href,
+                        navItems.indexOf(item)
+                      )}
+                    />
+                  ))}
+            </div>
+            <div className="mt-auto shrink-0">
+              <AccountMenu
+                portal={isNetworkAdmin ? "distributor" : "partner"}
+                role={role}
+              />
+              {isNetworkAdmin ? <PoweredByMCards /> : null}
+            </div>
+          </div>
+        </aside>
+
+        <main className="min-w-0 bg-[var(--app-bg)] px-4 py-6 lg:col-start-2 lg:px-8">
+          <div
+            className={cn(
+              "mx-auto w-full",
+              isNetworkAdmin && "max-w-[1440px]"
+            )}
+          >
+            {supportElevated ? (
+              <div
+                aria-live="polite"
+                className="mb-6 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900"
+                role="status"
+              >
+                Support-elevated session. Access is time-limited,
+                permission-bounded, rechecked on every request, and audited.
+              </div>
+            ) : null}
+            {children}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export function AdminFrame({
+  children,
+  navItems,
   title,
   description,
   actions,
   hidePageHeader = false,
-  sidebarContent,
-  topContent,
-  rightContent,
-  rightContentWide = false,
   breadcrumbs,
   preferProvidedTitle = false,
 }: {
@@ -114,10 +246,6 @@ export function AdminFrame({
   description?: string;
   actions?: React.ReactNode;
   hidePageHeader?: boolean;
-  sidebarContent?: React.ReactNode;
-  topContent?: React.ReactNode;
-  rightContent?: React.ReactNode;
-  rightContentWide?: boolean;
   breadcrumbs?: React.ReactNode;
   preferProvidedTitle?: boolean;
 }) {
@@ -132,18 +260,6 @@ export function AdminFrame({
           )
       ).filter(({ prototypeOnly }) => !prototypeOnly)
     : navItems;
-  const groupedNavItems = visibleNavItems.reduce<{ section?: string; items: AdminNavItem[] }[]>((groups, item) => {
-    const section = item.section;
-    const group = groups.find((current) => current.section === section);
-    if (group) {
-      group.items.push(item);
-      return groups;
-    }
-
-    return [...groups, { section, items: [item] }];
-  }, []);
-  const hasNavSections = visibleNavItems.some((item) => item.section);
-  const isNetworkAdmin = role === "network_admin";
   const requestedNavItem = navItems.find((item, index) =>
     isNavItemActive(pathname, item.href, index)
   );
@@ -158,142 +274,55 @@ export function AdminFrame({
   const pageUnavailable = Boolean(
     workspaceContext && requestedNavItem?.prototypeOnly
   );
-  const supportElevated = Boolean(
-    workspaceContext?.selectedWorkspace.accessPaths.includes("platform") &&
-      workspaceContext.selectedWorkspace.roleTemplateKeys.includes(
-        "platform_support"
-      )
-  );
   const pageTitle = preferProvidedTitle ? title : activeNavItem?.label ?? title;
 
   return (
-    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">
-      <div
-        className={cn(
-          "grid",
-          rightContent
-            ? rightContentWide
-              ? "lg:grid-cols-[260px_minmax(0,1fr)_640px]"
-              : "lg:grid-cols-[260px_minmax(0,1fr)_380px]"
-            : "lg:grid-cols-[260px_minmax(0,1fr)]",
-        )}
-      >
-        <aside
-          className={cn(
-            "border-b border-[var(--app-border)] bg-[var(--app-sidebar-bg)] text-[var(--app-sidebar-text)] lg:sticky lg:row-span-2 lg:border-b-0 lg:border-r",
-            "lg:top-0 lg:h-screen",
-          )}
-        >
-          {sidebarContent ?? (
-            <div className="flex h-full min-h-0 flex-col">
-              {!isNetworkAdmin ? (
-                <Link
-                  href={routes.home}
-                  className="hidden h-16 shrink-0 items-center border-b border-[var(--app-border)] px-5 lg:flex"
-                  aria-label="mCards home"
-                >
-                  <MCardsLogo className="h-6 w-[124px]" />
-                </Link>
-              ) : null}
-              <div className="flex gap-1 overflow-x-auto p-2 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:p-3">
-                {isNetworkAdmin ? <DistributorSidebarIdentity scope={scope} /> : <PartnerSidebarIdentity scope={scope} />}
-                {hasNavSections
-                  ? groupedNavItems.map((group) => (
-                      <div className="flex shrink-0 gap-1 lg:flex-col" key={group.section ?? "primary"}>
-                        {group.section ? (
-                          <p className="hidden px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--app-muted)] lg:block">
-                            {group.section}
-                          </p>
-                        ) : null}
-                        {group.items.map((item) => (
-                          <SidebarLink
-                            key={item.href}
-                            item={item}
-                            active={isNavItemActive(pathname, item.href, navItems.indexOf(item))}
-                          />
-                        ))}
-                      </div>
-                    ))
-                  : visibleNavItems.map((item) => (
-                      <SidebarLink
-                        key={item.href}
-                        item={item}
-                        active={isNavItemActive(pathname, item.href, navItems.indexOf(item))}
-                      />
-                    ))}
-              </div>
-              <div className="mt-auto shrink-0">
-                <AccountMenu portal={isNetworkAdmin ? "distributor" : "partner"} role={role} />
-                {isNetworkAdmin ? <PoweredByMCards /> : null}
-              </div>
-            </div>
-          )}
-        </aside>
-
-        {topContent ? (
-          <div className="border-b border-[var(--app-border)] bg-[var(--app-card-bg)] lg:col-span-2 lg:col-start-2">
-            {topContent}
-          </div>
-        ) : null}
-
-        <main
-          className={cn(
-            "min-w-0 bg-[var(--app-bg)] lg:col-start-2",
-            topContent ? "p-4 lg:p-6" : "px-4 py-6 lg:px-8",
-          )}
-        >
-          <div className={cn("mx-auto w-full", isNetworkAdmin && "max-w-[1440px]")}>
-            {supportElevated ? (
-              <div
-                aria-live="polite"
-                className="mb-6 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900"
-                role="status"
-              >
-                Support-elevated session. Access is time-limited,
-                permission-bounded, rechecked on every request, and audited.
-              </div>
+    <>
+      {!hidePageHeader ? (
+        <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0">
+            {breadcrumbs ? <div className="mb-2">{breadcrumbs}</div> : null}
+            <h1 className="text-3xl font-semibold tracking-normal text-[var(--app-text)]">
+              {pageTitle}
+            </h1>
+            {description ? (
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--app-muted)]">
+                {description}
+              </p>
             ) : null}
-            {!hidePageHeader ? (
-              <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                <div className="min-w-0">
-                  {breadcrumbs ? <div className="mb-2">{breadcrumbs}</div> : null}
-                  <h1 className="text-3xl font-semibold tracking-normal text-[var(--app-text)]">{pageTitle}</h1>
-                  {description ? <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--app-muted)]">{description}</p> : null}
-                </div>
-                {!pageForbidden && !pageUnavailable && actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
-              </div>
-            ) : null}
-            {pageUnavailable ? (
-              <section className="rounded-lg border border-zinc-200 bg-white p-6">
-                <h2 className="font-semibold text-zinc-950">Module not connected yet</h2>
-                <p className="mt-2 text-sm leading-6 text-zinc-600">
-                  This product module remains outside the production baseline
-                  until its persisted vertical slice is implemented.
-                </p>
-              </section>
-            ) : pageForbidden ? (
-              <section className="rounded-lg border border-amber-200 bg-amber-50 p-6">
-                <h2 className="font-semibold text-amber-950">Access not granted</h2>
-                <p className="mt-2 text-sm leading-6 text-amber-800">
-                  Your active organization role does not include permission to
-                  view this area.
-                </p>
-              </section>
-            ) : children}
           </div>
-        </main>
-
-        {rightContent ? (
-          <aside className="hidden min-w-0 border-l border-[var(--app-border)] bg-[var(--app-card-bg)] lg:col-start-3 lg:block">
-            {rightContent}
-          </aside>
-        ) : null}
-      </div>
-    </div>
+          {!pageForbidden && !pageUnavailable && actions ? (
+            <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>
+          ) : null}
+        </div>
+      ) : null}
+      {pageUnavailable ? (
+        <section className="rounded-lg border border-zinc-200 bg-white p-6">
+          <h2 className="font-semibold text-zinc-950">
+            Module not connected yet
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-600">
+            This product module remains outside the production baseline until
+            its persisted vertical slice is implemented.
+          </p>
+        </section>
+      ) : pageForbidden ? (
+        <section className="rounded-lg border border-amber-200 bg-amber-50 p-6">
+          <h2 className="font-semibold text-amber-950">Access not granted</h2>
+          <p className="mt-2 text-sm leading-6 text-amber-800">
+            Your active organization role does not include permission to view
+            this area.
+          </p>
+        </section>
+      ) : (
+        children
+      )}
+    </>
   );
 }
 
 function PartnerSidebarIdentity({ scope }: { scope: string }) {
+  const pathname = usePathname();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const workspaceContext = useWorkspace();
@@ -314,8 +343,11 @@ function PartnerSidebarIdentity({ scope }: { scope: string }) {
       });
       if (!response.ok) return;
       const result = (await response.json()) as { redirectTo: string };
-      router.push(result.redirectTo);
-      router.refresh();
+      if (result.redirectTo === pathname) {
+        router.refresh();
+      } else {
+        router.push(result.redirectTo);
+      }
     });
   };
 

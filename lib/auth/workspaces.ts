@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 import { requireSession } from '@/lib/auth/get-session';
@@ -8,10 +9,10 @@ import {
 import { selectedOrganizationCookieNames } from '@/modules/identity-access/application/organization-selection';
 import type { OrganizationType } from '@/modules/organizations/domain/organization';
 
-export async function requirePortalWorkspace(
+const loadPortalWorkspace = cache(async (
   organizationType: OrganizationType,
-  routeOrganizationId?: string | null
-) {
+  routeOrganizationId: string | null
+) => {
   const session = await requireSession();
   const workspaces = await listAccessibleWorkspaces(db, session.user.id);
   const cookieStore = await cookies();
@@ -24,4 +25,11 @@ export async function requirePortalWorkspace(
   });
 
   return { session, workspaces, selectedWorkspace };
+});
+
+export async function requirePortalWorkspace(
+  organizationType: OrganizationType,
+  routeOrganizationId?: string | null
+) {
+  return loadPortalWorkspace(organizationType, routeOrganizationId ?? null);
 }

@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
+import { AdminShell } from "@/components/admin/admin-frame";
 import { WorkspaceProvider } from "@/components/auth/workspace-provider";
 import { requirePortalWorkspace } from "@/lib/auth/workspaces";
+import { distributorAdminNav } from "@/lib/network-builder/admin-navigation";
 
 export default async function NetworkAdminLayout({
   children,
@@ -28,7 +30,13 @@ export default async function NetworkAdminLayout({
         workspaces,
       }}
     >
-      {children}
+      <AdminShell
+        navItems={distributorAdminNav(organizationId)}
+        role="network_admin"
+        scope={selectedWorkspace.name}
+      >
+        {children}
+      </AdminShell>
     </WorkspaceProvider>
   );
 }

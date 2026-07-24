@@ -5,6 +5,7 @@ import {
   authorizePermission,
   RequestAccessDeniedError,
 } from '../../modules/identity-access/domain/authorization';
+import { listAccessibleWorkspaces } from '../../modules/identity-access/application/accessible-workspaces';
 import { resolveRequestContext } from '../../modules/identity-access/application/request-context';
 import { updateMembershipGrant } from '../../modules/identity-access/application/update-membership-grant';
 import { updateMembershipValidity } from '../../modules/identity-access/application/membership-lifecycle';
@@ -115,6 +116,51 @@ afterAll(async () => {
 });
 
 describe('database-backed tenant matrix', () => {
+  it('materializes navigation workspaces without widening tenant scope', async () => {
+    const summarize = (workspaces: Awaited<ReturnType<typeof listAccessibleWorkspaces>>) =>
+      workspaces.map((workspace) => ({
+        organizationId: workspace.organizationId,
+        accessPaths: workspace.accessPaths,
+        governingPartnerOrganizationId:
+          workspace.governingPartnerOrganizationId,
+      }));
+
+    await expect(
+      listAccessibleWorkspaces(database, id.inheritedUser).then(summarize)
+    ).resolves.toEqual([
+      {
+        organizationId: id.distributorA1,
+        accessPaths: ['inherited'],
+        governingPartnerOrganizationId: id.agencyA,
+      },
+      {
+        organizationId: id.distributorA2,
+        accessPaths: ['inherited'],
+        governingPartnerOrganizationId: id.agencyA,
+      },
+      {
+        organizationId: id.agencyA,
+        accessPaths: ['direct'],
+        governingPartnerOrganizationId: null,
+      },
+    ]);
+
+    const selected = await listAccessibleWorkspaces(database, id.selectedUser);
+    expect(selected.map(({ organizationId }) => organizationId)).toEqual([
+      id.distributorA1,
+      id.agencyA,
+    ]);
+
+    const platform = await listAccessibleWorkspaces(database, id.platformUser);
+    expect(platform).toHaveLength(5);
+    expect(platform.every(({ accessPaths }) => accessPaths.includes('platform')))
+      .toBe(true);
+
+    await expect(
+      listAccessibleWorkspaces(database, id.disabledUser)
+    ).resolves.toEqual([]);
+  });
+
   it('resolves inherited, selected, direct, and platform access explicitly', async () => {
     const inherited = await resolveRequestContext(database, {
       userId: id.inheritedUser,
