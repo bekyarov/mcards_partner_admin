@@ -9,6 +9,10 @@ import {
   revokeSitePreviewGrant,
   siteTypes,
 } from '@/modules/sites';
+import {
+  sitePreviewBasePath,
+  sitePreviewPageCookieNames,
+} from '@/modules/sites/application/preview-cookie';
 
 const scopeSchema = z.object({
   organizationId: z.uuid(),
@@ -62,11 +66,31 @@ export const GET = apiHandler(async (request, context) => {
     path: `/api/v1/sites/${siteId}/preview-assets`,
     expires: new Date(preview.grant.expiresAt),
   });
-  response.cookies.set('site_preview_page_token', token!, {
+  const previewPagePath = sitePreviewBasePath(siteId, grantId);
+  const previewCookies = sitePreviewPageCookieNames(grantId);
+  response.cookies.set(previewCookies.token, token!, {
     httpOnly: true,
     sameSite: 'strict',
     secure: process.env.NODE_ENV === 'production',
-    path: '/sites/preview',
+    path: previewPagePath,
+    expires: new Date(preview.grant.expiresAt),
+  });
+  response.cookies.set(
+    previewCookies.organizationId,
+    parsed.data.organizationId,
+    {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: process.env.NODE_ENV === 'production',
+      path: previewPagePath,
+      expires: new Date(preview.grant.expiresAt),
+    }
+  );
+  response.cookies.set(previewCookies.siteType, parsed.data.siteType, {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    path: previewPagePath,
     expires: new Date(preview.grant.expiresAt),
   });
   return response;

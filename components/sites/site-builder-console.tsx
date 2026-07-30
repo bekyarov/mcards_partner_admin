@@ -19,10 +19,7 @@ import {
   Save,
   Send,
   ShieldCheck,
-  Smartphone,
   TableProperties,
-  Tablet,
-  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -38,10 +35,10 @@ import {
   type SiteDocument,
   type SiteType,
 } from '@/modules/sites/domain/site-document';
-import type { PublishedSiteBundle } from '@/modules/sites/domain/compiler';
 import { sectionRegistry } from '@/modules/sites/domain/registry';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { AdminImmersiveWorkspace } from '@/components/admin/immersive-workspace';
 import {
   SiteContentPanel,
   SiteDataPanel,
@@ -72,14 +69,19 @@ type SiteModel = {
 
 type BuilderView = 'editor' | SiteBuilderTool;
 
-type PreviewModel = {
+type PreviewGrant = {
+  id: string;
+  token: string;
+  draftRevision: number;
+  expiresAt: string;
+};
+
+type PreviewResolution = {
   grant: {
     id: string;
     draftRevision: number;
-    contentHash: string;
     expiresAt: string;
   };
-  bundle: PublishedSiteBundle;
 };
 
 type PublicationActionState = 'idle' | 'validating' | 'submitting';
@@ -141,11 +143,6 @@ export function SiteBuilderConsole({
   const [sectionJson, setSectionJson] = useState<Record<string, string>>({});
   const [settingsJson, setSettingsJson] = useState<Record<string, string>>(
     {}
-  );
-  const [preview, setPreview] = useState<PreviewModel | null>(null);
-  const [previewPath, setPreviewPath] = useState('/');
-  const [previewWidth, setPreviewWidth] = useState<'mobile' | 'tablet' | 'desktop'>(
-    'desktop'
   );
   const [publicationAction, setPublicationAction] =
     useState<PublicationActionState>('idle');
@@ -530,9 +527,19 @@ export function SiteBuilderConsole({
 
   const openPreview = async () => {
     if (!capabilities.preview || !site || state !== 'saved') return;
+    const previewWindow = window.open('about:blank', '_blank');
+    if (!previewWindow) {
+      const detail =
+        'Allow pop-ups for this workspace to open the exact revision preview.';
+      setMessage(detail);
+      toast.error('Preview window was blocked', { description: detail });
+      return;
+    }
+    previewWindow.opener = null;
+    previewWindow.document.title = 'Preparing site preview…';
     setMessage('Creating exact-revision preview…');
     try {
-      const grant = await responseJson(
+      const grant = (await responseJson(
         await fetch(`/api/v1/sites/${site.id}/preview-grants`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -543,7 +550,7 @@ export function SiteBuilderConsole({
             lifetimeMinutes: 30,
           }),
         })
-      );
+      )) as PreviewGrant;
       const resolved = (await responseJson(
         await fetch(
           `/api/v1/sites/${site.id}/preview-grants/${grant.id}?organizationId=${organizationId}&siteType=${siteType}`,
@@ -552,18 +559,19 @@ export function SiteBuilderConsole({
             cache: 'no-store',
           }
         )
-      )) as PreviewModel;
-      setPreview(resolved);
-      setPreviewPath(
-        resolved.bundle.pagesByPath['/']
-          ? '/'
-          : Object.keys(resolved.bundle.pagesByPath)[0] ?? '/'
+      )) as PreviewResolution;
+      previewWindow.location.replace(
+        `/sites/preview/${site.id}/${grant.id}`
       );
-      setMessage(`Previewing exact revision ${resolved.grant.draftRevision}`);
+      const detail = `Exact revision ${resolved.grant.draftRevision} opened in a new tab.`;
+      setMessage(detail);
+      toast.success('Preview opened', { description: detail });
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : 'Preview could not be created'
-      );
+      previewWindow.close();
+      const detail =
+        error instanceof Error ? error.message : 'Preview could not be created';
+      setMessage(detail);
+      toast.error('Preview could not be opened', { description: detail });
     }
   };
 
@@ -637,14 +645,16 @@ export function SiteBuilderConsole({
 
   if (!site || !document) {
     return (
-      <div className="grid min-h-[60vh] place-items-center">
-        <div className="text-center">
-          <Loader2 className="mx-auto size-6 animate-spin" />
-          <p className="mt-3 text-sm text-zinc-600">
-            {state === 'error' ? message : 'Opening the site builder…'}
-          </p>
-        </div>
-      </div>
+      <SiteBuilderLoadingWorkspace
+        canPreview={capabilities.preview}
+        canPublish={capabilities.publish}
+        canWrite={capabilities.write}
+        message={state === 'error' ? message : 'Opening the site builder…'}
+        onReload={() => void initialize()}
+        organizationName={organizationName}
+        siteType={siteType}
+        state={state}
+      />
     );
   }
 
@@ -653,8 +663,7 @@ export function SiteBuilderConsole({
       document.pages.find(({ id }) => id === selectedPageId) ??
       document.pages[0];
     return (
-      <>
-        <SiteBuilderWorkspace
+      <SiteBuilderWorkspace
           document={document}
           issues={issues}
           canPreview={capabilities.preview}
@@ -685,18 +694,6 @@ export function SiteBuilderConsole({
           siteType={siteType}
           state={state}
         />
-        <ExactPreviewDialog
-          onClose={() => setPreview(null)}
-          onPathChange={setPreviewPath}
-          onWidthChange={setPreviewWidth}
-          organizationId={organizationId}
-          preview={preview}
-          previewPath={previewPath}
-          previewWidth={previewWidth}
-          siteId={site.id}
-          siteType={siteType}
-        />
-      </>
     );
   }
 
@@ -2118,125 +2115,135 @@ export function SiteBuilderConsole({
           </div>
         </aside>
       </div>
-      <ExactPreviewDialog
-        onClose={() => setPreview(null)}
-        onPathChange={setPreviewPath}
-        onWidthChange={setPreviewWidth}
-        organizationId={organizationId}
-        preview={preview}
-        previewPath={previewPath}
-        previewWidth={previewWidth}
-        siteId={site.id}
-        siteType={siteType}
-      />
     </div>
     </SiteBuilderToolWorkspace>
   );
 }
 
-function ExactPreviewDialog({
-  onClose,
-  onPathChange,
-  onWidthChange,
-  organizationId,
-  preview,
-  previewPath,
-  previewWidth,
-  siteId,
+function SiteBuilderLoadingWorkspace({
+  canPreview,
+  canPublish,
+  canWrite,
+  message,
+  onReload,
+  organizationName,
   siteType,
+  state,
 }: {
-  onClose: () => void;
-  onPathChange: (path: string) => void;
-  onWidthChange: (width: 'mobile' | 'tablet' | 'desktop') => void;
-  organizationId: string;
-  preview: PreviewModel | null;
-  previewPath: string;
-  previewWidth: 'mobile' | 'tablet' | 'desktop';
-  siteId: string;
+  canPreview: boolean;
+  canPublish: boolean;
+  canWrite: boolean;
+  message: string;
+  onReload: () => void;
+  organizationName: string;
   siteType: SiteType;
+  state: 'loading' | 'saved' | 'dirty' | 'dirty_immediate' | 'saving' | 'conflict' | 'error';
 }) {
-  if (!preview) return null;
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Exact revision preview"
-      className="fixed inset-0 z-50 flex flex-col bg-zinc-950/80 p-3 md:p-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl bg-white px-4 py-3">
-        <div>
-          <p className="font-semibold">
-            Exact revision {preview.grant.draftRevision}
-          </p>
-          <p className="text-xs text-zinc-500">
-            noindex · expires{' '}
-            {new Date(preview.grant.expiresAt).toLocaleTimeString()}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Preview page"
-            className="h-9 rounded-md border px-2 text-sm"
-            value={previewPath}
-            onChange={(event) => onPathChange(event.target.value)}
-          >
-            {Object.entries(preview.bundle.pagesByPath).map(
-              ([path, page]) => (
-                <option key={path} value={path}>
-                  {page.name}
-                </option>
-              )
-            )}
-          </select>
-          {([
-            ['mobile', Smartphone],
-            ['tablet', Tablet],
-            ['desktop', Monitor],
-          ] as const).map(([width, Icon]) => (
-            <Button
-              key={width}
-              size="icon"
-              variant={previewWidth === width ? 'default' : 'outline'}
-              aria-label={`${width} preview`}
-              onClick={() => onWidthChange(width)}
-            >
-              <Icon className="size-4" />
-            </Button>
-          ))}
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Close preview"
-            onClick={onClose}
-          >
-            <X className="size-4" />
-          </Button>
-        </div>
+  const toolbar = (
+    <div className="flex w-full items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold">
+          {siteType === 'agency' ? 'Agency site' : 'Distributor site'}
+        </p>
+        <p className="truncate text-xs text-zinc-500">
+          {organizationName} · {message}
+        </p>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto rounded-b-xl bg-zinc-200 p-3">
-        <div
-          className="mx-auto min-h-full overflow-hidden bg-white shadow-2xl transition-[max-width]"
-          style={{
-            maxWidth:
-              previewWidth === 'mobile'
-                ? 390
-                : previewWidth === 'tablet'
-                  ? 768
-                  : 1440,
-          }}
-        >
-          <iframe
-            key={`${preview.grant.id}:${previewPath}`}
-            title={`Exact revision ${preview.grant.draftRevision} preview`}
-            className="min-h-[844px] w-full border-0"
-            src={`/sites/preview/${siteId}/${preview.grant.id}?organizationId=${encodeURIComponent(
-              organizationId
-            )}&siteType=${siteType}&page=${encodeURIComponent(
-              previewPath
-            )}`}
-          />
-        </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {canWrite ? (
+          <Button aria-label="Save draft" disabled size="icon" variant="outline">
+            <Save className="size-4" />
+          </Button>
+        ) : null}
+        <Button disabled={state !== 'error'} onClick={onReload} size="sm" variant="outline">
+          <RefreshCw className={`size-4 ${state !== 'error' ? 'animate-spin' : ''}`} />
+          {state === 'error' ? 'Retry' : 'Loading'}
+        </Button>
+        {canPreview ? (
+          <Button disabled size="sm" variant="outline">
+            <Eye className="size-4" />
+            Preview
+          </Button>
+        ) : null}
+        {canPublish ? (
+          <Button disabled size="sm">
+            <Send className="size-4" />
+            {siteType === 'agency' ? 'Publish' : 'Submit'}
+          </Button>
+        ) : null}
       </div>
     </div>
+  );
+  const inspector = (
+    <div className="flex h-full min-h-0 flex-col" aria-busy="true">
+      <div className="border-b border-zinc-200 p-4">
+        <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
+        <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-zinc-100 p-1">
+          {[0, 1, 2].map((item) => (
+            <div
+              className="h-9 animate-pulse rounded-lg bg-white/80"
+              key={item}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-hidden p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="h-5 w-28 animate-pulse rounded bg-zinc-100" />
+          <div className="h-9 w-24 animate-pulse rounded-lg bg-zinc-100" />
+        </div>
+        {[0, 1, 2, 3, 4].map((item) => (
+          <div
+            className="h-[72px] animate-pulse rounded-xl border border-zinc-100 bg-zinc-50"
+            key={item}
+          />
+        ))}
+      </div>
+      <div className="space-y-2 border-t border-zinc-200 p-4">
+        <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
+        <div className="h-11 animate-pulse rounded-xl bg-zinc-100" />
+      </div>
+    </div>
+  );
+  return (
+    <AdminImmersiveWorkspace
+      inspector={inspector}
+      mobileInspector={inspector}
+      toolbar={toolbar}
+    >
+      <main
+        aria-busy="true"
+        className="min-h-[calc(100vh-64px)] bg-zinc-100 p-5 md:p-8"
+      >
+        <div className="mx-auto max-w-[1200px] overflow-hidden rounded-xl border bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-6 border-b p-5">
+            <div className="h-7 w-52 animate-pulse rounded bg-zinc-100" />
+            <div className="hidden gap-3 md:flex">
+              {[0, 1, 2, 3].map((item) => (
+                <div
+                  className="h-5 w-16 animate-pulse rounded bg-zinc-100"
+                  key={item}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="space-y-6 p-6 md:p-10">
+            <div className="h-5 w-20 animate-pulse rounded-full bg-blue-100" />
+            <div className="h-16 max-w-3xl animate-pulse rounded-lg bg-zinc-100 md:h-24" />
+            <div className="h-12 max-w-2xl animate-pulse rounded-lg bg-zinc-100" />
+            <div className="h-11 w-32 animate-pulse rounded-lg bg-zinc-100" />
+            <div className="grid gap-5 pt-8 md:grid-cols-3">
+              {[0, 1, 2].map((item) => (
+                <div
+                  className="h-36 animate-pulse rounded-xl bg-zinc-100"
+                  key={item}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+        <p className="mt-5 text-center text-sm text-zinc-500">{message}</p>
+      </main>
+    </AdminImmersiveWorkspace>
   );
 }
