@@ -253,6 +253,7 @@ export async function resolveSitePreviewGrant(
         sourceDraftId: grant.draftId,
         sourceDraftRevision: grant.draftRevision,
         bindingResolutions: resolved.bindingResolutions,
+        programPresentation: resolved.programPresentation,
       });
       for (const page of Object.values(bundle.pagesByPath)) {
         page.metadata.indexable = false;

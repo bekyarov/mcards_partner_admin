@@ -1,18 +1,40 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { AdminFrame } from '@/components/admin/admin-frame';
+import {
+  AdminContentLoading,
+  DistributorAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { LyraReadConsole } from '@/components/admin/lyra-read-console';
 import { CustomCurrencyManager } from '@/components/distributor/custom-currency-manager';
 import { GatedProgramControls } from '@/components/distributor/gated-program-controls';
 import { MensaProviderControls } from '@/components/distributor/mensa-provider-controls';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
 import { distributorConfigurationDefaults } from '@/lib/network-builder/configuration-defaults';
 import { loadConfigurationAssets } from '@/modules/integrations-mcards';
 import { loadOrganizationSettings } from '@/modules/organizations';
 import { loadConfigurationWorkspace } from '@/modules/program-config';
 
-export default async function DistributorPerksPage({
+export default function DistributorPerksPage({
+  params,
+}: {
+  params: Promise<{ distributor: string }>;
+}) {
+  return (
+    <DistributorAdminPageFrame
+      description="Create and publish branded currency, configure earning behavior, review restrictions, and inspect mapped provider balances."
+      title="Benefits"
+    >
+      <Suspense
+        fallback={<AdminContentLoading label="Loading benefit configuration…" variant="form" />}
+      >
+        <DistributorPerksContent params={params} />
+      </Suspense>
+    </DistributorAdminPageFrame>
+  );
+}
+
+async function DistributorPerksContent({
   params,
 }: {
   params: Promise<{ distributor: string }>;
@@ -58,15 +80,7 @@ export default async function DistributorPerksPage({
   const canPublish = permissions.has('distributor.configuration.publish');
 
   return (
-    <AdminFrame
-      description="Create and publish branded currency, configure earning behavior, review restrictions, and inspect mapped provider balances."
-      navItems={distributorAdminNav(organizationId)}
-      preferProvidedTitle
-      role="network_admin"
-      scope={selectedWorkspace.name}
-      title="Benefits"
-    >
-      <div className="space-y-6">
+    <div className="space-y-6">
         <CustomCurrencyManager
           benefitConfiguration={benefitConfiguration}
           canPublish={canPublish}
@@ -100,7 +114,6 @@ export default async function DistributorPerksPage({
             surfaces={['currency', 'round-ups']}
           />
         ) : null}
-      </div>
-    </AdminFrame>
+    </div>
   );
 }

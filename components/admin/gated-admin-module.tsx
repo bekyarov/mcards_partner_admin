@@ -1,11 +1,10 @@
+'use client';
+
 import { LockKeyhole } from 'lucide-react';
-import { notFound } from 'next/navigation';
-import { AdminFrame } from '@/components/admin/admin-frame';
-import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import {
-  distributorAdminNav,
-  partnerAdminNav,
-} from '@/lib/network-builder/admin-navigation';
+  DistributorAdminPageFrame,
+  PartnerAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 
 function Notice({ phase, capability }: { phase: string; capability: string }) {
   return (
@@ -33,7 +32,7 @@ function Notice({ phase, capability }: { phase: string; capability: string }) {
   );
 }
 
-export async function PartnerGatedModulePage({
+export function PartnerGatedModulePage({
   title,
   capability,
   phase,
@@ -42,53 +41,32 @@ export async function PartnerGatedModulePage({
   capability: string;
   phase: string;
 }) {
-  const { selectedWorkspace } = await requirePortalWorkspace('partner');
-  if (!selectedWorkspace) return null;
   return (
-    <AdminFrame
+    <PartnerAdminPageFrame
       description={`${capability} is explicitly gated pending its production vertical slice.`}
-      navItems={partnerAdminNav()}
-      preferProvidedTitle
-      role="partner_admin"
-      scope={selectedWorkspace.name}
       title={title}
     >
       <Notice capability={capability} phase={phase} />
-    </AdminFrame>
+    </PartnerAdminPageFrame>
   );
 }
 
-export async function DistributorGatedModulePage({
-  organizationId,
+export function DistributorGatedModulePage({
   title,
   capability,
   phase,
 }: {
-  organizationId: string;
+  organizationId?: string;
   title: string;
   capability: string;
   phase: string;
 }) {
-  const { selectedWorkspace } = await requirePortalWorkspace(
-    'distributor',
-    organizationId
-  );
-  if (
-    !selectedWorkspace ||
-    selectedWorkspace.organizationId !== organizationId
-  ) {
-    notFound();
-  }
   return (
-    <AdminFrame
+    <DistributorAdminPageFrame
       description={`${capability} is explicitly gated pending its production vertical slice.`}
-      navItems={distributorAdminNav(organizationId)}
-      preferProvidedTitle
-      role="network_admin"
-      scope={selectedWorkspace.name}
       title={title}
     >
       <Notice capability={capability} phase={phase} />
-    </AdminFrame>
+    </DistributorAdminPageFrame>
   );
 }

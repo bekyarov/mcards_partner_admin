@@ -46,19 +46,19 @@ export function SiteModerationConsole({
     const requestId = crypto.randomUUID();
     const notificationId = toast.loading(
       decision === 'approve'
-        ? `Publishing ${item.distributorName} revision ${item.sourceDraftRevision}…`
+        ? `Approving ${item.distributorName} revision ${item.sourceDraftRevision}…`
         : `Returning revision ${item.sourceDraftRevision} for changes…`
     );
     const successMessage =
       decision === 'approve'
-        ? 'The exact submitted snapshot was approved and published.'
+        ? 'The exact submitted snapshot was approved. The Distributor can now publish it.'
         : 'Actionable changes were returned to the Distributor.';
     const completeDecision = () => {
       setResolved((current) => new Set(current).add(item.submissionId));
       setMessage(successMessage);
       toast.success(
         decision === 'approve'
-          ? 'Site approved and published'
+          ? 'Site approved for publication'
           : 'Changes requested',
         {
           id: notificationId,
@@ -243,8 +243,8 @@ export function SiteModerationConsole({
                     )}
                     {busy?.submissionId === item.submissionId &&
                     busy.decision === 'approve'
-                      ? 'Approving and publishing…'
-                      : 'Approve and publish'}
+                      ? 'Approving…'
+                      : 'Approve for publishing'}
                   </Button>
                   <Button
                     variant="outline"

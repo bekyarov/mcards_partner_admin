@@ -583,6 +583,18 @@ export function PageBuilderCardDesigner({
   onDraftChange?: (draft: CardNetworkConfig) => void;
 }) {
   const [draft, setDraft] = useState<CardNetworkConfig>(() => cloneNetwork(initialDraft ?? networks[0]));
+  const onDraftChangeRef = useRef(onDraftChange);
+  const pendingDraftNotificationRef = useRef(false);
+
+  useEffect(() => {
+    onDraftChangeRef.current = onDraftChange;
+  }, [onDraftChange]);
+
+  useEffect(() => {
+    if (!pendingDraftNotificationRef.current) return;
+    pendingDraftNotificationRef.current = false;
+    onDraftChangeRef.current?.(draft);
+  }, [draft]);
 
   const themeStyle = {
     "--builder-ink": draft.colors.ink,
@@ -596,10 +608,9 @@ export function PageBuilderCardDesigner({
   } as CSSProperties;
 
   const updateDraft = (patch: Partial<CardNetworkConfig>) => {
+    pendingDraftNotificationRef.current = true;
     setDraft((current) => {
-      const next = { ...current, ...patch };
-      onDraftChange?.(next);
-      return next;
+      return { ...current, ...patch };
     });
   };
 

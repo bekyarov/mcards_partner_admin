@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Check,
@@ -35,10 +36,17 @@ import {
   type SiteDocument,
   type SiteType,
 } from '@/modules/sites/domain/site-document';
+import type {
+  CompiledProgramPresentation,
+} from '@/modules/sites/domain/compiler';
 import { sectionRegistry } from '@/modules/sites/domain/registry';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AdminImmersiveWorkspace } from '@/components/admin/immersive-workspace';
+import {
+  adminQueryFreshness,
+  adminQueryKeys,
+} from '@/lib/client/admin-query';
 import {
   SiteContentPanel,
   SiteDataPanel,
@@ -47,6 +55,7 @@ import {
   SiteMediaPanel,
   SiteRoutesPanel,
 } from './site-builder-resource-panels';
+import type { SiteVersionItem } from './site-builder-resource-panels';
 import {
   SiteBuilderWorkspace,
   SiteBuilderToolWorkspace,
@@ -74,14 +83,7 @@ type PreviewGrant = {
   token: string;
   draftRevision: number;
   expiresAt: string;
-};
-
-type PreviewResolution = {
-  grant: {
-    id: string;
-    draftRevision: number;
-    expiresAt: string;
-  };
+  previewUrl: string;
 };
 
 type PublicationActionState = 'idle' | 'validating' | 'submitting';
@@ -103,28 +105,141 @@ async function responseJson(response: Response) {
   return body;
 }
 
+function renderPreviewWindowStatus(
+  previewWindow: Window,
+  state: 'loading' | 'error',
+  detail?: string
+) {
+  const previewDocument = previewWindow.document;
+  previewDocument.title =
+    state === 'loading'
+      ? 'Preparing site preview…'
+      : 'Site preview unavailable';
+  previewDocument.documentElement.style.colorScheme = 'light';
+  previewDocument.body.style.cssText =
+    'margin:0;min-height:100vh;background:#f8fafc;color:#0f172a;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;';
+
+  const container = previewDocument.createElement('main');
+  container.style.cssText =
+    'min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;';
+  const panel = previewDocument.createElement('section');
+  panel.style.cssText =
+    'width:min(420px,100%);border:1px solid #e2e8f0;border-radius:18px;background:#fff;padding:28px;box-sizing:border-box;box-shadow:0 18px 48px rgba(15,23,42,.08);text-align:center;';
+  const indicator = previewDocument.createElement('div');
+  indicator.setAttribute('aria-hidden', 'true');
+  indicator.style.cssText =
+    state === 'loading'
+      ? 'width:30px;height:30px;margin:0 auto 18px;border:3px solid #e2e8f0;border-top-color:#0f172a;border-radius:999px;animation:site-preview-spin .75s linear infinite;'
+      : 'width:34px;height:34px;margin:0 auto 18px;border-radius:999px;background:#fef2f2;color:#b91c1c;display:grid;place-items:center;font-size:20px;font-weight:700;';
+  if (state === 'error') indicator.textContent = '!';
+
+  const heading = previewDocument.createElement('h1');
+  heading.style.cssText =
+    'margin:0;font-size:20px;line-height:1.3;font-weight:650;';
+  heading.textContent =
+    state === 'loading' ? 'Preparing your preview' : 'Preview could not open';
+  const copy = previewDocument.createElement('p');
+  copy.style.cssText =
+    'margin:10px 0 0;color:#64748b;font-size:14px;line-height:1.55;';
+  copy.textContent =
+    detail ??
+    'Loading the exact saved revision. This tab will update automatically.';
+
+  const style = previewDocument.createElement('style');
+  style.textContent =
+    '@keyframes site-preview-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}';
+  previewDocument.head.append(style);
+  panel.append(indicator, heading, copy);
+  container.append(panel);
+  previewDocument.body.replaceChildren(container);
+}
+
+function siteQueryOptions(input: {
+  organizationId: string;
+  siteType: SiteType;
+  canWrite: boolean;
+}) {
+  const scope = new URLSearchParams({
+    ownerOrganizationId: input.organizationId,
+    siteType: input.siteType,
+  });
+  return queryOptions({
+    queryKey: adminQueryKeys.site(input.organizationId, input.siteType),
+    queryFn: async ({ signal }): Promise<SiteModel> => {
+      let response = await fetch(`/api/v1/sites?${scope}`, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal,
+      });
+      if (response.status === 404 && input.canWrite) {
+        response = await fetch('/api/v1/sites', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            ownerOrganizationId: input.organizationId,
+            siteType: input.siteType,
+          }),
+          cache: 'no-store',
+          credentials: 'same-origin',
+          signal,
+        });
+      }
+      return (await responseJson(response)) as SiteModel;
+    },
+    staleTime: adminQueryFreshness.configuration,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function SiteBuilderConsole({
   organizationId,
   organizationName,
   siteType,
   governingAgencyOrganizationId,
   capabilities,
+  programPresentation,
+  initialSite,
+  initialVersions,
 }: {
   organizationId: string;
   organizationName: string;
   siteType: SiteType;
   governingAgencyOrganizationId?: string | null;
+  programPresentation?: CompiledProgramPresentation;
+  initialSite?: SiteModel;
+  initialVersions?: SiteVersionItem[];
   capabilities: {
     preview: boolean;
     publish: boolean;
     write: boolean;
   };
 }) {
-  const [site, setSite] = useState<SiteModel | null>(null);
-  const [document, setDocument] = useState<SiteDocument | null>(null);
-  const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const siteQuery = useQuery(
+    {
+      ...siteQueryOptions({
+        organizationId,
+        siteType,
+        canWrite: capabilities.write,
+      }),
+      initialData: initialSite,
+    }
+  );
+  const [site, setSite] = useState<SiteModel | null>(
+    () => initialSite ?? null
+  );
+  const [document, setDocument] = useState<SiteDocument | null>(
+    () =>
+      initialSite
+        ? structuredClone(initialSite.draft.document)
+        : null
+  );
+  const [selectedPageId, setSelectedPageId] = useState<string | null>(
+    () => initialSite?.draft.document.pages[0]?.id ?? null
+  );
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
-    null
+    () =>
+      initialSite?.draft.document.pages[0]?.sections[0]?.id ?? null
   );
   const [view, setView] = useState<BuilderView>('editor');
   const [state, setState] = useState<
@@ -135,7 +250,7 @@ export function SiteBuilderConsole({
     | 'saving'
     | 'conflict'
     | 'error'
-  >('loading');
+  >(() => (initialSite ? 'saved' : 'loading'));
   const [message, setMessage] = useState('');
   const [issues, setIssues] = useState<
     Array<{ code: string; severity: string; path: string; message: string }>
@@ -148,43 +263,50 @@ export function SiteBuilderConsole({
     useState<PublicationActionState>('idle');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const applySite = useCallback((model: SiteModel) => {
+    setSite(model);
+    setDocument(structuredClone(model.draft.document));
+    const firstPage = model.draft.document.pages[0];
+    setSelectedPageId(firstPage?.id ?? null);
+    setSelectedSectionId(firstPage?.sections[0]?.id ?? null);
+    setState('saved');
+    setMessage('');
+  }, []);
+
   const initialize = useCallback(async () => {
     setState('loading');
     try {
-      const scope = new URLSearchParams({
-        ownerOrganizationId: organizationId,
-        siteType,
+      const model = await queryClient.fetchQuery({
+        ...siteQueryOptions({
+          organizationId,
+          siteType,
+          canWrite: capabilities.write,
+        }),
+        staleTime: 0,
       });
-      let response = await fetch(`/api/v1/sites?${scope}`, {
-        cache: 'no-store',
-      });
-      if (response.status === 404 && capabilities.write) {
-        response = await fetch('/api/v1/sites', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            ownerOrganizationId: organizationId,
-            siteType,
-          }),
-        });
-      }
-      const model = (await responseJson(response)) as SiteModel;
-      setSite(model);
-      setDocument(structuredClone(model.draft.document));
-      const firstPage = model.draft.document.pages[0];
-      setSelectedPageId(firstPage?.id ?? null);
-      setSelectedSectionId(firstPage?.sections[0]?.id ?? null);
-      setState('saved');
+      applySite(model);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to load site');
       setState('error');
     }
-  }, [capabilities.write, organizationId, siteType]);
+  }, [
+    applySite,
+    capabilities.write,
+    organizationId,
+    queryClient,
+    siteType,
+  ]);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => void initialize());
-    return () => window.cancelAnimationFrame(frame);
-  }, [initialize]);
+    if (site || !siteQuery.data) return;
+    applySite(siteQuery.data);
+  }, [applySite, site, siteQuery.data]);
+
+  useEffect(() => {
+    if (site || !siteQuery.error) return;
+    setMessage(siteQuery.error.message || 'Unable to load site');
+    setState('error');
+  }, [site, siteQuery.error]);
 
   const save = useCallback(async () => {
     if (
@@ -210,6 +332,10 @@ export function SiteBuilderConsole({
         })
       );
       setSite((current) => (current ? { ...current, draft } : current));
+      queryClient.setQueryData<SiteModel>(
+        adminQueryKeys.site(organizationId, siteType),
+        (current) => (current ? { ...current, draft } : current)
+      );
       setDocument(structuredClone(draft.document));
       setState('saved');
       setMessage('All changes saved');
@@ -231,6 +357,7 @@ export function SiteBuilderConsole({
     capabilities.write,
     document,
     organizationId,
+    queryClient,
     site,
     siteType,
     state,
@@ -268,16 +395,19 @@ export function SiteBuilderConsole({
     [document, selectedPageId]
   );
   const presetDocument = useMemo(
-    () =>
-      materializeSitePreset(
-        siteType === 'agency'
-          ? sitePresets.agency_acquisition
-          : sitePresets.distributor_general,
-        {
-          organizationName,
-        }
-      ),
-    [organizationName, siteType]
+    () => {
+      const recordedPreset =
+        site?.preset?.key &&
+        sitePresets[site.preset.key as keyof typeof sitePresets];
+      const preset =
+        recordedPreset && recordedPreset.siteType === siteType
+          ? recordedPreset
+          : siteType === 'agency'
+            ? sitePresets.agency_acquisition
+            : sitePresets.distributor_general;
+      return materializeSitePreset(preset, { organizationName });
+    },
+    [organizationName, site?.preset?.key, siteType]
   );
   const bindingTargets = useMemo(
     () =>
@@ -422,13 +552,20 @@ export function SiteBuilderConsole({
     ) {
       return;
     }
+    const publishingApprovedRelease =
+      siteType === 'distributor' &&
+      site.publicationStatus === 'approved';
     setPublicationAction('validating');
     const notificationId = toast.loading(
       siteType === 'agency'
         ? 'Checking the site before publication…'
-        : 'Checking the site before review submission…'
+        : publishingApprovedRelease
+          ? 'Preparing the approved release…'
+          : 'Checking the site before review submission…'
     );
-    const validation = await validate('publication');
+    const validation = publishingApprovedRelease
+      ? { valid: true, issues: [] }
+      : await validate('publication');
     if (!validation?.valid) {
       const count = validation?.issues.length ?? 0;
       toast.error(
@@ -449,23 +586,27 @@ export function SiteBuilderConsole({
     }
     setPublicationAction('submitting');
     toast.loading(
-      siteType === 'agency'
-        ? 'Publishing the exact saved revision…'
+      publishingApprovedRelease
+        ? 'Publishing the Agency-approved snapshot…'
+        : siteType === 'agency'
+          ? 'Publishing the exact saved revision…'
         : 'Submitting the exact saved revision for Agency review…',
       { id: notificationId }
     );
     const idempotencyKey = crypto.randomUUID();
     const endpoint =
-      siteType === 'agency'
+      siteType === 'agency' || publishingApprovedRelease
         ? `/api/v1/sites/${site.id}/publish`
         : `/api/v1/sites/${site.id}/moderation-submissions`;
     const body =
-      siteType === 'agency'
+      siteType === 'agency' || publishingApprovedRelease
         ? {
             organizationId,
             siteType,
             expectedDraftRevision: site.draft.revision,
-            reason: 'Published from the site builder',
+            reason: publishingApprovedRelease
+              ? 'Published by the Distributor after Agency approval'
+              : 'Published from the site builder',
           }
         : {
             organizationId,
@@ -484,24 +625,26 @@ export function SiteBuilderConsole({
         })
       );
       setMessage(
-        siteType === 'agency'
+        siteType === 'agency' || publishingApprovedRelease
           ? 'Site published'
           : 'Submitted to your Agency for review'
       );
       toast.success(
-        siteType === 'agency'
+        siteType === 'agency' || publishingApprovedRelease
           ? 'Site published'
           : 'Site submitted to your Agency for review',
         {
           id: notificationId,
-          description: `Revision ${site.draft.revision} is now ${
-            siteType === 'agency' ? 'public' : 'locked for review'
-          }.`,
+          description: publishingApprovedRelease
+            ? 'The approved snapshot is public. Any newer draft edits remain pending.'
+            : `Revision ${site.draft.revision} is now ${
+                siteType === 'agency' ? 'public' : 'locked for review'
+              }.`,
         }
       );
       await initialize();
     } catch (error) {
-      if (await reviewSubmissionExists()) {
+      if (!publishingApprovedRelease && await reviewSubmissionExists()) {
         const detail = `Revision ${site.draft.revision} is safely pending Agency review. The submission was confirmed after its response was interrupted.`;
         setMessage(detail);
         toast.success('Site submitted to your Agency for review', {
@@ -515,7 +658,7 @@ export function SiteBuilderConsole({
         error instanceof Error ? error.message : 'Publication failed';
       setMessage(detail);
       toast.error(
-        siteType === 'agency'
+        siteType === 'agency' || publishingApprovedRelease
           ? 'Publication failed'
           : 'Review submission failed',
         { id: notificationId, description: detail }
@@ -536,7 +679,7 @@ export function SiteBuilderConsole({
       return;
     }
     previewWindow.opener = null;
-    previewWindow.document.title = 'Preparing site preview…';
+    renderPreviewWindowStatus(previewWindow, 'loading');
     setMessage('Creating exact-revision preview…');
     try {
       const grant = (await responseJson(
@@ -549,27 +692,20 @@ export function SiteBuilderConsole({
             expectedDraftRevision: site.draft.revision,
             lifetimeMinutes: 30,
           }),
+          cache: 'no-store',
+          credentials: 'same-origin',
         })
       )) as PreviewGrant;
-      const resolved = (await responseJson(
-        await fetch(
-          `/api/v1/sites/${site.id}/preview-grants/${grant.id}?organizationId=${organizationId}&siteType=${siteType}`,
-          {
-            headers: { 'preview-token': grant.token },
-            cache: 'no-store',
-          }
-        )
-      )) as PreviewResolution;
-      previewWindow.location.replace(
-        `/sites/preview/${site.id}/${grant.id}`
-      );
-      const detail = `Exact revision ${resolved.grant.draftRevision} opened in a new tab.`;
+      previewWindow.location.replace(grant.previewUrl);
+      const detail = `Exact revision ${grant.draftRevision} opened in a new tab.`;
       setMessage(detail);
       toast.success('Preview opened', { description: detail });
     } catch (error) {
-      previewWindow.close();
       const detail =
         error instanceof Error ? error.message : 'Preview could not be created';
+      if (!previewWindow.closed) {
+        renderPreviewWindowStatus(previewWindow, 'error', detail);
+      }
       setMessage(detail);
       toast.error('Preview could not be opened', { description: detail });
     }
@@ -688,6 +824,7 @@ export function SiteBuilderConsole({
           onValidate={() => void validate('publication')}
           organizationId={organizationId}
           publicationAction={publicationAction}
+          programPresentation={programPresentation}
           selectedPageId={activePage?.id ?? ''}
           selectedSectionId={selectedSectionId}
           site={site}
@@ -783,11 +920,21 @@ export function SiteBuilderConsole({
             </Button>
           ) : null}
           <Button
-            disabled={!capabilities.publish || state !== 'saved'}
+            disabled={
+              !capabilities.publish ||
+              state !== 'saved' ||
+              site.publicationStatus === 'in_review'
+            }
             onClick={() => void publish()}
           >
             <Send className="size-4" />
-            {siteType === 'agency' ? 'Publish' : 'Submit for review'}
+            {siteType === 'agency'
+              ? 'Publish'
+              : site.publicationStatus === 'approved'
+                ? 'Publish approved'
+                : site.publicationStatus === 'in_review'
+                  ? 'In review'
+                  : 'Submit for review'}
           </Button>
           {siteType === 'distributor' &&
           site.publicationStatus === 'in_review' ? (
@@ -2029,6 +2176,7 @@ export function SiteBuilderConsole({
               organizationId={organizationId}
               siteType={siteType}
               draftRevision={site.draft.revision}
+              initialItems={initialVersions}
               onChanged={initialize}
             />
           ) : null}

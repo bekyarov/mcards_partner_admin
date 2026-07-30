@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { LogOut, UserRound } from "lucide-react";
 import { useWorkspace } from "@/components/auth/workspace-provider";
 import { signOut, useSession } from "@/lib/auth-client";
@@ -10,11 +11,13 @@ import type { Role } from "@/lib/network-builder/types";
 
 export function AccountMenu({ portal, role, compact = false }: { portal: Portal | "cardholder"; role: Role; compact?: boolean }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { data } = useSession();
   const workspaceContext = useWorkspace();
 
   const handleSignOut = async () => {
     await signOut();
+    queryClient.clear();
     router.replace(portal === "cardholder" ? "/" : portalConfig[portal].entryPath);
     router.refresh();
   };

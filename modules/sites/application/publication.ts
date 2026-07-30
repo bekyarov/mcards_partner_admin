@@ -28,6 +28,7 @@ import {
   compileSiteBundle,
   supportsCompiledBundle,
   type BindingResolution,
+  type CompiledProgramPresentation,
   type PublishedSiteBundle,
 } from '../domain/compiler';
 import { requirePublishableSiteDocument } from '../domain/publication-validation';
@@ -44,6 +45,7 @@ import {
   siteContentEntries,
   siteContentEntryVersions,
   siteDrafts,
+  siteModerationSubmissions,
   sitePublishingPolicies,
   siteReferenceUsages,
   sites,
@@ -58,6 +60,7 @@ import {
   sitePermissionFor,
 } from './sites';
 import { ensureDefaultSitePlatformRoute } from './default-route';
+import { enqueueSiteThumbnailCapture } from './thumbnails';
 
 const idempotencyWindowMs = 24 * 60 * 60 * 1_000;
 
@@ -74,6 +77,14 @@ export type PublicBindingResolver = {
       binding: DataBinding;
     }
   ): Promise<BindingResolution>;
+  resolveProgramPresentation?(
+    transaction: DatabaseTransaction,
+    input: {
+      ownerOrganizationId: string;
+      siteId: string;
+      siteType: SiteType;
+    }
+  ): Promise<CompiledProgramPresentation | undefined>;
 };
 
 export type PublishSiteResult = {
@@ -341,11 +352,25 @@ export async function resolvePublicationDependencies(
     }
   }
 
+  const programPresentation =
+    input.siteType === 'distributor' &&
+    input.bindingResolver?.resolveProgramPresentation
+      ? await input.bindingResolver.resolveProgramPresentation(transaction, {
+          ownerOrganizationId: input.ownerOrganizationId,
+          siteId: input.siteId,
+          siteType: input.siteType,
+        })
+      : undefined;
   const resolvedDocument = replaceLibraryValues(
     input.document,
     contentValues
   ) as SiteDocument;
-  return { references, resolvedDocument, bindingResolutions };
+  return {
+    references,
+    resolvedDocument,
+    bindingResolutions,
+    programPresentation,
+  };
 }
 
 export async function currentSitePublishingPolicy(
@@ -550,30 +575,6 @@ export async function publishSiteDraft(
         input.ownerOrganizationId,
         now
       );
-      if (policy.mode !== 'direct') {
-        throw new SiteInvariantError(
-          'This site requires Agency approval before publication',
-          'site_moderation_required'
-        );
-      }
-
-      const document = requirePublishableSiteDocument(
-        input.siteType,
-        draft.document
-      );
-      await ensureDefaultSitePlatformRoute(transaction, {
-        siteId: site.id,
-        ownerOrganizationId: site.ownerOrganizationId,
-        userId: input.userId,
-        now,
-      });
-      const resolved = await resolvePublicationDependencies(transaction, {
-        siteId: site.id,
-        ownerOrganizationId: site.ownerOrganizationId,
-        siteType: site.siteType,
-        document,
-        bindingResolver: input.bindingResolver,
-      });
       const latestRows = await transaction
         .select({ versionNumber: siteVersions.versionNumber })
         .from(siteVersions)
@@ -581,24 +582,104 @@ export async function publishSiteDraft(
         .orderBy(desc(siteVersions.versionNumber))
         .limit(1);
       const versionNumber = (latestRows[0]?.versionNumber ?? 0) + 1;
-      const versionId = crypto.randomUUID();
-      const bundle = await compileSiteBundle({
+      let versionId: string;
+      let bundle: PublishedSiteBundle;
+      let references: ExtractedSiteReference[];
+      let moderationSubmissionId: string | undefined;
+
+      if (policy.mode === 'direct') {
+        const document = requirePublishableSiteDocument(
+          input.siteType,
+          draft.document
+        );
+        const resolved = await resolvePublicationDependencies(transaction, {
+          siteId: site.id,
+          ownerOrganizationId: site.ownerOrganizationId,
+          siteType: site.siteType,
+          document,
+          bindingResolver: input.bindingResolver,
+        });
+        versionId = crypto.randomUUID();
+        bundle = await compileSiteBundle({
+          siteId: site.id,
+          ownerOrganizationId: site.ownerOrganizationId,
+          siteType: site.siteType,
+          versionId,
+          versionNumber,
+          compiledAt: now.toISOString(),
+          document: resolved.resolvedDocument,
+          preset:
+            site.presetKey && site.presetVersion
+              ? { key: site.presetKey, version: site.presetVersion }
+              : undefined,
+          sourceDraftId: draft.id,
+          sourceDraftRevision: draft.revision,
+          moderationPolicyVersionId: policy.id,
+          bindingResolutions: resolved.bindingResolutions,
+          programPresentation: resolved.programPresentation,
+        });
+        references = resolved.references;
+      } else {
+        if (
+          input.siteType !== 'distributor' ||
+          site.publicationStatus !== 'approved'
+        ) {
+          throw new SiteInvariantError(
+            'This site requires Agency approval before publication',
+            'site_moderation_required'
+          );
+        }
+        const approvedRows = await transaction
+          .select()
+          .from(siteModerationSubmissions)
+          .where(
+            and(
+              eq(siteModerationSubmissions.siteId, site.id),
+              eq(siteModerationSubmissions.status, 'approved')
+            )
+          )
+          .orderBy(desc(siteModerationSubmissions.decidedAt))
+          .limit(10)
+          .for('update');
+        const approved = approvedRows.find(
+          (candidate) =>
+            candidate.approvedBundle &&
+            supportsCompiledBundle(candidate.approvedBundle)
+        );
+        if (
+          !approved?.approvedBundle ||
+          !supportsCompiledBundle(approved.approvedBundle) ||
+          approved.policyId !== policy.id ||
+          approved.approvedBundle.siteId !== site.id ||
+          approved.approvedBundle.ownerOrganizationId !==
+            site.ownerOrganizationId ||
+          approved.approvedBundle.siteType !== 'distributor' ||
+          approved.approvedBundle.versionNumber !== versionNumber
+        ) {
+          throw new SiteInvariantError(
+            'The approved site release is unavailable or stale',
+            'site_approved_release_unavailable'
+          );
+        }
+        bundle = approved.approvedBundle;
+        versionId = bundle.versionId;
+        moderationSubmissionId = approved.id;
+        references = extractSiteReferences(
+          requirePublishableSiteDocument('distributor', approved.snapshot)
+        );
+      }
+
+      await ensureDefaultSitePlatformRoute(transaction, {
         siteId: site.id,
         ownerOrganizationId: site.ownerOrganizationId,
-        siteType: site.siteType,
-        versionId,
-        versionNumber,
-        compiledAt: now.toISOString(),
-        document: resolved.resolvedDocument,
-        preset:
-          site.presetKey && site.presetVersion
-            ? { key: site.presetKey, version: site.presetVersion }
-            : undefined,
-        sourceDraftId: draft.id,
-        sourceDraftRevision: draft.revision,
-        moderationPolicyVersionId: policy.id,
-        bindingResolutions: resolved.bindingResolutions,
+        userId: input.userId,
+        now,
       });
+      const nextPublicationStatus =
+        moderationSubmissionId &&
+        draft.revision !== bundle.provenance.sourceDraftRevision
+          ? 'changes_pending'
+          : 'published';
 
       if (site.publishedVersionId) {
         const current = await loadVersion(
@@ -608,8 +689,23 @@ export async function publishSiteDraft(
         );
         if (
           current.contentHash === bundle.contentHash &&
-          current.sourceDraftRevision === draft.revision
+          current.sourceDraftRevision ===
+            bundle.provenance.sourceDraftRevision
         ) {
+          await transaction
+            .update(sites)
+            .set({
+              status: 'active',
+              publicationStatus: nextPublicationStatus,
+              updatedAt: now,
+              updatedByUserId: input.userId,
+            })
+            .where(eq(sites.id, site.id));
+          await enqueueSiteThumbnailCapture(transaction, {
+            siteId: site.id,
+            versionId: current.id,
+            ownerOrganizationId: site.ownerOrganizationId,
+          });
           await completeIdempotencyKey(transaction, {
             id: claim.id,
             state: 'completed',
@@ -633,8 +729,8 @@ export async function publishSiteDraft(
           id: versionId,
           siteId: site.id,
           versionNumber,
-          sourceDraftId: draft.id,
-          sourceDraftRevision: draft.revision,
+          sourceDraftId: bundle.provenance.sourceDraftId,
+          sourceDraftRevision: bundle.provenance.sourceDraftRevision,
           schemaVersion: bundle.schemaVersion,
           contentHash: bundle.contentHash,
           bundle,
@@ -644,9 +740,9 @@ export async function publishSiteDraft(
           publishedAt: now,
         })
         .returning();
-      if (resolved.references.length > 0) {
+      if (references.length > 0) {
         await transaction.insert(siteReferenceUsages).values(
-          resolved.references.map((reference) =>
+          references.map((reference) =>
             publicationReferenceValues(site.id, versionId, reference)
           )
         );
@@ -655,13 +751,18 @@ export async function publishSiteDraft(
         .update(sites)
         .set({
           status: 'active',
-          publicationStatus: 'published',
+          publicationStatus: nextPublicationStatus,
           publishedVersionId: versionId,
           updatedAt: now,
           updatedByUserId: input.userId,
         })
         .where(eq(sites.id, site.id));
       await enqueuePublicationInvalidation(transaction, {
+        siteId: site.id,
+        versionId,
+        ownerOrganizationId: site.ownerOrganizationId,
+      });
+      await enqueueSiteThumbnailCapture(transaction, {
         siteId: site.id,
         versionId,
         ownerOrganizationId: site.ownerOrganizationId,
@@ -679,9 +780,12 @@ export async function publishSiteDraft(
         },
         afterMetadata: {
           versionNumber,
-          sourceDraftRevision: draft.revision,
+          sourceDraftRevision: bundle.provenance.sourceDraftRevision,
           contentHash: bundle.contentHash,
           policyId: policy.id,
+          ...(moderationSubmissionId
+            ? { moderationSubmissionId }
+            : {}),
         },
       });
       await completeIdempotencyKey(transaction, {
@@ -957,6 +1061,7 @@ export async function rollbackSiteVersion(
         moderationPolicyVersionId: policy.id,
         rollbackOfVersionId: target.id,
         bindingResolutions: resolved.bindingResolutions,
+        programPresentation: target.bundle.programPresentation,
       });
       const draftContentHash = await canonicalSha256(document);
       await transaction
@@ -1015,6 +1120,11 @@ export async function rollbackSiteVersion(
         })
         .where(eq(sites.id, site.id));
       await enqueuePublicationInvalidation(transaction, {
+        siteId: site.id,
+        versionId,
+        ownerOrganizationId: site.ownerOrganizationId,
+      });
+      await enqueueSiteThumbnailCapture(transaction, {
         siteId: site.id,
         versionId,
         ownerOrganizationId: site.ownerOrganizationId,

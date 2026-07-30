@@ -1,15 +1,55 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { Activity, Building2, Clock, Globe2, Plus } from 'lucide-react';
-import { AdminFrame, AdminSection } from '@/components/admin/admin-frame';
+import { AdminSection } from '@/components/admin/admin-frame';
+import {
+  AdminContentLoading,
+  PartnerAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
+import { PermissionGate } from '@/components/auth/workspace-provider';
 import { Button } from '@/components/ui/button';
 import { MetricTile } from '@/components/shared/metric-tile';
-import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
 import { routes } from '@/lib/network-builder/routes';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
 import { loadPartnerOrganizationManagement } from '@/modules/organizations';
 
-export default async function PartnerAdminPage() {
+export default function PartnerAdminPage() {
+  return (
+    <PartnerAdminPageFrame
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <PermissionGate permission="partner.sites.read">
+            <Button asChild variant="outline">
+              <Link href={routes.networkLandingEditor}>
+                <Globe2 className="size-4" />
+                Open site builder
+              </Link>
+            </Button>
+          </PermissionGate>
+          <PermissionGate permission="partner.distributors.provision">
+            <Button asChild>
+              <Link href={routes.newDistributor}>
+                <Plus className="size-4" />
+                New Distributor
+              </Link>
+            </Button>
+          </PermissionGate>
+        </div>
+      }
+      description="Live organization and governance status for this Agency workspace."
+      title="Dashboard"
+    >
+      <Suspense
+        fallback={<AdminContentLoading label="Loading Agency metrics…" variant="cards" />}
+      >
+        <PartnerDashboardContent />
+      </Suspense>
+    </PartnerAdminPageFrame>
+  );
+}
+
+async function PartnerDashboardContent() {
   const { session, selectedWorkspace } =
     await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
@@ -22,39 +62,8 @@ export default async function PartnerAdminPage() {
   const suspended = model.distributors.filter(
     ({ status }) => status === 'suspended'
   );
-  const canReadSites = selectedWorkspace.permissionKeys.includes(
-    'partner.sites.read'
-  );
   return (
-    <AdminFrame
-      actions={
-        canReadSites || model.permissions.canProvision ? (
-          <div className="flex flex-wrap gap-2">
-            {canReadSites ? (
-              <Button asChild variant="outline">
-                <Link href={routes.networkLandingEditor}>
-                  <Globe2 className="size-4" />
-                  Open site builder
-                </Link>
-              </Button>
-            ) : null}
-            {model.permissions.canProvision ? (
-              <Button asChild>
-                <Link href={routes.newDistributor}>
-                  <Plus className="size-4" />
-                  New Distributor
-                </Link>
-              </Button>
-            ) : null}
-          </div>
-        ) : null
-      }
-      description="Live organization and governance status for this Agency workspace."
-      navItems={partnerAdminNav()}
-      role="partner_admin"
-      scope={model.partner.name}
-      title="Dashboard"
-    >
+    <>
       <section className="grid gap-3 md:grid-cols-3">
         <MetricTile
           detail="Current governance relationships"
@@ -119,6 +128,6 @@ export default async function PartnerAdminPage() {
           ) : null}
         </div>
       </AdminSection>
-    </AdminFrame>
+    </>
   );
 }

@@ -1,5 +1,11 @@
+import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Database, DatabaseTransaction } from '@/lib/db';
 import { withAuthorizedRequest } from '@/modules/identity-access/application/request-context';
+import {
+  distributorProfiles,
+  organizationRelationships,
+  organizations,
+} from '@/modules/organizations/infrastructure/db/schema';
 import {
   assertCardholderBelongsToMappedPrograms,
   projectCardholder,
@@ -22,6 +28,12 @@ function programs(mapped: Mapped) {
   if (!ids.length) throw new Error('mapped_distributor_card_required');
   if (ids.length > 20) throw new Error('mapped_program_limit_exceeded');
   return ids.map((id) => id.toLowerCase());
+}
+
+function distributor(mapped: Mapped) {
+  const id = mapped.resources.get('distributor')?.[0];
+  if (!id) throw new Error('mapped_distributor_required');
+  return id.toLowerCase();
 }
 
 function boundedPage(page = 1, perPage = 40) {
@@ -88,6 +100,109 @@ function transactionProgramId(value: Record<string, unknown>) {
   return typeof id === 'string' ? id.toLowerCase() : null;
 }
 
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function firstText(
+  value: Record<string, unknown> | null,
+  keys: readonly string[]
+) {
+  if (!value) return null;
+  for (const key of keys) {
+    const candidate = value[key];
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return null;
+}
+
+function transactionPresentation(value: Record<string, unknown>) {
+  const card = record(value.cardholder_card);
+  const cardholder =
+    record(value.cardholder) ??
+    record(card?.cardholder) ??
+    record(card?.cardholder_profile);
+  const location = record(value.location);
+  const merchant = record(value.merchant);
+  const firstName = firstText(cardholder, ['first_name', 'firstName']);
+  const lastName = firstText(cardholder, ['last_name', 'lastName']);
+  const composedName = [firstName, lastName].filter(Boolean).join(' ');
+  const merchantName =
+    firstText(merchant, [
+      'merchant_trade_name',
+      'merchant_name',
+      'name',
+    ]) ?? firstText(location, ['name', 'merchant_name']);
+  const title =
+    firstText(value, [
+      'transaction_title',
+      'title',
+      'description',
+      'display_description',
+    ]) ??
+    merchantName ??
+    'Card transaction';
+  const providerType =
+    firstText(value, ['transaction_type', 'type', 'operation', 'direction']);
+  const category = providerType
+    ? transactionCategory(providerType)
+    : merchant || location
+      ? ('Purchase' as const)
+      : ('Adjustment' as const);
+
+  return {
+    title,
+    category,
+    merchantName,
+    cardholder: {
+      id:
+        firstText(cardholder, ['cardholder_uuid', 'uuid', 'id']) ??
+        firstText(card, ['cardholder_uuid', 'cardholder_card_uuid']),
+      name:
+        firstText(cardholder, [
+          'display_name',
+          'full_name',
+          'name',
+        ]) ??
+        (composedName || null),
+      email: firstText(cardholder, ['email', 'email_address']),
+    },
+  };
+}
+
+function transactionCategory(value: string) {
+  const normalized = value.toLowerCase();
+  if (
+    normalized.includes('redemption') ||
+    normalized.includes('redeem') ||
+    normalized.includes('perk') ||
+    normalized.includes('gift') ||
+    normalized.includes('debit')
+  ) {
+    return 'Redemption' as const;
+  }
+  if (
+    normalized.includes('purchase') ||
+    normalized.includes('payment') ||
+    normalized.includes('spend')
+  ) {
+    return 'Purchase' as const;
+  }
+  if (
+    normalized.includes('earn') ||
+    normalized.includes('reward') ||
+    normalized.includes('credit') ||
+    normalized.includes('cashback')
+  ) {
+    return 'Earn' as const;
+  }
+  return 'Adjustment' as const;
+}
+
 async function activeMapping(
   transaction: DatabaseTransaction,
   input: {
@@ -128,9 +243,12 @@ export async function searchMappedActivityTransactions(
       const mapped = await activeMapping(transaction, {
         distributorOrganizationId: input.distributorOrganizationId,
         operationKey: activityOperations.transactions.key,
+        resources: ['distributor', 'distributor_card'],
       });
+      const distributorId = distributor(mapped);
       const { page, perPage } = boundedPage(input.page, input.perPage);
-      const window = boundedActivityWindow(input);
+      const window =
+        input.from || input.to ? boundedActivityWindow(input) : null;
       const port = createMCardsProviderPorts().distributors;
       const byProgram = await Promise.all(
         programs(mapped).map(async (programId) => {
@@ -139,21 +257,24 @@ export async function searchMappedActivityTransactions(
               connection: mapped.connection,
               correlationId: input.requestId,
               query: {
+                distributor_uuid: distributorId,
                 distributor_card_uuid: programId,
                 page,
                 per_page: perPage,
-                from: window.from,
-                to: window.to,
-                sort: 'occurred_at_desc',
+                from: window?.from,
+                to: window?.to,
+                sort: '-created_at',
               },
             }),
             port.read(activityOperations.transactionsSummary, {
               connection: mapped.connection,
               correlationId: input.requestId,
               query: {
+                distributor_uuid: distributorId,
                 distributor_card_uuid: programId,
-                from: window.from,
-                to: window.to,
+                from: window?.from,
+                to: window?.to,
+                period: window ? undefined : 'all',
               },
             }),
           ]);
@@ -203,13 +324,19 @@ export async function searchMappedActivityTransactions(
       return {
         source: 'mCards' as const,
         scope: 'mapped_programs' as const,
-        window,
+        window: window ?? {
+          from: null,
+          to: null,
+          period: 'all' as const,
+        },
         coverage: {
           page,
           perPage,
           complete: false,
           explanation:
-            'Each mapped program is queried independently with a bounded provider page.',
+            window
+              ? 'Each mapped program is queried independently with a bounded provider page and date window.'
+              : 'Each mapped program is queried independently with a bounded provider page across all available history.',
         },
         programs: byProgram.map(({ programId, list, summary }) => ({
           programId,
@@ -219,6 +346,7 @@ export async function searchMappedActivityTransactions(
             currency: item.currency ?? null,
             occurredAt: new Date(item.occurred_at).toISOString(),
             status: item.status ?? 'unknown',
+            ...transactionPresentation(item),
           })),
           pagination: list.data.pagination,
           sourceFacts: {
@@ -236,6 +364,267 @@ export async function searchMappedActivityTransactions(
       };
     }
   );
+}
+
+export async function searchAgencyActivityTransactions(
+  database: Database,
+  input: {
+    userId: string;
+    partnerOrganizationId: string;
+    requestId: string;
+    page?: number;
+    perPage?: number;
+  }
+) {
+  const { page, perPage } = boundedPage(
+    input.page,
+    input.perPage ?? 100
+  );
+  const { distributors, reads } = await withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.partnerOrganizationId,
+      permissionKey: 'partner.analytics.read',
+      requestId: input.requestId,
+    },
+    async ({ transaction }) => {
+      const governedDistributors = await transaction
+        .select({
+          id: organizations.id,
+          name: organizations.name,
+          brandColor: distributorProfiles.brandColor,
+        })
+        .from(organizationRelationships)
+        .innerJoin(
+          organizations,
+          eq(organizations.id, organizationRelationships.childOrganizationId)
+        )
+        .leftJoin(
+          distributorProfiles,
+          eq(distributorProfiles.organizationId, organizations.id)
+        )
+        .where(
+          and(
+            eq(organizationRelationships.type, 'governs'),
+            eq(organizationRelationships.status, 'active'),
+            eq(
+              organizationRelationships.parentOrganizationId,
+              input.partnerOrganizationId
+            ),
+            eq(organizations.type, 'distributor'),
+            eq(organizations.status, 'active'),
+            lte(organizationRelationships.validFrom, sql`current_timestamp`),
+            or(
+              isNull(organizationRelationships.validUntil),
+              gt(
+                organizationRelationships.validUntil,
+                sql`current_timestamp`
+              )
+            )
+          )
+        )
+        .orderBy(organizations.name);
+      const port = createMCardsProviderPorts().distributors;
+      const providerReads = await Promise.allSettled(
+        governedDistributors.map(async (distributorOrganization) => {
+          const mapped = await activeMapping(transaction, {
+            distributorOrganizationId: distributorOrganization.id,
+            operationKey: activityOperations.transactions.key,
+            resources: ['distributor', 'distributor_card'],
+          });
+          const distributorId = distributor(mapped);
+          const correlationId = `${input.requestId}:${distributorOrganization.id}`;
+          const byProgram = await Promise.all(
+            programs(mapped).map(async (programId) => {
+              const [list, summary] = await Promise.all([
+                port.read(activityOperations.transactions, {
+                  connection: mapped.connection,
+                  correlationId,
+                  query: {
+                    distributor_uuid: distributorId,
+                    distributor_card_uuid: programId,
+                    page,
+                    per_page: perPage,
+                    sort: '-created_at',
+                  },
+                }),
+                port.read(activityOperations.transactionsSummary, {
+                  connection: mapped.connection,
+                  correlationId,
+                  query: {
+                    distributor_uuid: distributorId,
+                    distributor_card_uuid: programId,
+                    period: 'all',
+                  },
+                }),
+              ]);
+              if (
+                list.data.transactions.some((item) => {
+                  const nestedProgram = transactionProgramId(item);
+                  return nestedProgram !== null && nestedProgram !== programId;
+                })
+              ) {
+                throw new Error('provider_child_mapping_mismatch');
+              }
+              return {
+                programId,
+                items: list.data.transactions.map((item) => ({
+                  id: item.transaction_uuid.toLowerCase(),
+                  amount: normalizeDecimalString(item.amount),
+                  currency: item.currency ?? null,
+                  occurredAt: new Date(item.occurred_at).toISOString(),
+                  status: item.status ?? 'unknown',
+                  ...transactionPresentation(item),
+                })),
+                pagination: list.data.pagination,
+                sourceFacts: {
+                  totalAmount: normalizeDecimalString(
+                    summary.data.summary.total_amount
+                  ),
+                  currency: summary.data.summary.currency,
+                  transactionCount:
+                    summary.data.summary.transaction_count,
+                  distinctCardholderCount:
+                    summary.data.summary.distinct_cardholder_count,
+                },
+              };
+            })
+          );
+          return { programs: byProgram };
+        })
+      );
+      return {
+        distributors: governedDistributors,
+        reads: providerReads,
+      };
+    }
+  );
+
+  const available = reads.flatMap((result, index) =>
+    result.status === 'fulfilled'
+      ? [
+          {
+            distributor: distributors[index]!,
+            result: result.value,
+          },
+        ]
+      : []
+  );
+  const unavailableIds = new Set(
+    reads.flatMap((result, index) =>
+      result.status === 'rejected' ? [distributors[index]!.id] : []
+    )
+  );
+  const items = available
+    .flatMap(({ distributor: distributorOrganization, result }) =>
+      result.programs.flatMap((program) =>
+        program.items.map((item) => ({
+          ...item,
+          distributorOrganizationId: distributorOrganization.id,
+          distributorName: distributorOrganization.name,
+          distributorBrandColor:
+            distributorOrganization.brandColor ?? '#173f6b',
+          programId: program.programId,
+        }))
+      )
+    )
+    .sort(
+      (left, right) =>
+        new Date(right.occurredAt).valueOf() -
+        new Date(left.occurredAt).valueOf()
+    );
+  const sourceFacts = available.flatMap(({ result }) =>
+    result.programs.map(({ sourceFacts }) => sourceFacts)
+  );
+  const transactionCount = sourceFacts.reduce(
+    (sum, facts) => sum + facts.transactionCount,
+    0
+  );
+  const amountCurrencies = [
+    ...new Set(sourceFacts.map(({ currency }) => currency)),
+  ];
+  const providerTotalCount = available.reduce(
+    (sum, { result }) =>
+      sum +
+      result.programs.reduce(
+        (programSum, program) =>
+          programSum +
+          (program.pagination.total_count ?? program.items.length),
+        0
+      ),
+    0
+  );
+
+  return {
+    source: 'mCards' as const,
+    scope: 'governed_distributors' as const,
+    distributors: distributors.map((distributorOrganization) => ({
+      ...distributorOrganization,
+      brandColor: distributorOrganization.brandColor ?? '#173f6b',
+      available: !unavailableIds.has(distributorOrganization.id),
+    })),
+    items,
+    totals: {
+      transactionCount,
+      providerRecordCount: providerTotalCount,
+      distinctCardholderCount: sourceFacts.reduce(
+        (sum, facts) => sum + facts.distinctCardholderCount,
+        0
+      ),
+      activeDistributorCount: available.filter(({ result }) =>
+        result.programs.some(
+          ({ sourceFacts: facts }) => facts.transactionCount > 0
+        )
+      ).length,
+      amounts: amountCurrencies.map((currency) => ({
+        currency,
+        value: sumDecimalStrings(
+          sourceFacts
+            .filter((facts) => facts.currency === currency)
+            .map(({ totalAmount }) => totalAmount)
+        ),
+      })),
+    },
+    coverage: {
+      page,
+      perPage,
+      complete:
+        unavailableIds.size === 0 && providerTotalCount === items.length,
+      availableDistributorCount: available.length,
+      unavailableDistributorCount: unavailableIds.size,
+      statement:
+        unavailableIds.size > 0
+          ? `Live mCards data loaded for ${available.length} of ${distributors.length} governed distributors.`
+          : `Live mCards data loaded for all ${distributors.length} governed distributors.`,
+    },
+  };
+}
+
+function sumDecimalStrings(values: readonly string[]) {
+  const parsed = values.map((value) => {
+    if (!/^-?\d+(?:\.\d+)?$/.test(value)) {
+      throw new Error('invalid_activity_decimal');
+    }
+    const negative = value.startsWith('-');
+    const [integer, fraction = ''] = value.replace(/^-/, '').split('.');
+    return { negative, integer, fraction };
+  });
+  const scale = Math.max(0, ...parsed.map(({ fraction }) => fraction.length));
+  const total = parsed.reduce((sum, value) => {
+    const units = BigInt(
+      `${value.integer}${value.fraction.padEnd(scale, '0')}`
+    );
+    return sum + (value.negative ? -units : units);
+  }, BigInt(0));
+  const negative = total < BigInt(0);
+  const digits = (negative ? -total : total)
+    .toString()
+    .padStart(scale + 1, '0');
+  if (!scale) return `${negative ? '-' : ''}${digits}`;
+  const integer = digits.slice(0, -scale);
+  const fraction = digits.slice(-scale).replace(/0+$/, '');
+  return `${negative ? '-' : ''}${integer}${fraction ? `.${fraction}` : ''}`;
 }
 
 export async function loadMappedMerchantReferences(

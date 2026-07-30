@@ -282,7 +282,7 @@ describe.sequential('PostgreSQL migrations', () => {
       {
         organization_id: 'd8000000-0000-4000-8000-000000000001',
         vertical_key: 'sports_team',
-        vertical_version_id: '40000000-0000-4000-8000-000000000009',
+        vertical_version_id: '41000000-0000-4000-8000-000000000009',
         legacy_vertical_label: null,
       },
       {

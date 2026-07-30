@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type {
   Database,
   DatabaseTransaction,
@@ -9,7 +9,14 @@ import {
 } from '@/modules/governance-audit';
 import { withAuthorizedRequest } from '@/modules/identity-access/application/request-context';
 import type { RequestContext } from '@/modules/identity-access/domain/authorization';
+import { parseVerticalDefinition } from '@/modules/organizations/domain/vertical';
+import {
+  distributorProfiles,
+  verticalVersions,
+} from '@/modules/organizations/infrastructure/db/schema';
 import { canonicalSha256 } from '@/platform/idempotency';
+import { compileSiteBundle } from '../domain/compiler';
+import { materializeComingSoonSite } from '../domain/coming-soon';
 import {
   materializeSitePreset,
   sitePresets,
@@ -28,8 +35,11 @@ import {
   siteDrafts,
   sitePublishingPolicies,
   siteReferenceUsages,
+  routeClaims,
   sites,
+  siteVersions,
 } from '../infrastructure/db/schema';
+import { ensureDefaultSitePlatformRoute } from './default-route';
 import {
   extractSiteReferences,
   type ExtractedSiteReference,
@@ -115,6 +125,43 @@ function presetFor(siteType: SiteType, presetKey?: string): SitePreset {
   return preset;
 }
 
+async function presetForOwner(
+  transaction: DatabaseTransaction,
+  input: {
+    ownerOrganizationId: string;
+    siteType: SiteType;
+    presetKey?: string;
+  }
+) {
+  if (input.siteType !== 'distributor' || input.presetKey) {
+    return presetFor(input.siteType, input.presetKey);
+  }
+  const rows = await transaction
+    .select({
+      schemaVersion: verticalVersions.schemaVersion,
+      definition: verticalVersions.definition,
+    })
+    .from(distributorProfiles)
+    .innerJoin(
+      verticalVersions,
+      eq(verticalVersions.id, distributorProfiles.verticalVersionId)
+    )
+    .where(
+      eq(distributorProfiles.organizationId, input.ownerOrganizationId)
+    )
+    .limit(1);
+  const assigned = rows[0];
+  if (!assigned) return presetFor('distributor');
+  const definition = parseVerticalDefinition(
+    assigned.schemaVersion,
+    assigned.definition
+  );
+  return presetFor(
+    'distributor',
+    definition.recommendations.sitePreset?.key
+  );
+}
+
 function referenceValues(
   siteId: string,
   draftId: string,
@@ -169,6 +216,250 @@ async function replaceDraftReferenceUsages(
   }
 }
 
+async function publishInitialComingSoonSite(
+  transaction: DatabaseTransaction,
+  input: {
+    siteId: string;
+    ownerOrganizationId: string;
+    organizationName: string;
+    siteType: SiteType;
+    preset: SitePreset;
+    draftId: string;
+    draftRevision: number;
+    starterDocument: SiteDocument;
+    userId: string;
+    now: Date;
+  }
+) {
+  const existingVersions = await transaction
+    .select({ id: siteVersions.id })
+    .from(siteVersions)
+    .where(eq(siteVersions.siteId, input.siteId))
+    .limit(1);
+  if (existingVersions[0]) {
+    await transaction
+      .update(sites)
+      .set({
+        status: 'active',
+        publicationStatus: 'published',
+        publishedVersionId: existingVersions[0].id,
+        updatedAt: input.now,
+        updatedByUserId: input.userId,
+      })
+      .where(eq(sites.id, input.siteId));
+    return existingVersions[0].id;
+  }
+
+  const document = materializeComingSoonSite(
+    input.siteType,
+    input.starterDocument,
+    input.organizationName
+  );
+  const versionId = crypto.randomUUID();
+  const bundle = await compileSiteBundle({
+    siteId: input.siteId,
+    ownerOrganizationId: input.ownerOrganizationId,
+    siteType: input.siteType,
+    versionId,
+    versionNumber: 1,
+    compiledAt: input.now.toISOString(),
+    document,
+    preset: {
+      key: input.preset.key,
+      version: input.preset.version,
+    },
+    sourceDraftId: input.draftId,
+    sourceDraftRevision: input.draftRevision,
+  });
+  await transaction.insert(siteVersions).values({
+    id: versionId,
+    siteId: input.siteId,
+    versionNumber: 1,
+    sourceDraftId: input.draftId,
+    sourceDraftRevision: input.draftRevision,
+    schemaVersion: bundle.schemaVersion,
+    contentHash: bundle.contentHash,
+    bundle,
+    publishReason: 'Automatic coming soon page',
+    createdAt: input.now,
+    createdByUserId: input.userId,
+    publishedAt: input.now,
+  });
+  await transaction
+    .update(sites)
+    .set({
+      status: 'active',
+      publicationStatus: 'published',
+      publishedVersionId: versionId,
+      updatedAt: input.now,
+      updatedByUserId: input.userId,
+    })
+    .where(eq(sites.id, input.siteId));
+  return versionId;
+}
+
+/**
+ * Creates the initial durable site inside an existing organization transaction.
+ * Authorization and audit logging stay with the calling application workflow.
+ */
+export async function provisionInitialSite(
+  transaction: DatabaseTransaction,
+  input: {
+    userId: string;
+    ownerOrganizationId: string;
+    organizationName: string;
+    siteType: SiteType;
+    presetKey?: string;
+    signupHandoffUrl?: string;
+    now?: Date;
+  }
+) {
+  const preset = await presetForOwner(transaction, input);
+  const existing = await transaction
+    .select({
+      id: sites.id,
+      presetKey: sites.presetKey,
+    })
+    .from(sites)
+    .where(
+      and(
+        eq(sites.ownerOrganizationId, input.ownerOrganizationId),
+        eq(sites.siteType, input.siteType)
+      )
+    )
+    .limit(1);
+  const now = input.now ?? new Date();
+  if (existing[0]) {
+    if (existing[0].presetKey !== preset.key) {
+      throw new SiteInvariantError(
+        'A site already exists with a different preset',
+        'site_already_exists'
+      );
+    }
+    const defaultRoute = await ensureDefaultSitePlatformRoute(transaction, {
+      siteId: existing[0].id,
+      ownerOrganizationId: input.ownerOrganizationId,
+      userId: input.userId,
+      now,
+    });
+    const current = await loadSiteRecord(transaction, existing[0].id);
+    if (
+      !current.publishedVersionId &&
+      current.status === 'draft'
+    ) {
+      await publishInitialComingSoonSite(transaction, {
+        siteId: current.id,
+        ownerOrganizationId: input.ownerOrganizationId,
+        organizationName: input.organizationName,
+        siteType: input.siteType,
+        preset,
+        draftId: current.draft.id,
+        draftRevision: current.draft.revision,
+        starterDocument: current.draft.document,
+        userId: input.userId,
+        now,
+      });
+    }
+    return {
+      created: false as const,
+      site: await loadSiteRecord(transaction, existing[0].id),
+      metadata: {
+        platformRoute: defaultRoute.path,
+        siteSlug: defaultRoute.slug,
+      },
+    };
+  }
+
+  const document = materializeSitePreset(preset, {
+    organizationName: input.organizationName,
+    signupHandoffUrl: input.signupHandoffUrl,
+  });
+  const contentHash = await canonicalSha256(document);
+  const profile = siteCapabilityProfiles[input.siteType];
+  const createdSites = await transaction
+    .insert(sites)
+    .values({
+      ownerOrganizationId: input.ownerOrganizationId,
+      siteType: input.siteType,
+      capabilityProfileKey: profile.key,
+      capabilityProfileVersion: profile.version,
+      presetKey: preset.key,
+      presetVersion: preset.version,
+      createdAt: now,
+      createdByUserId: input.userId,
+      updatedAt: now,
+      updatedByUserId: input.userId,
+    })
+    .returning({ id: sites.id });
+  const siteId = createdSites[0]!.id;
+  const createdDrafts = await transaction
+    .insert(siteDrafts)
+    .values({
+      siteId,
+      revision: 1,
+      schemaVersion: document.schemaVersion,
+      contentHash,
+      document,
+      createdAt: now,
+      createdByUserId: input.userId,
+      updatedAt: now,
+      updatedByUserId: input.userId,
+    })
+    .returning({ id: siteDrafts.id });
+  const draftId = createdDrafts[0]!.id;
+  const defaultRoute = await ensureDefaultSitePlatformRoute(transaction, {
+    siteId,
+    ownerOrganizationId: input.ownerOrganizationId,
+    userId: input.userId,
+    now,
+  });
+  await transaction.insert(sitePublishingPolicies).values({
+    organizationId: input.ownerOrganizationId,
+    versionNumber: 1,
+    mode: input.siteType === 'agency' ? 'direct' : 'agency_approval',
+    requireApprovalFor:
+      input.siteType === 'agency'
+        ? []
+        : ['all_changes', 'legal', 'forms', 'navigation', 'domains'],
+    createdAt: now,
+    createdByUserId: input.userId,
+  });
+  await replaceDraftReferenceUsages(transaction, {
+    siteId,
+    draftId,
+    document,
+  });
+  const comingSoonVersionId = await publishInitialComingSoonSite(
+    transaction,
+    {
+      siteId,
+      ownerOrganizationId: input.ownerOrganizationId,
+      organizationName: input.organizationName,
+      siteType: input.siteType,
+      preset,
+      draftId,
+      draftRevision: 1,
+      starterDocument: document,
+      userId: input.userId,
+      now,
+    }
+  );
+  return {
+    created: true as const,
+    site: await loadSiteRecord(transaction, siteId),
+    metadata: {
+      siteType: input.siteType,
+      presetKey: preset.key,
+      presetVersion: preset.version,
+      draftRevision: 1,
+      contentHash,
+      platformRoute: defaultRoute.path,
+      siteSlug: defaultRoute.slug,
+      comingSoonVersionId,
+    },
+  };
+}
+
 export async function createSite(
   database: Database,
   input: {
@@ -180,7 +471,6 @@ export async function createSite(
     requestId: string;
   }
 ) {
-  const preset = presetFor(input.siteType, input.presetKey);
   return withAuthorizedRequest(
     database,
     {
@@ -191,100 +481,25 @@ export async function createSite(
     },
     async ({ transaction, context, decision }) => {
       assertSiteContext(context, input.siteType);
-      const existing = await transaction
-        .select({
-          id: sites.id,
-          siteType: sites.siteType,
-          presetKey: sites.presetKey,
-        })
-        .from(sites)
-        .where(
-          and(
-            eq(sites.ownerOrganizationId, input.ownerOrganizationId),
-            eq(sites.siteType, input.siteType)
-          )
-        )
-        .limit(1);
-      if (existing[0]) {
-        if (existing[0].presetKey !== preset.key) {
-          throw new SiteInvariantError(
-            'A site already exists with a different preset',
-            'site_already_exists'
-          );
-        }
-        return loadSiteRecord(transaction, existing[0].id);
-      }
-
-      const document = materializeSitePreset(preset, {
+      const provisioned = await provisionInitialSite(transaction, {
+        userId: input.userId,
+        ownerOrganizationId: input.ownerOrganizationId,
         organizationName: context.selectedOrganization.name,
+        siteType: input.siteType,
+        presetKey: input.presetKey,
         signupHandoffUrl: input.signupHandoffUrl,
       });
-      const contentHash = await canonicalSha256(document);
-      const now = new Date();
-      const profile = siteCapabilityProfiles[input.siteType];
-      const createdSites = await transaction
-        .insert(sites)
-        .values({
-          ownerOrganizationId: input.ownerOrganizationId,
-          siteType: input.siteType,
-          capabilityProfileKey: profile.key,
-          capabilityProfileVersion: profile.version,
-          presetKey: preset.key,
-          presetVersion: preset.version,
-          createdAt: now,
-          createdByUserId: input.userId,
-          updatedAt: now,
-          updatedByUserId: input.userId,
-        })
-        .returning({ id: sites.id });
-      const siteId = createdSites[0]!.id;
-      const createdDrafts = await transaction
-        .insert(siteDrafts)
-        .values({
-          siteId,
-          revision: 1,
-          schemaVersion: document.schemaVersion,
-          contentHash,
-          document,
-          createdAt: now,
-          createdByUserId: input.userId,
-          updatedAt: now,
-          updatedByUserId: input.userId,
-        })
-        .returning({ id: siteDrafts.id });
-      const draftId = createdDrafts[0]!.id;
-      await transaction.insert(sitePublishingPolicies).values({
-        organizationId: input.ownerOrganizationId,
-        versionNumber: 1,
-        mode: input.siteType === 'agency' ? 'direct' : 'agency_approval',
-        requireApprovalFor:
-          input.siteType === 'agency'
-            ? []
-            : ['all_changes', 'legal', 'forms', 'navigation', 'domains'],
-        createdAt: now,
-        createdByUserId: input.userId,
-      });
-      await replaceDraftReferenceUsages(transaction, {
-        siteId,
-        draftId,
-        document,
-      });
+      if (!provisioned.created) return provisioned.site;
       await appendAuditEvent(transaction, {
         ...auditActorFromAuthorization(input.userId, decision),
         selectedOrganizationId: input.ownerOrganizationId,
         targetType: 'site',
-        targetId: siteId,
+        targetId: provisioned.site.id,
         action: 'site.created',
         requestId: input.requestId,
-        afterMetadata: {
-          siteType: input.siteType,
-          presetKey: preset.key,
-          presetVersion: preset.version,
-          draftRevision: 1,
-          contentHash,
-        },
+        afterMetadata: provisioned.metadata,
       });
-      return loadSiteRecord(transaction, siteId);
+      return provisioned.site;
     }
   );
 }
@@ -535,9 +750,19 @@ async function loadSiteRecord(
       draftDocument: siteDrafts.document,
       draftUpdatedAt: siteDrafts.updatedAt,
       draftUpdatedByUserId: siteDrafts.updatedByUserId,
+      platformPath: routeClaims.normalizedPath,
     })
     .from(sites)
     .innerJoin(siteDrafts, eq(siteDrafts.siteId, sites.id))
+    .leftJoin(
+      routeClaims,
+      and(
+        eq(routeClaims.siteId, sites.id),
+        eq(routeClaims.isPrimary, true),
+        eq(routeClaims.claimType, 'primary'),
+        isNull(routeClaims.releasedAt)
+      )
+    )
     .where(eq(sites.id, siteId))
     .limit(1);
   const row = rows[0];
@@ -559,6 +784,8 @@ async function loadSiteRecord(
         ? { key: row.presetKey, version: row.presetVersion }
         : null,
     publishedVersionId: row.publishedVersionId,
+    slug: row.platformPath?.slice('/networks/'.length) ?? null,
+    platformPath: row.platformPath,
     updatedAt: row.updatedAt.toISOString(),
     draft: {
       id: row.draftId,

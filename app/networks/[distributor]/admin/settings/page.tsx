@@ -1,12 +1,16 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { AdminFrame, AdminSection } from '@/components/admin/admin-frame';
+import { AdminSection } from '@/components/admin/admin-frame';
+import {
+  AdminContentLoading,
+  DistributorAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { DistributorTransferHistory } from '@/components/admin/distributor-transfer-history';
 import { OrganizationSettingsForm } from '@/components/admin/organization-settings-form';
 import { VerticalAssignmentForm } from '@/components/admin/vertical-assignment-form';
 import { ConfigurationLifecycleManager } from '@/components/distributor/configuration-lifecycle-manager';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
 import { distributorConfigurationDefaults } from '@/lib/network-builder/configuration-defaults';
 import {
   loadDistributorTransferHistory,
@@ -17,7 +21,26 @@ import {
   loadConfigurationWorkspace,
 } from '@/modules/program-config';
 
-export default async function DistributorSettingsPage({
+export default function DistributorSettingsPage({
+  params,
+}: {
+  params: Promise<{ distributor: string }>;
+}) {
+  return (
+    <DistributorAdminPageFrame
+      description="Manage locally authoritative Distributor identity and operational defaults."
+      title="Settings"
+    >
+      <Suspense
+        fallback={<AdminContentLoading label="Loading settings…" variant="form" />}
+      >
+        <DistributorSettingsContent params={params} />
+      </Suspense>
+    </DistributorAdminPageFrame>
+  );
+}
+
+async function DistributorSettingsContent({
   params,
 }: {
   params: Promise<{ distributor: string }>;
@@ -63,13 +86,7 @@ export default async function DistributorSettingsPage({
     selectedWorkspace.experience
   );
   return (
-    <AdminFrame
-      description="Manage locally authoritative Distributor identity and operational defaults."
-      navItems={distributorAdminNav(organizationId)}
-      role="network_admin"
-      scope={model.name}
-      title="Settings"
-    >
+    <>
       <AdminSection>
         <OrganizationSettingsForm model={model} />
       </AdminSection>
@@ -85,6 +102,6 @@ export default async function DistributorSettingsPage({
       <AdminSection>
         <DistributorTransferHistory model={transferHistory} />
       </AdminSection>
-    </AdminFrame>
+    </>
   );
 }

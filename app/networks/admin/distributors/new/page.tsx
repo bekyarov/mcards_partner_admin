@@ -1,11 +1,27 @@
-import { AdminFrame } from '@/components/admin/admin-frame';
+import { Suspense } from 'react';
+import {
+  AdminContentLoading,
+  PartnerAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { CreateDistributorForm } from '@/components/admin/create-distributor-form';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
 import { listAvailableVerticals } from '@/modules/organizations';
 
-export default async function NewDistributorPage() {
+export default function NewDistributorPage() {
+  return (
+    <PartnerAdminPageFrame
+      description="Create the Distributor, governance relationship, launch record, and initial owner invitation."
+      title="New Distributor"
+    >
+      <Suspense fallback={<AdminContentLoading label="Preparing form…" variant="form" />}>
+        <NewDistributorContent />
+      </Suspense>
+    </PartnerAdminPageFrame>
+  );
+}
+
+async function NewDistributorContent() {
   const { session, selectedWorkspace } =
     await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
@@ -19,13 +35,7 @@ export default async function NewDistributorPage() {
     'partner.distributors.provision'
   );
   return (
-    <AdminFrame
-      description="Create the Distributor, governance relationship, launch record, and initial owner invitation."
-      navItems={partnerAdminNav()}
-      role="partner_admin"
-      scope={selectedWorkspace.name}
-      title="New Distributor"
-    >
+    <>
       {canProvision ? (
         <CreateDistributorForm
           partnerOrganizationId={selectedWorkspace.organizationId}
@@ -40,6 +50,6 @@ export default async function NewDistributorPage() {
           Your role cannot provision Distributor organizations.
         </div>
       )}
-    </AdminFrame>
+    </>
   );
 }

@@ -41,6 +41,21 @@ export type CompiledRendererReference = {
   definitionVersion: number;
 };
 
+export type CompiledProgramPresentation = {
+  brand?: {
+    sourceVersionId: string;
+    document: Record<string, unknown>;
+  };
+  cardProduct?: {
+    sourceVersionId: string;
+    document: Record<string, unknown>;
+  };
+  appComposition?: {
+    sourceVersionId: string;
+    document: Record<string, unknown>;
+  };
+};
+
 export type CompiledPage = SitePage & {
   canonicalPath: string;
   metadata: {
@@ -66,6 +81,7 @@ export type PublishedSiteBundle = {
   navigation: SiteDocument['navigation'];
   footer: SiteDocument['footer'];
   theme: SiteDocument['theme'];
+  programPresentation?: CompiledProgramPresentation;
   contentProvenance: SiteDocument['fieldOwnership'];
   assetManifest: CompiledAssetReference[];
   bindingManifest: CompiledBindingReference[];
@@ -112,6 +128,7 @@ export type CompileSiteBundleInput = {
   moderationSubmissionId?: string;
   moderationDecisionId?: string;
   rollbackOfVersionId?: string;
+  programPresentation?: CompiledProgramPresentation;
   bindingResolutions?: Readonly<
     Record<string, BindingResolution>
   >;
@@ -237,6 +254,9 @@ export async function compileSiteBundle(
     navigation: document.navigation,
     footer: document.footer,
     theme: document.theme,
+    ...(input.programPresentation
+      ? { programPresentation: input.programPresentation }
+      : {}),
     contentProvenance: document.fieldOwnership,
     assetManifest: [...assets.values()].sort((left, right) =>
       left.assetId.localeCompare(right.assetId)

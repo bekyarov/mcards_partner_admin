@@ -1,10 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  adminQueryFreshness,
+  adminQueryKeys,
+  fetchPrivateJson,
+  privateQueryOptions,
+} from '@/lib/client/admin-query';
 
 type Intent = {
   intentId: string;
@@ -17,16 +24,6 @@ type Intent = {
   providerDispatchAvailable: false;
 };
 
-async function json(response: Response) {
-  const body = await response.json().catch(() => null);
-  if (response.ok) return body;
-  const error =
-    body && typeof body === 'object' && 'error' in body
-      ? (body as { error?: { message?: string; code?: string } }).error
-      : null;
-  throw new Error(error?.message ?? error?.code ?? 'Request failed');
-}
-
 export function GatedProgramControls({
   canWrite,
   organizationId,
@@ -36,8 +33,18 @@ export function GatedProgramControls({
   organizationId: string;
   sections?: readonly ('currency_restrictions' | 'round_up')[];
 }) {
-  const [pending, startTransition] = useTransition();
-  const [intents, setIntents] = useState<Intent[]>([]);
+  const queryClient = useQueryClient();
+  const url =
+    `/api/v1/distributors/${organizationId}/configuration/gated-intents`;
+  const query = useQuery(
+    privateQueryOptions<{ intents: Intent[] }>({
+      queryKey: adminQueryKeys.distributorGatedIntents(organizationId),
+      url,
+      staleTime: adminQueryFreshness.configuration,
+      fallback: 'Gated intents failed',
+    })
+  );
+  const intents = query.data?.intents ?? [];
   const [currencyId, setCurrencyId] = useState('');
   const [restrictionType, setRestrictionType] =
     useState('mcc_restriction');
@@ -46,44 +53,29 @@ export function GatedProgramControls({
   const [programId, setProgramId] = useState('');
   const [roundUpEnabled, setRoundUpEnabled] = useState(false);
 
-  const refresh = useCallback(async () => {
-    const body = await json(
-      await fetch(
-        `/api/v1/distributors/${organizationId}/configuration/gated-intents`,
-        { cache: 'no-store' }
-      )
-    ) as { intents: Intent[] };
-    setIntents(body.intents);
-  }, [organizationId]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void refresh().catch((error) =>
-        toast.error(error instanceof Error ? error.message : 'Load failed')
-      );
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [refresh]);
+  const mutation = useMutation({
+    mutationFn: (input: { label: string; body: unknown }) =>
+      fetchPrivateJson(
+        url,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(input.body),
+        },
+        `${input.label} failed`
+      ),
+    onSuccess: async (_result, input) => {
+      toast.success(input.label);
+      await queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.distributorGatedIntents(organizationId),
+      });
+    },
+    onError: (error, input) =>
+      toast.error(error.message || `${input.label} failed`),
+  });
 
   function run(label: string, body: unknown) {
-    startTransition(async () => {
-      try {
-        await json(
-          await fetch(
-            `/api/v1/distributors/${organizationId}/configuration/gated-intents`,
-            {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(body),
-            }
-          )
-        );
-        toast.success(label);
-        await refresh();
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : `${label} failed`);
-      }
-    });
+    mutation.mutate({ label, body });
   }
 
   return (
@@ -97,10 +89,22 @@ export function GatedProgramControls({
             gates even after local platform approval.
           </p>
         </div>
-        <Button disabled={pending} onClick={() => void refresh()} variant="outline">
-          <RefreshCw className="size-4" /> Refresh
+        <Button
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+          variant="outline"
+        >
+          <RefreshCw
+            className={`size-4 ${query.isFetching ? 'animate-spin' : ''}`}
+          />{' '}
+          Refresh
         </Button>
       </div>
+      {query.error ? (
+        <p className="border-b border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          {query.error.message}. No empty state is inferred from this failure.
+        </p>
+      ) : null}
       {canWrite ? (
         <div className="grid gap-5 border-b p-5 lg:grid-cols-2">
           {sections.includes('currency_restrictions') ? (
@@ -138,7 +142,10 @@ export function GatedProgramControls({
                 <option value="disallow">Disallow</option>
               </select>
               <Input placeholder="Contract value/identifier" value={restrictionValue} onChange={(event) => setRestrictionValue(event.target.value)} />
-              <Button disabled={pending || !currencyId || !restrictionValue} type="submit">
+              <Button
+                disabled={mutation.isPending || !currencyId || !restrictionValue}
+                type="submit"
+              >
                 Record restriction intent
               </Button>
             </form>
@@ -167,7 +174,7 @@ export function GatedProgramControls({
                 <input type="checkbox" checked={roundUpEnabled} onChange={(event) => setRoundUpEnabled(event.target.checked)} />
                 Desired program round-ups enabled
               </label>
-              <Button disabled={pending || !programId} type="submit">
+              <Button disabled={mutation.isPending || !programId} type="submit">
                 Record round-up intent
               </Button>
             </form>

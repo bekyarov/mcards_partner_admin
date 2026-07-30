@@ -1,10 +1,13 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { AdminFrame } from '@/components/admin/admin-frame';
+import {
+  AdminContentLoading,
+  DistributorAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { CardDesigner } from '@/components/distributor/card-designer';
 import { MensaProviderControls } from '@/components/distributor/mensa-provider-controls';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
 import { distributorConfigurationDefaults } from '@/lib/network-builder/configuration-defaults';
 import {
   loadConfigurationAssets,
@@ -12,7 +15,26 @@ import {
 import { loadOrganizationSettings } from '@/modules/organizations';
 import { loadConfigurationWorkspace } from '@/modules/program-config';
 
-export default async function DistributorCardPage({
+export default function DistributorCardPage({
+  params,
+}: {
+  params: Promise<{ distributor: string }>;
+}) {
+  return (
+    <DistributorAdminPageFrame
+      description="Edit card visuals, label, preview details, and provider styling from one focused workspace."
+      title="Card"
+    >
+      <Suspense
+        fallback={<AdminContentLoading label="Loading card configuration…" variant="workspace" />}
+      >
+        <DistributorCardContent params={params} />
+      </Suspense>
+    </DistributorAdminPageFrame>
+  );
+}
+
+async function DistributorCardContent({
   params,
 }: {
   params: Promise<{ distributor: string }>;
@@ -52,15 +74,7 @@ export default async function DistributorCardPage({
     ({ kind }) => kind === 'card_product'
   )!;
   return (
-    <AdminFrame
-      description="Edit card visuals, label, preview details, and provider styling from one focused workspace."
-      navItems={distributorAdminNav(organizationId)}
-      preferProvidedTitle
-      role="network_admin"
-      scope={selectedWorkspace.name}
-      title="Card"
-    >
-      <div className="space-y-6">
+    <div className="space-y-6">
         <CardDesigner
           canPublish={permissions.has('distributor.configuration.publish')}
           canWrite={permissions.has('distributor.configuration.write')}
@@ -80,7 +94,6 @@ export default async function DistributorCardPage({
           organizationId={organizationId}
           showStylingAction={false}
         />
-      </div>
-    </AdminFrame>
+    </div>
   );
 }

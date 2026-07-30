@@ -553,6 +553,8 @@ export async function setMCardsConnectionStatus(
             .update(distributorLaunches)
             .set({
               state: 'suspended',
+              suspendedFromState: sql`${distributorLaunches.state}`,
+              suspensionSource: 'provider',
               readinessStatus: 'blocked',
               suspendedAt: now,
               suspendedByUserId: input.userId,
@@ -560,11 +562,14 @@ export async function setMCardsConnectionStatus(
               updatedByUserId: input.userId,
             })
             .where(
-              inArray(
-                distributorLaunches.distributorOrganizationId,
-                affected.map(({ distributorOrganizationId }) =>
-                  distributorOrganizationId
-                )
+              and(
+                inArray(
+                  distributorLaunches.distributorOrganizationId,
+                  affected.map(({ distributorOrganizationId }) =>
+                    distributorOrganizationId
+                  )
+                ),
+                ne(distributorLaunches.state, 'suspended')
               )
             );
         }

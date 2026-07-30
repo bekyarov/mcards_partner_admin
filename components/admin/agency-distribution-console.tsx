@@ -1,10 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Boxes, RefreshCw, Send, Webhook } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  adminQueryKeys,
+  fetchPrivateJson,
+  partnerDistributionQueryOptions,
+} from '@/lib/client/admin-query';
 
 type DiagnosticModel = {
   source: 'mCards';
@@ -57,15 +63,6 @@ type GatedIntent = {
   providerDispatchAvailable: false;
 };
 
-function errorMessage(payload: unknown): string {
-  if (!payload || typeof payload !== 'object') return 'Provider diagnostics failed';
-  const value = payload as {
-    error?: string | { code?: string; message?: string };
-  };
-  if (typeof value.error === 'string') return value.error;
-  return value.error?.message ?? value.error?.code ?? 'Provider diagnostics failed';
-}
-
 export function AgencyDistributionConsole({
   organizationId,
   canRequest = false,
@@ -73,11 +70,14 @@ export function AgencyDistributionConsole({
   organizationId: string;
   canRequest?: boolean;
 }) {
-  const [model, setModel] = useState<DiagnosticModel | null>(null);
-  const [intents, setIntents] = useState<GatedIntent[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [requesting, setRequesting] = useState(false);
+  const queryClient = useQueryClient();
+  const query = useQuery(
+    partnerDistributionQueryOptions<DiagnosticModel, GatedIntent>(
+      organizationId
+    )
+  );
+  const model = query.data?.diagnostics ?? null;
+  const intents = query.data?.intents ?? [];
   const [intentForm, setIntentForm] = useState({
     distributorOrganizationId: '',
     featureId: '',
@@ -89,67 +89,20 @@ export function AgencyDistributionConsole({
     requestNote: '',
   });
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [diagnosticsResponse, intentsResponse] = await Promise.all([
-        fetch(
-          `/api/v1/organizations/${organizationId}/provider-distribution`,
-          {
-            cache: 'no-store',
-            headers: { 'X-Request-ID': crypto.randomUUID() },
-          }
-        ),
-        fetch(
-          `/api/v1/organizations/${organizationId}/provider-distribution/intents`,
-          {
-            cache: 'no-store',
-            headers: { 'X-Request-ID': crypto.randomUUID() },
-          }
-        ),
-      ]);
-      const payload: unknown = await diagnosticsResponse
-        .json()
-        .catch(() => null);
-      if (!diagnosticsResponse.ok) throw new Error(errorMessage(payload));
-      const intentPayload: unknown = await intentsResponse
-        .json()
-        .catch(() => null);
-      if (!intentsResponse.ok) throw new Error(errorMessage(intentPayload));
-      const nextModel = payload as DiagnosticModel;
-      setModel(nextModel);
-      setIntents(
-        (intentPayload as { intents?: GatedIntent[] }).intents ?? []
+  const effectiveDistributorOrganizationId =
+    intentForm.distributorOrganizationId ||
+    model?.governedMappings[0]?.distributorOrganizationId ||
+    '';
+  const requestMutation = useMutation({
+    mutationFn: async () => {
+      if (!model) throw new Error('Provider diagnostics are not loaded');
+      const governed = model.governedMappings.find(
+        ({ distributorOrganizationId }) =>
+          distributorOrganizationId === effectiveDistributorOrganizationId
       );
-      setIntentForm((value) => ({
-        ...value,
-        distributorOrganizationId:
-          value.distributorOrganizationId
-          || nextModel.governedMappings[0]?.distributorOrganizationId
-          || '',
-      }));
-    } catch (cause) {
-      setModel(null);
-      setError(
-        cause instanceof Error ? cause.message : 'Provider diagnostics failed'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
-
-  async function requestIntent(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!model) return;
-    const governed = model.governedMappings.find(
-      ({ distributorOrganizationId }) =>
-        distributorOrganizationId === intentForm.distributorOrganizationId
-    );
-    if (!governed?.providerDistributorId) return;
-    setRequesting(true);
-    setError(null);
-    try {
+      if (!governed?.providerDistributorId) {
+        throw new Error('The selected Distributor is not mapped to mCards');
+      }
       const selectedCardIds = intentForm.selectedCardIds
         .split(',')
         .map((value) => value.trim())
@@ -176,7 +129,7 @@ export function AgencyDistributionConsole({
                   action: 'update_syndication_settings',
                   assignmentMode: intentForm.mode,
                 };
-      const response = await fetch(
+      await fetchPrivateJson(
         `/api/v1/organizations/${organizationId}/provider-distribution/intents`,
         {
           method: 'POST',
@@ -185,7 +138,7 @@ export function AgencyDistributionConsole({
             'X-Request-ID': crypto.randomUUID(),
           },
           body: JSON.stringify({
-            distributorOrganizationId: intentForm.distributorOrganizationId,
+            distributorOrganizationId: effectiveDistributorOrganizationId,
             connectionId: model.mapping.connectionId,
             requestNote: intentForm.requestNote,
             document: {
@@ -196,10 +149,11 @@ export function AgencyDistributionConsole({
               selectedCardIds,
             },
           }),
-        }
+        },
+        'Request failed'
       );
-      const payload: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(errorMessage(payload));
+    },
+    onSuccess: async () => {
       setIntentForm((value) => ({
         ...value,
         featureId: '',
@@ -209,46 +163,52 @@ export function AgencyDistributionConsole({
         selectedCardIds: '',
         requestNote: '',
       }));
-      await refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Request failed');
-    } finally {
-      setRequesting(false);
-    }
+      await queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.partnerDistribution(organizationId),
+      });
+    },
+  });
+
+  function requestIntent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    requestMutation.mutate();
   }
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  if (loading && !model) {
+  if (query.isPending && !model) {
     return (
-      <section className="rounded-lg border bg-white p-6 text-sm text-zinc-500 shadow-sm">
-        Loading the locally governed provider distribution chain…
-      </section>
+      <DistributionLoadingShell
+        canRequest={canRequest}
+        isFetching
+        onRefresh={() => void query.refetch()}
+      />
     );
   }
-  if (error) {
+  if (query.error && !model) {
     return (
-      <section className="rounded-lg border border-amber-200 bg-amber-50 p-6 shadow-sm">
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="mt-0.5 size-5 text-amber-700" />
-          <div className="min-w-0">
-            <h2 className="font-semibold text-amber-950">
-              Distribution diagnostics unavailable
-            </h2>
-            <p className="mt-1 text-sm text-amber-800">{error}</p>
-            <p className="mt-2 text-xs text-amber-700">
-              No empty or zero state is inferred. Ask a platform operator to
-              review the connection-scoped Agency ↔ Marketer mapping.
-            </p>
-            <Button className="mt-4" onClick={() => void refresh()} size="sm">
-              <RefreshCw className="size-4" />
-              Retry
-            </Button>
+      <div className="grid gap-6">
+        <DistributionLoadingShell
+          canRequest={canRequest}
+          isFetching={query.isFetching}
+          onRefresh={() => void query.refetch()}
+        />
+        <section className="rounded-lg border border-amber-200 bg-amber-50 p-6 shadow-sm">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 size-5 text-amber-700" />
+            <div className="min-w-0">
+              <h2 className="font-semibold text-amber-950">
+                Distribution diagnostics unavailable
+              </h2>
+              <p className="mt-1 text-sm text-amber-800">
+                {query.error.message}
+              </p>
+              <p className="mt-2 text-xs text-amber-700">
+                No empty or zero state is inferred. Ask a platform operator to
+                review the connection-scoped Agency ↔ Marketer mapping.
+              </p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     );
   }
   if (!model) return null;
@@ -260,6 +220,13 @@ export function AgencyDistributionConsole({
     .at(-1);
   return (
     <div className="grid gap-6">
+      {requestMutation.error || (query.error && model) ? (
+        <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          {requestMutation.error?.message ??
+            query.error?.message ??
+            'Refresh failed; showing the most recently loaded data.'}
+        </section>
+      ) : null}
       <section className="grid gap-3 md:grid-cols-3">
         <Summary
           detail="Locally governed and mapped"
@@ -290,12 +257,17 @@ export function AgencyDistributionConsole({
             </p>
           </div>
           <Button
-            disabled={loading}
-            onClick={() => void refresh()}
+            disabled={query.isFetching}
+            onClick={() => {
+              requestMutation.reset();
+              void query.refetch();
+            }}
             size="sm"
             variant="outline"
           >
-            <RefreshCw className="size-4" />
+            <RefreshCw
+              className={`size-4 ${query.isFetching ? 'animate-spin' : ''}`}
+            />
             Refresh
           </Button>
         </div>
@@ -358,7 +330,7 @@ export function AgencyDistributionConsole({
                     distributorOrganizationId: event.target.value,
                   }))
                 }
-                value={intentForm.distributorOrganizationId}
+                value={effectiveDistributorOrganizationId}
               >
                 {model.governedMappings.map((mapping) => (
                   <option
@@ -466,7 +438,7 @@ export function AgencyDistributionConsole({
               />
             </Field>
             <div className="md:col-span-2">
-              <Button disabled={requesting} type="submit">
+              <Button disabled={requestMutation.isPending} type="submit">
                 Record gated intent
               </Button>
             </div>
@@ -501,6 +473,69 @@ export function AgencyDistributionConsole({
           ) : null}
         </div>
       </section>
+    </div>
+  );
+}
+
+function DistributionLoadingShell({
+  canRequest,
+  isFetching,
+  onRefresh,
+}: {
+  canRequest: boolean;
+  isFetching: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <div className="grid gap-6" aria-busy={isFetching}>
+      <section className="rounded-lg border bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <Boxes className="size-5 text-teal-700" />
+              <h2 className="font-semibold">Provider distribution chain</h2>
+            </div>
+            <p className="mt-1 text-sm text-zinc-600">
+              Live provider mappings load independently.
+            </p>
+          </div>
+          <Button
+            disabled={isFetching}
+            onClick={onRefresh}
+            size="sm"
+            variant="outline"
+          >
+            <RefreshCw className={`size-4 ${isFetching ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
+        <div className="mt-5 grid gap-4 lg:grid-cols-2">
+          {[0, 1].map((item) => (
+            <div className="h-40 animate-pulse rounded-lg border bg-zinc-50" key={item} />
+          ))}
+        </div>
+      </section>
+      <section className="rounded-lg border bg-white p-5 shadow-sm">
+        <div className="flex items-start gap-3">
+          <Send className="mt-0.5 size-5 text-teal-700" />
+          <div>
+            <h2 className="font-semibold">Desired provider assignment</h2>
+            <p className="mt-1 text-sm text-zinc-600">
+              {canRequest
+                ? 'Request controls become available as soon as the governed mapping loads.'
+                : 'Your role can inspect requests but cannot create them.'}
+            </p>
+          </div>
+        </div>
+        {canRequest ? (
+          <Button className="mt-4" disabled>
+            Record gated intent
+          </Button>
+        ) : null}
+      </section>
+      <span className="sr-only">
+        Loading the locally governed provider distribution chain…
+      </span>
     </div>
   );
 }

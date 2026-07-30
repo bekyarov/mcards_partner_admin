@@ -3,6 +3,7 @@
 import { useCallback, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
@@ -15,12 +16,16 @@ import {
   Gift,
   History,
   Home,
+  Eye,
   LayoutDashboard,
+  Loader2,
   Megaphone,
   MessageSquare,
   Settings,
   Settings2,
   ShieldCheck,
+  Save,
+  Send,
   SlidersHorizontal,
   Smartphone,
   UsersRound,
@@ -31,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { MCardsLogo } from "@/components/shared/mcards-logo";
 import { useWorkspace } from "@/components/auth/workspace-provider";
 import { routes } from "@/lib/network-builder/routes";
@@ -39,6 +45,10 @@ import type { PermissionKey } from "@/modules/identity-access/domain/catalog";
 import type { DistributorNavigationKey } from "@/modules/organizations";
 import { VerticalIcon } from "@/components/admin/vertical-icon";
 import { cn } from "@/lib/utils";
+import {
+  adminQueryKeys,
+  prefetchAdminNavigation,
+} from "@/lib/client/admin-query";
 import { AccountMenu } from "@/components/auth/account-menu";
 import {
   AdminWorkspaceChromeProvider,
@@ -114,6 +124,12 @@ export function AdminShell({
   const pathname = usePathname();
   const [workspaceChrome, setWorkspaceChrome] =
     useState<AdminWorkspaceChrome | null>(null);
+  const routeWorkspaceChrome =
+    pathname === routes.networkLandingEditor ||
+    /^\/networks\/[^/]+\/admin\/landing$/.test(pathname)
+      ? ({ mode: "immersive", inspectorWidth: "normal" } as const)
+      : null;
+  const effectiveWorkspaceChrome = workspaceChrome ?? routeWorkspaceChrome;
   const handleWorkspaceChromeChange = useCallback(
     (chrome: AdminWorkspaceChrome | null) => {
       setWorkspaceChrome(chrome);
@@ -165,18 +181,18 @@ export function AdminShell({
         <div
           className={cn(
             "grid lg:grid-cols-[260px_minmax(0,1fr)]",
-            workspaceChrome &&
+            effectiveWorkspaceChrome &&
               "lg:h-screen lg:grid-rows-[64px_minmax(0,1fr)] lg:overflow-hidden",
-            workspaceChrome?.inspectorWidth === "normal" &&
+            effectiveWorkspaceChrome?.inspectorWidth === "normal" &&
               "lg:grid-cols-[260px_minmax(0,1fr)_420px]",
-            workspaceChrome?.inspectorWidth === "wide" &&
+            effectiveWorkspaceChrome?.inspectorWidth === "wide" &&
               "lg:grid-cols-[260px_minmax(0,1fr)_560px]"
           )}
         >
         <aside
           className={cn(
             "border-b border-[var(--app-border)] bg-[var(--app-sidebar-bg)] text-[var(--app-sidebar-text)] lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r",
-            workspaceChrome && "lg:row-span-2"
+            effectiveWorkspaceChrome && "lg:row-span-2"
           )}
         >
           <div className="flex h-full min-h-0 flex-col">
@@ -244,7 +260,7 @@ export function AdminShell({
         <header
           className={cn(
             "min-w-0 border-b border-[var(--app-border)] bg-white lg:col-start-2 lg:items-center lg:justify-end lg:px-4",
-            workspaceChrome
+            effectiveWorkspaceChrome
               ? "flex overflow-x-auto px-2 lg:col-span-2"
               : "hidden"
           )}
@@ -252,21 +268,69 @@ export function AdminShell({
           <div
             className="flex min-h-16 w-full items-center justify-end"
             id={adminWorkspaceToolbarSlotId}
-          />
+          >
+            {routeWorkspaceChrome && !workspaceChrome ? (
+              <div className="flex w-full items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">
+                    {isNetworkAdmin ? "Distributor site" : "Agency site"}
+                  </p>
+                  <p className="truncate text-xs text-zinc-500">
+                    {scope} · Opening the site builder…
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {workspaceContext?.selectedWorkspace.permissionKeys.includes(
+                    isNetworkAdmin
+                      ? "distributor.sites.write"
+                      : "partner.sites.write"
+                  ) ? (
+                    <Button aria-label="Save draft" disabled size="icon" variant="outline">
+                      <Save className="size-4" />
+                    </Button>
+                  ) : null}
+                  <Button disabled size="sm" variant="outline">
+                    <Loader2 className="size-4 animate-spin" />
+                    Loading
+                  </Button>
+                  {workspaceContext?.selectedWorkspace.permissionKeys.includes(
+                    isNetworkAdmin
+                      ? "distributor.sites.preview"
+                      : "partner.sites.preview"
+                  ) ? (
+                    <Button disabled size="sm" variant="outline">
+                      <Eye className="size-4" />
+                      Preview
+                    </Button>
+                  ) : null}
+                  {workspaceContext?.selectedWorkspace.permissionKeys.includes(
+                    isNetworkAdmin
+                      ? "distributor.sites.submit"
+                      : "partner.sites.publish"
+                  ) ? (
+                    <Button disabled size="sm">
+                      <Send className="size-4" />
+                      {isNetworkAdmin ? "Submit" : "Publish"}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </div>
         </header>
 
         <main
           className={cn(
             "min-w-0 bg-[var(--app-bg)] px-4 py-6 lg:col-start-2 lg:px-8",
-            workspaceChrome &&
+            effectiveWorkspaceChrome &&
               "overflow-hidden p-0 lg:row-start-2 lg:p-0"
           )}
         >
           <div
             className={cn(
               "mx-auto w-full",
-              isNetworkAdmin && !workspaceChrome && "max-w-[1440px]",
-              workspaceChrome && "h-full max-w-none"
+              isNetworkAdmin && !effectiveWorkspaceChrome && "max-w-[1440px]",
+              effectiveWorkspaceChrome && "h-full max-w-none"
             )}
           >
             {supportElevated ? (
@@ -286,7 +350,7 @@ export function AdminShell({
         <aside
           className={cn(
             "hidden min-w-0 border-l border-[var(--app-border)] bg-white lg:col-start-3 lg:row-start-2",
-            workspaceChrome && "lg:block"
+            effectiveWorkspaceChrome && "lg:block"
           )}
         >
           <div
@@ -401,6 +465,7 @@ export function AdminFrame({
 function PartnerSidebarIdentity({ scope }: { scope: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const workspaceContext = useWorkspace();
   const currentPartner =
@@ -420,6 +485,7 @@ function PartnerSidebarIdentity({ scope }: { scope: string }) {
       });
       if (!response.ok) return;
       const result = (await response.json()) as { redirectTo: string };
+      queryClient.removeQueries({ queryKey: adminQueryKeys.all });
       if (result.redirectTo === pathname) {
         router.refresh();
       } else {
@@ -480,6 +546,7 @@ function PartnerSidebarIdentity({ scope }: { scope: string }) {
 
 function DistributorSidebarIdentity({ scope }: { scope: string }) {
   const workspaceContext = useWorkspace();
+  const queryClient = useQueryClient();
   const currentDistributor =
     workspaceContext?.selectedWorkspace.type === "distributor"
       ? workspaceContext.selectedWorkspace
@@ -492,7 +559,7 @@ function DistributorSidebarIdentity({ scope }: { scope: string }) {
     <DropdownMenu>
       <DropdownMenuTrigger className="hidden w-full items-center gap-3 rounded-md px-2.5 pb-4 pt-2 text-left outline-none hover:bg-[var(--app-sidebar-hover)] lg:flex">
         <div
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-pink-600 text-sm font-bold text-white"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-[#17324d] text-sm font-bold text-white"
         >
           {currentIconKey ? (
             <VerticalIcon className="size-4" iconKey={currentIconKey} />
@@ -506,9 +573,15 @@ function DistributorSidebarIdentity({ scope }: { scope: string }) {
       <DropdownMenuContent align="start" className="w-64">
         {distributors.map((distributor) => (
             <DropdownMenuItem asChild key={distributor.organizationId}>
-              <Link href={routes.distributorAdmin(distributor.organizationId)} className="flex items-center gap-3">
+              <Link
+                href={routes.distributorAdmin(distributor.organizationId)}
+                className="flex items-center gap-3"
+                onClick={() =>
+                  queryClient.removeQueries({ queryKey: adminQueryKeys.all })
+                }
+              >
                 <span
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-pink-600 text-xs font-bold text-white"
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-[#17324d] text-xs font-bold text-white"
                 >
                   {distributor.experience ? (
                     <VerticalIcon
@@ -601,9 +674,23 @@ export function AdminSection({
 
 function SidebarLink({ item, active }: { item: AdminNavItem; active: boolean }) {
   const Icon = icons[item.icon];
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const workspace = useWorkspace()?.selectedWorkspace;
+  const prefetch = () => {
+    router.prefetch(item.href);
+    if (!workspace) return;
+    void prefetchAdminNavigation(queryClient, {
+      href: item.href,
+      organizationId: workspace.organizationId,
+      organizationType: workspace.type,
+    });
+  };
   return (
     <Link
       href={item.href}
+      onFocus={prefetch}
+      onMouseEnter={prefetch}
       className={cn(
         "inline-flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-[color:rgb(24_24_27_/_0.75)] hover:bg-[var(--app-sidebar-hover)] hover:text-[var(--app-text)] hover:shadow-sm",
         active && "bg-[var(--app-card-bg)] text-[var(--app-text)] shadow-sm ring-1 ring-[var(--app-border)]",

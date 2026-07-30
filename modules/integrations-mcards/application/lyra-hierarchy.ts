@@ -205,6 +205,8 @@ export async function searchMappedCardholders(
             per_page: input.perPage,
             search: input.search?.trim() || undefined,
             distributor_uuid: distributorId,
+            distributor_card_uuid:
+              programIds.length === 1 ? programIds[0] : undefined,
           },
         }
       );

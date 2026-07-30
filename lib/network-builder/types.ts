@@ -1,3 +1,5 @@
+import type { CardBackgroundStyle } from "./card-backgrounds";
+
 export type Role =
   | "partner_admin"
   | "partner_staff"
@@ -99,8 +101,12 @@ export type CardProduct = {
     label: string;
     numberPreview: string;
     gradientFrom: string;
+    gradientMiddle?: string | null;
     gradientTo: string;
     textColor: string;
+    logoMark?: string;
+    backgroundStyle?: CardBackgroundStyle;
+    backgroundImageUrl?: string | null;
   };
   terms: {
     expiry: string;

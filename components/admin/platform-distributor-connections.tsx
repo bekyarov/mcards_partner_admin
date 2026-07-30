@@ -62,6 +62,28 @@ type ActivityResponse = {
   items: DistributorActivity[];
 };
 
+type MCardsDistributorCard = {
+  id: string;
+  title: string;
+  imageUrl: string | null;
+  status: string;
+};
+
+type DistributorCardsResponse = {
+  connectionId: string;
+  distributorId: string;
+  fetchedAt: string;
+  items: MCardsDistributorCard[];
+};
+
+async function responseError(response: Response, fallback: string) {
+  const result = (await response.json().catch(() => null)) as {
+    error?: string;
+    message?: string;
+  } | null;
+  return result?.message ?? result?.error ?? fallback;
+}
+
 export function PlatformDistributorConnections({
   distributors,
   connections,
@@ -90,6 +112,10 @@ export function PlatformDistributorConnections({
     activeLocalDistributors[0]?.id ?? ''
   );
   const [associationConfirmed, setAssociationConfirmed] = useState(false);
+  const [cards, setCards] = useState<MCardsDistributorCard[]>([]);
+  const [primaryCardId, setPrimaryCardId] = useState('');
+  const [cardsLoading, setCardsLoading] = useState(false);
+  const [cardsError, setCardsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [activityLoading, setActivityLoading] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -178,6 +204,48 @@ export function PlatformDistributorConnections({
     return () => controller.abort();
   }, [loadDistributors]);
 
+  useEffect(() => {
+    if (!modalDistributor || !connectionId) {
+      setCards([]);
+      setPrimaryCardId('');
+      setCardsError(null);
+      return;
+    }
+    const controller = new AbortController();
+    setCardsLoading(true);
+    setCards([]);
+    setPrimaryCardId('');
+    setCardsError(null);
+    void fetch(
+      `/api/v1/platform/mcards/distributors/${modalDistributor.id}/cards?connectionId=${encodeURIComponent(connectionId)}`,
+      {
+        headers: { 'X-Request-ID': crypto.randomUUID() },
+        cache: 'no-store',
+        signal: controller.signal,
+      }
+    )
+      .then(async (response) => {
+        if (!response.ok) throw new Error('provider_cards_failed');
+        const result = (await response.json()) as DistributorCardsResponse;
+        setCards(result.items);
+      })
+      .catch((loadError) => {
+        if (
+          loadError instanceof DOMException &&
+          loadError.name === 'AbortError'
+        ) {
+          return;
+        }
+        setCardsError(
+          'The Distributor Cards could not be loaded from UAT. Retry after checking the connection.'
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCardsLoading(false);
+      });
+    return () => controller.abort();
+  }, [connectionId, modalDistributor]);
+
   const filteredItems = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return normalized
@@ -189,12 +257,52 @@ export function PlatformDistributorConnections({
       : items;
   }, [items, query]);
 
+  const linkedMappingCanBeCompleted =
+    modalDistributor?.linkedOrganization !== null &&
+    ['draft', 'invalid'].includes(
+      modalDistributor?.linkedOrganization?.mappingStatus ?? ''
+    );
+  const linkedMappingIsOperational = ['active', 'degraded'].includes(
+    modalDistributor?.linkedOrganization?.mappingStatus ?? ''
+  ) || modalDistributor?.linkedOrganization?.mappingStatus === 'valid';
+  const canConfigureMapping =
+    Boolean(modalDistributor) &&
+    (!modalDistributor?.linkedOrganization || linkedMappingCanBeCompleted);
+
   function openDistributor(item: MCardsDistributor) {
     setModalDistributor(item);
     setLocalDistributorId(
       item.linkedOrganization?.id ?? activeLocalDistributors[0]?.id ?? ''
     );
     setAssociationConfirmed(false);
+    setCards([]);
+    setPrimaryCardId('');
+    setCardsError(null);
+  }
+
+  async function validateMapping(
+    distributorId: string,
+    mappingSetId: string
+  ) {
+    const validation = await fetch(
+      `/api/v1/platform/distributors/${distributorId}/mcards-mappings/${mappingSetId}/validate`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Request-ID': crypto.randomUUID(),
+        },
+        body: '{}',
+      }
+    );
+    if (!validation.ok) {
+      throw new Error(
+        await responseError(
+          validation,
+          'UAT mapping validation failed'
+        )
+      );
+    }
   }
 
   async function connect(event: React.FormEvent<HTMLFormElement>) {
@@ -202,13 +310,15 @@ export function PlatformDistributorConnections({
     if (
       !canManage ||
       !modalDistributor ||
-      modalDistributor.linkedOrganization ||
+      !canConfigureMapping ||
       !localDistributorId ||
+      !primaryCardId ||
       !associationConfirmed
     ) {
       return;
     }
     setConnecting(true);
+    let mappingCreated = false;
     try {
       const response = await fetch(
         `/api/v1/platform/distributors/${localDistributorId}/mcards-mappings`,
@@ -228,36 +338,45 @@ export function PlatformDistributorConnections({
                 externalId: modalDistributor.id,
                 label: modalDistributor.name.slice(0, 160),
               },
+              {
+                resourceType: 'distributor_card',
+                externalId: primaryCardId,
+                isPrimary: true,
+                label:
+                  cards
+                    .find(({ id }) => id === primaryCardId)
+                    ?.title.slice(0, 160) ?? null,
+              },
             ],
           }),
         }
       );
-      if (!response.ok) throw new Error('mapping_create_failed');
-      const mapping = (await response.json()) as { mappingSetId: string };
-      const validation = await fetch(
-        `/api/v1/platform/distributors/${localDistributorId}/mcards-mappings/${mapping.mappingSetId}/validate`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Request-ID': crypto.randomUUID(),
-          },
-          body: '{}',
-        }
-      );
-      if (validation.ok) {
-        toast.success('mCards Distributor connected and validated');
-      } else {
-        toast.warning(
-          'The connection was saved, but its UAT validation needs attention'
+      if (!response.ok) {
+        throw new Error(
+          await responseError(response, 'Mapping creation failed')
         );
       }
+      const mapping = (await response.json()) as { mappingSetId: string };
+      mappingCreated = true;
+      await validateMapping(
+        localDistributorId,
+        mapping.mappingSetId
+      );
+      toast.success('mCards Distributor connected and validated');
       setModalDistributor(null);
       setAssociationConfirmed(false);
       await loadDistributors();
-    } catch {
+    } catch (connectError) {
       toast.error(
-        'The mCards Distributor could not be connected. It may already be linked.'
+        `${
+          mappingCreated
+            ? 'The mapping was saved but not validated'
+            : 'The mCards Distributor could not be connected'
+        }: ${
+          connectError instanceof Error
+            ? connectError.message
+            : 'unknown error'
+        }`
       );
     } finally {
       setConnecting(false);
@@ -414,7 +533,14 @@ export function PlatformDistributorConnections({
                             item.linkedOrganization ? 'outline' : 'default'
                           }
                         >
-                          {item.linkedOrganization ? 'View' : 'Connect'}
+                          {item.linkedOrganization &&
+                          ['draft', 'invalid'].includes(
+                            item.linkedOrganization.mappingStatus
+                          )
+                            ? 'Complete'
+                            : item.linkedOrganization
+                              ? 'View'
+                              : 'Connect'}
                         </Button>
                       </div>
                     </div>
@@ -484,15 +610,37 @@ export function PlatformDistributorConnections({
               </div>
 
               {modalDistributor.linkedOrganization ? (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-                  <p className="text-sm font-medium text-emerald-900">
-                    Connected to {modalDistributor.linkedOrganization.name}
+                <div
+                  className={`rounded-lg border p-4 ${
+                    !linkedMappingIsOperational
+                      ? 'border-amber-200 bg-amber-50'
+                      : 'border-emerald-200 bg-emerald-50'
+                  }`}
+                >
+                  <p
+                    className={`text-sm font-medium ${
+                      !linkedMappingIsOperational
+                        ? 'text-amber-900'
+                        : 'text-emerald-900'
+                    }`}
+                  >
+                    {linkedMappingCanBeCompleted
+                      ? `Connection to ${modalDistributor.linkedOrganization.name} is incomplete`
+                      : `Connected to ${modalDistributor.linkedOrganization.name}`}
                   </p>
-                  <p className="mt-1 text-xs capitalize text-emerald-800">
+                  <p
+                    className={`mt-1 text-xs capitalize ${
+                      !linkedMappingIsOperational
+                        ? 'text-amber-800'
+                        : 'text-emerald-800'
+                    }`}
+                  >
                     Mapping {modalDistributor.linkedOrganization.mappingStatus}
                   </p>
                 </div>
-              ) : (
+              ) : null}
+
+              {canConfigureMapping ? (
                 <form className="grid gap-4" onSubmit={connect}>
                   <div className="grid gap-2">
                     <Label htmlFor="local-distributor">
@@ -500,6 +648,9 @@ export function PlatformDistributorConnections({
                     </Label>
                     <select
                       className="h-10 rounded-md border border-zinc-300 bg-white px-3 text-sm"
+                      disabled={Boolean(
+                        modalDistributor.linkedOrganization
+                      )}
                       id="local-distributor"
                       onChange={(event) =>
                         setLocalDistributorId(event.target.value)
@@ -514,6 +665,48 @@ export function PlatformDistributorConnections({
                         </option>
                       ))}
                     </select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="primary-distributor-card">
+                      Primary Distributor Card
+                    </Label>
+                    <select
+                      className="h-10 rounded-md border border-zinc-300 bg-white px-3 text-sm"
+                      disabled={cardsLoading || Boolean(cardsError)}
+                      id="primary-distributor-card"
+                      onChange={(event) =>
+                        setPrimaryCardId(event.target.value)
+                      }
+                      required
+                      value={primaryCardId}
+                    >
+                      <option value="">
+                        {cardsLoading
+                          ? 'Loading Distributor Cards…'
+                          : 'Select the primary Distributor Card'}
+                      </option>
+                      {cards.map((card) => (
+                        <option key={card.id} value={card.id}>
+                          {card.title}
+                          {card.status !== 'unknown'
+                            ? ` · ${card.status}`
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {cardsError ? (
+                      <p className="text-xs text-amber-700">{cardsError}</p>
+                    ) : !cardsLoading && cards.length === 0 ? (
+                      <p className="text-xs text-amber-700">
+                        This mCards Distributor has no Distributor Cards and
+                        cannot be connected yet.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-zinc-500">
+                        The selected card becomes the program scope used by
+                        Card, Benefits, Supporters, and Activity.
+                      </p>
+                    )}
                   </div>
                   <label className="flex items-center gap-2 rounded-md border p-3 text-sm text-zinc-700">
                     <input
@@ -531,14 +724,18 @@ export function PlatformDistributorConnections({
                       disabled={
                         !canManage ||
                         connecting ||
+                        cardsLoading ||
                         !localDistributorId ||
+                        !primaryCardId ||
                         !associationConfirmed
                       }
                       type="submit"
                     >
                       {connecting
                         ? 'Connecting…'
-                        : 'Connect Distributor'}
+                        : linkedMappingCanBeCompleted
+                          ? 'Complete Connection'
+                          : 'Connect Distributor'}
                     </Button>
                   </DialogFooter>
                   {!canManage ? (
@@ -548,7 +745,7 @@ export function PlatformDistributorConnections({
                     </p>
                   ) : null}
                 </form>
-              )}
+              ) : null}
             </div>
           ) : null}
         </DialogContent>

@@ -538,6 +538,8 @@ export async function goLiveDistributor(
           liveByUserId: input.userId,
           suspendedAt: null,
           suspendedByUserId: null,
+          suspendedFromState: null,
+          suspensionSource: null,
           updatedAt: activatedAt,
           updatedByUserId: input.userId,
         })

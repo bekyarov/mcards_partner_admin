@@ -22,6 +22,10 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { can } from "@/lib/network-builder/permissions";
+import {
+  cardSurfaceStyle,
+  isLightCardSurface,
+} from "@/lib/network-builder/card-backgrounds";
 import type { CardProduct, Distributor, FeatureEntitlement } from "@/lib/network-builder/types";
 import { usePrototypeRole } from "@/components/prototype/use-prototype-role";
 import type { PrototypeDistributorState } from "./use-prototype-distributor-state";
@@ -299,6 +303,7 @@ function MemberAppDevice({
   const theme = appConfig.theme;
   const cardNumberParts = card.design.numberPreview.trim().split(/\s+/);
   const lastFour = cardNumberParts.at(-1) ?? "1234";
+  const isLightCard = isLightCardSurface(card.design);
 
   return (
     <div className="mx-auto w-full max-w-[370px] rounded-[40px] bg-black p-2.5 shadow-[0_26px_70px_rgba(0,0,0,0.28)]">
@@ -335,14 +340,17 @@ function MemberAppDevice({
           <div
             className="relative z-10 mt-4 aspect-[1.58/1] rounded-2xl p-4 shadow-xl"
             style={{
-              background: `linear-gradient(135deg, ${card.design.gradientFrom}, ${card.design.gradientTo})`,
-              color: card.design.textColor,
+              ...cardSurfaceStyle(card.design),
+              color: isLightCard ? "#18181b" : card.design.textColor,
             }}
           >
-            <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.18),transparent_32%),linear-gradient(135deg,rgba(0,0,0,0.18),transparent_48%)]" />
             <div className="flex items-start justify-between">
-              <span className="relative grid size-9 place-items-center rounded-lg bg-black/15 text-xs font-bold">
-                {card.design.label.slice(0, 1)}
+              <span
+                className={`relative grid size-9 place-items-center rounded-lg text-xs font-bold ${
+                  isLightCard ? "bg-black/8" : "bg-black/15"
+                }`}
+              >
+                {card.design.logoMark ?? card.design.label.slice(0, 1)}
               </span>
               <WalletCards className="relative size-6 opacity-80" />
             </div>

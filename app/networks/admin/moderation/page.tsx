@@ -1,15 +1,14 @@
-import { AdminFrame } from '@/components/admin/admin-frame';
+import { Suspense } from 'react';
 import {
-  ConfigurationModerationConsole,
-  type ConfigurationModerationItem,
-} from '@/components/admin/configuration-moderation-console';
+  AdminContentLoading,
+  PartnerAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
+import {
+  ModerationManager,
+  type ModerationRequest,
+} from '@/components/admin/moderation-manager';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
-import {
-  SiteModerationConsole,
-  type SiteModerationItem,
-} from '@/components/sites/site-moderation-console';
 import { db } from '@/lib/db';
-import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
 import { loadPartnerOrganizationManagement } from '@/modules/organizations';
 import { loadConfigurationWorkspace } from '@/modules/program-config';
 import {
@@ -19,7 +18,22 @@ import {
   siteDocumentFromBundle,
 } from '@/modules/sites';
 
-export default async function ModerationPage() {
+export default function ModerationPage() {
+  return (
+    <PartnerAdminPageFrame
+      description="Review distributor-submitted content and configuration changes before they go live across the network."
+      title="Moderation"
+    >
+      <Suspense
+        fallback={<AdminContentLoading label="Loading moderation queue…" />}
+      >
+        <ModerationContent />
+      </Suspense>
+    </PartnerAdminPageFrame>
+  );
+}
+
+async function ModerationContent() {
   const { session, selectedWorkspace } =
     await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
@@ -38,28 +52,48 @@ export default async function ModerationPage() {
       }),
     }))
   );
-  const items: ConfigurationModerationItem[] = workspaces.flatMap(
+  const canDecideConfiguration =
+    selectedWorkspace.permissionKeys.includes(
+      'distributor.moderation.decide'
+    );
+  const canDecideSites = selectedWorkspace.permissionKeys.includes(
+    'partner.sites.review'
+  );
+  const configurationItems: ModerationRequest[] = workspaces.flatMap(
     ({ distributor, workspace }) =>
       workspace.configurations.flatMap((configuration) =>
         configuration.submissions
-          .filter(({ status }) => status === 'pending')
+          .filter(({ status }) =>
+            ['pending', 'approved', 'rejected'].includes(status)
+          )
           .map((submission) => ({
-            distributorOrganizationId: distributor.id,
+            source: 'configuration' as const,
+            id: submission.id,
+            distributorId: distributor.id,
             distributorName: distributor.name,
-            kind: configuration.kind,
-            submissionId: submission.id,
-            versionId: submission.versionId,
+            brandColor: distributor.brandColor,
+            configurationKind: configuration.kind,
             version: submission.comparison.submitted.version,
             contentHash: submission.comparison.submitted.contentHash,
             submittedAt: submission.submittedAt,
-            submittedDocument:
-              submission.comparison.submitted.document,
-            currentPublishedDocument:
+            status:
+              submission.status === 'approved'
+                ? ('approved' as const)
+                : submission.status === 'rejected'
+                  ? ('rejected' as const)
+                  : ('pending' as const),
+            decisionReason: submission.decisionReason,
+            priority: submission.comparison.currentPublished
+              ? ('standard' as const)
+              : ('high' as const),
+            canDecide: canDecideConfiguration,
+            proposedValue: submission.comparison.submitted.document,
+            currentValue:
               submission.comparison.currentPublished?.document ?? null,
           }))
       )
   );
-  const siteItems = (
+  const siteItems: ModerationRequest[] = (
     await Promise.all(
       portfolio.distributors.map(async (distributor) => {
         try {
@@ -90,18 +124,31 @@ export default async function ModerationPage() {
             ? siteDocumentFromBundle(publishedVersion.bundle)
             : null;
           return submissions
-            .filter(({ status }) => status === 'pending')
+            .filter(({ status }) =>
+              ['pending', 'approved', 'changes_requested'].includes(status)
+            )
             .map(
-              (submission): SiteModerationItem => ({
-                distributorOrganizationId: distributor.id,
+              (submission): ModerationRequest => ({
+                source: 'site',
+                id: submission.id,
+                distributorId: distributor.id,
                 distributorName: distributor.name,
+                brandColor: distributor.brandColor,
                 siteId: site.id,
-                submissionId: submission.id,
                 sourceDraftRevision: submission.sourceDraftRevision,
                 contentHash: submission.contentHash,
                 submittedAt: submission.submittedAt,
-                snapshot: submission.snapshot,
-                currentPublishedSnapshot,
+                status:
+                  submission.status === 'approved'
+                    ? 'approved'
+                    : submission.status === 'changes_requested'
+                      ? 'rejected'
+                      : 'pending',
+                decisionReason: submission.decisionReason,
+                priority: currentPublishedSnapshot ? 'standard' : 'high',
+                canDecide: canDecideSites,
+                proposedValue: submission.snapshot,
+                currentValue: currentPublishedSnapshot,
               })
             );
         } catch {
@@ -110,38 +157,5 @@ export default async function ModerationPage() {
       })
     )
   ).flat();
-  return (
-    <AdminFrame
-      description="Compare immutable Distributor revisions and record durable, audited moderation decisions."
-      navItems={partnerAdminNav()}
-      role="partner_admin"
-      scope={selectedWorkspace.name}
-      title="Moderation"
-    >
-      {items.length > 0 ? (
-        <section className="space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold">
-              Distributor configuration reviews
-            </h2>
-            <p className="text-sm text-zinc-500">
-              Pending configuration revisions requiring an Agency decision.
-            </p>
-          </div>
-          <ConfigurationModerationConsole
-            canDecide={selectedWorkspace.permissionKeys.includes(
-              'distributor.moderation.decide'
-            )}
-            items={items}
-          />
-        </section>
-      ) : null}
-      <SiteModerationConsole
-        canDecide={selectedWorkspace.permissionKeys.includes(
-          'partner.sites.review'
-        )}
-        items={siteItems}
-      />
-    </AdminFrame>
-  );
+  return <ModerationManager items={[...configurationItems, ...siteItems]} />;
 }

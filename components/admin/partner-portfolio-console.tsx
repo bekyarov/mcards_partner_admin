@@ -1,8 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Download, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  adminQueryKeys,
+  fetchPrivateJson,
+  partnerPortfolioQueryOptions,
+} from '@/lib/client/admin-query';
 
 type Portfolio = {
   source: 'local_provider_projection';
@@ -40,99 +45,87 @@ export function PartnerPortfolioConsole({
   organizationId: string;
   canExport: boolean;
 }) {
-  const [model, setModel] = useState<Portfolio | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `/api/v1/organizations/${organizationId}/portfolio`,
-        { cache: 'no-store', headers: { 'X-Request-ID': crypto.randomUUID() } }
-      );
-      const payload = (await response.json().catch(() => null)) as
-        | Portfolio
-        | { error?: { message?: string } }
-        | null;
-      if (!response.ok) {
+  const queryClient = useQueryClient();
+  const query = useQuery(partnerPortfolioQueryOptions<Portfolio>(organizationId));
+  const model = query.data ?? null;
+  const exportMutation = useMutation({
+    mutationFn: async () => {
+      if (!model) throw new Error('Portfolio is not loaded');
+      const distributorOrganizationIds = model.distributors
+        .filter(({ currentAccess }) => currentAccess)
+        .map(({ distributorOrganizationId }) => distributorOrganizationId);
+      if (!distributorOrganizationIds.length) {
         throw new Error(
-          payload && 'error' in payload
-            ? payload.error?.message ?? 'Portfolio failed'
-            : 'Portfolio failed'
+          'There is no current governed Distributor scope to export.'
         );
       }
-      setModel(payload as Portfolio);
-    } catch (cause) {
-      setModel(null);
-      setError(cause instanceof Error ? cause.message : 'Portfolio failed');
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  async function requestExport() {
-    if (!model) return;
-    const distributorOrganizationIds = model.distributors
-      .filter(({ currentAccess }) => currentAccess)
-      .map(({ distributorOrganizationId }) => distributorOrganizationId);
-    if (!distributorOrganizationIds.length) {
-      setError('There is no current governed Distributor scope to export.');
-      return;
-    }
-    const response = await fetch(
-      `/api/v1/organizations/${organizationId}/exports`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
-          'X-Request-ID': crypto.randomUUID(),
+      await fetchPrivateJson(
+        `/api/v1/organizations/${organizationId}/exports`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': crypto.randomUUID(),
+            'X-Request-ID': crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            distributorOrganizationIds,
+            from: model.window.from,
+            to: model.window.to,
+            maxRows: 10_000,
+          }),
         },
-        body: JSON.stringify({
-          distributorOrganizationIds,
-          from: model.window.from,
-          to: model.window.to,
-          maxRows: 10_000,
-        }),
-      }
-    );
-    if (!response.ok) {
-      const payload = (await response.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      setError(payload?.error?.message ?? 'Export request failed');
-      return;
-    }
-    await refresh();
-  }
+        'Export request failed'
+      );
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.partnerPortfolio(organizationId),
+      }),
+  });
+  const error =
+    exportMutation.error?.message ??
+    query.error?.message ??
+    null;
 
-  if (loading && !model) {
+  if (query.isPending && !model) {
     return (
-      <section className="rounded-lg border bg-white p-6 text-sm text-zinc-500 shadow-sm">
-        Loading transfer-aware portfolio metrics…
-      </section>
+      <div className="grid gap-6">
+        <PortfolioLoadingToolbar
+          canExport={canExport}
+          isFetching
+          onRefresh={() => void query.refetch()}
+        />
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((item) => (
+            <div className="h-36 animate-pulse rounded-lg border bg-white" key={item} />
+          ))}
+          <span className="sr-only">Loading transfer-aware portfolio metrics…</span>
+        </section>
+      </div>
     );
   }
   if (error && !model) {
     return (
-      <section className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
-        <div className="flex gap-3">
-          <AlertTriangle className="mt-0.5 size-4" />
-          <div>
-            <p className="font-medium">Portfolio projection unavailable</p>
-            <p className="mt-1">{error}</p>
-            <p className="mt-1 text-xs">
-              The failure is not presented as zero activity.
-            </p>
+      <div className="grid gap-6">
+        <PortfolioLoadingToolbar
+          canExport={canExport}
+          isFetching={query.isFetching}
+          onRefresh={() => void query.refetch()}
+        />
+        <section className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
+          <div className="flex gap-3">
+            <AlertTriangle className="mt-0.5 size-4" />
+            <div>
+              <p className="font-medium">Portfolio projection unavailable</p>
+              <p className="mt-1">{error}</p>
+              <p className="mt-1 text-xs">
+                The failure is not presented as zero activity.
+              </p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     );
   }
   if (!model) return null;
@@ -152,13 +145,28 @@ export function PartnerPortfolioConsole({
         </div>
         <div className="flex gap-2">
           {canExport ? (
-            <Button onClick={() => void requestExport()} size="sm" variant="outline">
+            <Button
+              disabled={exportMutation.isPending}
+              onClick={() => exportMutation.mutate()}
+              size="sm"
+              variant="outline"
+            >
               <Download className="size-4" />
               Request current-scope CSV
             </Button>
           ) : null}
-          <Button disabled={loading} onClick={() => void refresh()} size="sm" variant="outline">
-            <RefreshCw className="size-4" />
+          <Button
+            disabled={query.isFetching}
+            onClick={() => {
+              exportMutation.reset();
+              void query.refetch();
+            }}
+            size="sm"
+            variant="outline"
+          >
+            <RefreshCw
+              className={`size-4 ${query.isFetching ? 'animate-spin' : ''}`}
+            />
             Refresh
           </Button>
         </div>
@@ -232,5 +240,36 @@ export function PartnerPortfolioConsole({
         {model.coverage.statement}
       </p>
     </div>
+  );
+}
+
+function PortfolioLoadingToolbar({
+  canExport,
+  isFetching,
+  onRefresh,
+}: {
+  canExport: boolean;
+  isFetching: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <section className="flex flex-wrap items-start justify-between gap-4 rounded-lg border bg-white p-5 shadow-sm">
+      <div>
+        <p className="text-sm text-zinc-500">Observed transactions</p>
+        <p className="mt-1 text-3xl font-semibold text-zinc-300">—</p>
+      </div>
+      <div className="flex gap-2">
+        {canExport ? (
+          <Button disabled size="sm" variant="outline">
+            <Download className="size-4" />
+            Request current-scope CSV
+          </Button>
+        ) : null}
+        <Button disabled={isFetching} onClick={onRefresh} size="sm" variant="outline">
+          <RefreshCw className={`size-4 ${isFetching ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
+    </section>
   );
 }

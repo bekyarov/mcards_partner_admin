@@ -1,11 +1,28 @@
-import { AdminFrame, AdminSection } from '@/components/admin/admin-frame';
+import { Suspense } from 'react';
+import { AdminSection } from '@/components/admin/admin-frame';
+import {
+  AdminContentLoading,
+  PartnerAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { OrganizationSettingsForm } from '@/components/admin/organization-settings-form';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
 import { loadOrganizationSettings } from '@/modules/organizations';
 
-export default async function GroupSettingsPage() {
+export default function GroupSettingsPage() {
+  return (
+    <PartnerAdminPageFrame
+      description="Manage the Agency identity and operational defaults used by production workflows."
+      title="Organization settings"
+    >
+      <Suspense fallback={<AdminContentLoading label="Loading settings…" variant="form" />}>
+        <PartnerSettingsContent />
+      </Suspense>
+    </PartnerAdminPageFrame>
+  );
+}
+
+async function PartnerSettingsContent() {
   const { session, selectedWorkspace } =
     await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
@@ -16,16 +33,8 @@ export default async function GroupSettingsPage() {
     requestId: crypto.randomUUID(),
   });
   return (
-    <AdminFrame
-      description="Manage the Agency identity and operational defaults used by production workflows."
-      navItems={partnerAdminNav()}
-      role="partner_admin"
-      scope={model.name}
-      title="Organization settings"
-    >
-      <AdminSection>
-        <OrganizationSettingsForm model={model} />
-      </AdminSection>
-    </AdminFrame>
+    <AdminSection>
+      <OrganizationSettingsForm model={model} />
+    </AdminSection>
   );
 }

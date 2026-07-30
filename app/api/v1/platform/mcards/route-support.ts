@@ -17,13 +17,23 @@ export function idempotencyKey(request: Request) {
 export function integrationErrorResponse(error: unknown) {
   const name = error instanceof Error ? error.name : '';
   const forbidden = name === 'RequestAccessDeniedError';
+  let databaseCode = '';
+  let cause: unknown = error;
+  for (let depth = 0; depth < 4 && cause; depth += 1) {
+    if (typeof cause === 'object' && 'code' in cause) {
+      databaseCode = String(cause.code);
+      break;
+    }
+    cause =
+      typeof cause === 'object' && 'cause' in cause
+        ? cause.cause
+        : null;
+  }
+  const invariant = error instanceof MCardsIntegrationInvariantError;
   const conflict =
-    error instanceof MCardsIntegrationInvariantError ||
+    invariant ||
     name.startsWith('Idempotency') ||
-    (typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      ['23505', '23514'].includes(String(error.code)));
+    ['23505', '23514'].includes(databaseCode);
   return NextResponse.json(
     {
       error: forbidden
@@ -31,6 +41,7 @@ export function integrationErrorResponse(error: unknown) {
         : conflict
           ? 'mcards_integration_conflict'
           : 'internal_error',
+      ...(invariant ? { message: error.message } : {}),
     },
     { status: forbidden ? 403 : conflict ? 409 : 500 }
   );

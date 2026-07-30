@@ -298,7 +298,7 @@ async function probeResource(
       }
       const result = await safeFetchJson(
         input,
-        `/api/admin_api/v1/distributor_cards?distributor_uuid=${encodeURIComponent(distributorId)}&per_page=100`
+        `/api/distributors/v1/distributor_cards?distributor_uuid=${encodeURIComponent(distributorId)}&per_page=100`
       );
       if (!result.ok) return result;
       return {

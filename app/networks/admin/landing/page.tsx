@@ -1,9 +1,11 @@
-import { SiteBuilderConsole } from '@/components/sites/site-builder-console';
-import { requirePortalWorkspace } from '@/lib/auth/workspaces';
+'use client';
 
-export default async function PartnerLandingBuilderPage() {
-  const { selectedWorkspace } = await requirePortalWorkspace('partner');
-  if (!selectedWorkspace) return null;
+import { useWorkspace } from '@/components/auth/workspace-provider';
+import { SiteBuilderConsole } from '@/components/sites/site-builder-console';
+
+export default function PartnerLandingBuilderPage() {
+  const selectedWorkspace = useWorkspace()?.selectedWorkspace;
+  if (!selectedWorkspace || selectedWorkspace.type !== 'partner') return null;
   return (
     <SiteBuilderConsole
       capabilities={{

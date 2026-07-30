@@ -68,6 +68,8 @@ export {
   loadPartnerOrganizationManagement,
   updateGovernedDistributorStatus,
   updateOrganizationSettings,
+  deriveDistributorPipelineStage,
+  distributorPipelineStages,
 } from './application/organization-management';
 export {
   decideDistributorTransfer,
@@ -90,6 +92,7 @@ export type {
   GovernedDistributor,
   OrganizationSettingsModel,
   PartnerOrganizationManagementModel,
+  DistributorPipelineStage,
 } from './application/organization-management';
 export {
   changeDistributorVertical,

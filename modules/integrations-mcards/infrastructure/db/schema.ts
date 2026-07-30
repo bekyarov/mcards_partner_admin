@@ -528,6 +528,11 @@ export const distributorLaunches = appSchema.table(
     suspendedByUserId: uuid('suspended_by_user_id').references(() => users.id, {
       onDelete: 'restrict',
     }),
+    suspendedFromState: varchar('suspended_from_state', { length: 32 })
+      .$type<Exclude<DistributorLaunchState, 'suspended'>>(),
+    suspensionSource: varchar('suspension_source', { length: 24 }).$type<
+      'agency' | 'provider'
+    >(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     archivedByUserId: uuid('archived_by_user_id').references(() => users.id, {
       onDelete: 'restrict',
@@ -553,7 +558,15 @@ export const distributorLaunches = appSchema.table(
     ),
     check(
       'distributor_launches_suspended_state_check',
-      sql`${table.state} <> 'suspended' or (${table.suspendedAt} is not null and ${table.suspendedByUserId} is not null)`
+      sql`(${table.state} = 'suspended') = (${table.suspendedAt} is not null and ${table.suspendedByUserId} is not null and ${table.suspendedFromState} is not null and ${table.suspensionSource} is not null)`
+    ),
+    check(
+      'distributor_launches_suspended_from_state_check',
+      sql`${table.suspendedFromState} is null or ${table.suspendedFromState} in ('draft', 'mapping_required', 'validating', 'ready', 'live', 'mapping_error', 'archived')`
+    ),
+    check(
+      'distributor_launches_suspension_source_check',
+      sql`${table.suspensionSource} is null or ${table.suspensionSource} in ('agency', 'provider')`
     ),
     check(
       'distributor_launches_archived_state_check',

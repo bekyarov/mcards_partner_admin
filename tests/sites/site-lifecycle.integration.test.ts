@@ -17,10 +17,12 @@ import {
   decideSiteModerationSubmission,
   getSite,
   getSiteForOwner,
+  getSiteModerationSubmissionPreview,
   listSiteVersions,
   listGovernedSitePackages,
   listSiteContentEntries,
   listSiteDomains,
+  loadCurrentSiteThumbnail,
   overrideGovernedSiteField,
   publishSiteDraft,
   makeSiteDomainPrimary,
@@ -131,9 +133,26 @@ describe('NS01 site lifecycle', () => {
     expect(agency).toMatchObject({
       ownerOrganizationId: id.agency,
       siteType: 'agency',
-      publicationStatus: 'unpublished',
+      publicationStatus: 'published',
+      slug: 'norma-agency',
+      platformPath: '/networks/norma-agency',
       preset: { key: 'agency_acquisition', version: 1 },
       draft: { revision: 1, schemaVersion: 1 },
+    });
+    expect(
+      agency.draft.document.pages.find(({ pageType }) => pageType === 'home')
+        ?.seo.title
+    ).toBe('Norma Agency');
+    await expect(
+      resolvePublicSiteByPlatformPath(database, {
+        pathname: '/networks/norma-agency',
+      })
+    ).resolves.toMatchObject({
+      kind: 'page',
+      pagePath: '/',
+      page: {
+        seo: { title: 'Norma Agency — Coming soon', indexable: false },
+      },
     });
     await expect(
       getSiteForOwner(database, {
@@ -157,8 +176,20 @@ describe('NS01 site lifecycle', () => {
     expect(distributor).toMatchObject({
       ownerOrganizationId: id.distributor,
       siteType: 'distributor',
+      publicationStatus: 'published',
+      slug: 'norma-distributor',
       preset: { key: 'distributor_general', version: 1 },
       draft: { revision: 1 },
+    });
+    await expect(
+      resolvePublicSiteByPlatformPath(database, {
+        pathname: '/networks/norma-distributor',
+      })
+    ).resolves.toMatchObject({
+      kind: 'page',
+      page: {
+        seo: { title: 'Norma Distributor — Coming soon', indexable: false },
+      },
     });
 
     await expect(
@@ -182,6 +213,25 @@ describe('NS01 site lifecycle', () => {
     expect(policies.rows).toEqual([
       { organization_id: id.agency, mode: 'direct' },
       { organization_id: id.distributor, mode: 'agency_approval' },
+    ]);
+    const defaultRoutes = await client.query<{
+      normalized_path: string;
+      is_primary: boolean;
+    }>(`
+      select normalized_path, is_primary
+        from app.route_claims
+       where site_id in ('${agency.id}', '${distributor.id}')
+       order by normalized_path
+    `);
+    expect(defaultRoutes.rows).toEqual([
+      {
+        normalized_path: '/networks/norma-agency',
+        is_primary: true,
+      },
+      {
+        normalized_path: '/networks/norma-distributor',
+        is_primary: true,
+      },
     ]);
   });
 
@@ -611,7 +661,7 @@ describe('NS01 site lifecycle', () => {
     expect(published).toMatchObject({
       replayed: false,
       version: {
-        versionNumber: 1,
+        versionNumber: 2,
         sourceDraftRevision: saved.draft.revision,
         publishReason: 'Initial public release',
       },
@@ -629,7 +679,7 @@ describe('NS01 site lifecycle', () => {
       })
     ).resolves.toMatchObject({
       replayed: true,
-      version: { id: published.version.id, versionNumber: 1 },
+      version: { id: published.version.id, versionNumber: 2 },
     });
 
     const changedDocument = structuredClone(saved.draft.document);
@@ -654,7 +704,7 @@ describe('NS01 site lifecycle', () => {
       requestId: 'norma-second-publish',
       idempotencyKey: 'f9400000-0000-4000-8000-000000000002',
     });
-    expect(second.version.versionNumber).toBe(2);
+    expect(second.version.versionNumber).toBe(3);
 
     const rollback = await rollbackSiteVersion(database, {
       userId: id.agencyOwner,
@@ -668,7 +718,7 @@ describe('NS01 site lifecycle', () => {
       idempotencyKey: 'f9400000-0000-4000-8000-000000000003',
     });
     expect(rollback.version).toMatchObject({
-      versionNumber: 3,
+      versionNumber: 4,
       rollbackOfVersionId: published.version.id,
       sourceDraftRevision: changed.draft.revision + 1,
     });
@@ -680,9 +730,63 @@ describe('NS01 site lifecycle', () => {
       requestId: 'norma-version-history',
     });
     expect(versions.map(({ versionNumber }) => versionNumber)).toEqual([
-      3, 2, 1,
+      4, 3, 2, 1,
     ]);
     expect(versions[0]!.contentHash).toBe(versions[2]!.contentHash);
+    const thumbnailPublications = await client.query<{
+      version_id: string;
+      status: string;
+    }>(`
+      select version_id, status
+        from app.site_version_thumbnails
+       where site_id = '${current.id}'
+       order by created_at
+    `);
+    expect(thumbnailPublications.rows).toEqual([
+      { version_id: published.version.id, status: 'pending' },
+      { version_id: second.version.id, status: 'pending' },
+      { version_id: rollback.version.id, status: 'pending' },
+    ]);
+    const thumbnailJobs = await client.query<{ count: number }>(`
+      select count(*)::integer count
+        from internal.outbox_jobs
+       where type = 'sites.thumbnail.capture'
+         and aggregate_id in (
+           '${published.version.id}',
+           '${second.version.id}',
+           '${rollback.version.id}'
+         )
+    `);
+    expect(thumbnailJobs.rows[0]?.count).toBe(3);
+
+    // Existing publications created before the thumbnail migration are
+    // reconciled idempotently when their overview is first loaded.
+    await client.exec(`
+      delete from internal.outbox_jobs
+       where idempotency_key = 'sites.thumbnail.capture:${rollback.version.id}';
+      delete from app.site_version_thumbnails
+       where version_id = '${rollback.version.id}';
+    `);
+    await expect(
+      loadCurrentSiteThumbnail(database, {
+        userId: id.agencyOwner,
+        ownerOrganizationId: id.agency,
+        siteType: 'agency',
+        requestId: 'norma-thumbnail-backfill',
+      })
+    ).resolves.toMatchObject({
+      publishedVersionId: rollback.version.id,
+      thumbnail: { status: 'pending', url: null },
+    });
+    const reconciledThumbnail = await client.query<{ count: number }>(`
+      select count(*)::integer count
+        from app.site_version_thumbnails thumbnail
+        join internal.outbox_jobs job
+          on job.aggregate_id = thumbnail.version_id::text
+       where thumbnail.version_id = '${rollback.version.id}'
+         and job.type = 'sites.thumbnail.capture'
+    `);
+    expect(reconciledThumbnail.rows[0]?.count).toBe(1);
   });
 
   it('requires moderation for the default Distributor publication policy', async () => {
@@ -714,12 +818,12 @@ describe('NS01 site lifecycle', () => {
     });
     await expect(
       resolvePublicSiteByPlatformPath(database, {
-        pathname: '/networks/' + id.agency,
+        pathname: '/networks/norma-agency',
       })
     ).resolves.toMatchObject({
       kind: 'page',
       pagePath: '/',
-      canonicalBasePath: '/networks/' + id.agency,
+      canonicalBasePath: '/networks/norma-agency',
     });
     await expect(
       claimSitePlatformRoute(database, {
@@ -749,7 +853,7 @@ describe('NS01 site lifecycle', () => {
     });
     await expect(
       resolvePublicSiteByPlatformPath(database, {
-        pathname: '/networks/' + id.agency + '/legal',
+        pathname: '/networks/norma-agency/legal',
       })
     ).resolves.toEqual({
       kind: 'redirect',
@@ -1081,6 +1185,21 @@ describe('NS01 site lifecycle', () => {
       status: 'pending',
       sourceDraftRevision: submittedDraft.draft.revision,
     });
+    const moderationPreview =
+      await getSiteModerationSubmissionPreview(database, {
+        userId: id.agencyOwner,
+        distributorOrganizationId: id.distributor,
+        siteId: current.id,
+        submissionId: submitted.submission.id,
+        requestId: 'norma-moderation-preview',
+      });
+    expect(
+      moderationPreview.bundle.pagesByPath['/']!.seo.title
+    ).toBe('Submitted Distributor title');
+    expect(moderationPreview.bundle.provenance).toMatchObject({
+      moderationSubmissionId: submitted.submission.id,
+      sourceDraftRevision: submittedDraft.draft.revision,
+    });
 
     const laterDocument = structuredClone(submittedDraft.draft.document);
     laterDocument.pages[0]!.seo.title = 'Unreviewed later title';
@@ -1105,42 +1224,80 @@ describe('NS01 site lifecycle', () => {
     expect(approved).toMatchObject({
       replayed: false,
       submission: { status: 'approved', decisionReason: null },
-      version: {
-        publishReason: null,
-        sourceDraftRevision: submittedDraft.draft.revision,
-        bundle: {
-          provenance: {
-            moderationSubmissionId: submitted.submission.id,
-          },
-        },
-      },
     });
-    if (!('version' in approved) || !approved.version) {
-      throw new Error('Expected a published version');
-    }
-    expect(approved.version.bundle.pagesByPath['/']!.seo.title).toBe(
-      'Submitted Distributor title'
-    );
-    const after = await getSite(database, {
+    const afterApproval = await getSite(database, {
       userId: id.distributorOwner,
       ownerOrganizationId: id.distributor,
       siteType: 'distributor',
       siteId: current.id,
       requestId: 'norma-moderation-after',
     });
-    expect(after).toMatchObject({
-      publicationStatus: 'changes_pending',
-      publishedVersionId: approved.version.id,
+    expect(afterApproval).toMatchObject({
+      publicationStatus: 'approved',
+      publishedVersionId: current.publishedVersionId,
       draft: { revision: laterDraft.draft.revision },
     });
     await expect(
       resolvePublicSiteByPlatformPath(database, {
-        pathname: '/networks/' + id.distributor,
+        pathname: '/networks/norma-distributor',
       })
     ).resolves.toMatchObject({
       kind: 'page',
       pagePath: '/',
-      canonicalBasePath: '/networks/' + id.distributor,
+      page: {
+        seo: { title: 'Norma Distributor — Coming soon' },
+      },
+    });
+
+    const published = await publishSiteDraft(database, {
+      userId: id.distributorOwner,
+      ownerOrganizationId: id.distributor,
+      siteType: 'distributor',
+      siteId: current.id,
+      expectedDraftRevision: laterDraft.draft.revision,
+      reason: 'Distributor launched the approved release',
+      requestId: 'norma-moderation-publish',
+      idempotencyKey: 'f9400000-0000-4000-8000-000000000007',
+    });
+    expect(published.version).toMatchObject({
+      sourceDraftRevision: submittedDraft.draft.revision,
+      bundle: {
+        provenance: {
+          moderationSubmissionId: submitted.submission.id,
+        },
+      },
+    });
+    expect(published.version.bundle.pagesByPath['/']!.seo.title).toBe(
+      'Submitted Distributor title'
+    );
+    const afterPublication = await getSite(database, {
+      userId: id.distributorOwner,
+      ownerOrganizationId: id.distributor,
+      siteType: 'distributor',
+      siteId: current.id,
+      requestId: 'norma-publication-after',
+    });
+    expect(afterPublication).toMatchObject({
+      publicationStatus: 'changes_pending',
+      publishedVersionId: published.version.id,
+      draft: { revision: laterDraft.draft.revision },
+    });
+    const approvedThumbnail = await client.query<{
+      status: string;
+    }>(`
+      select status
+        from app.site_version_thumbnails
+       where version_id = '${published.version.id}'
+    `);
+    expect(approvedThumbnail.rows).toEqual([{ status: 'pending' }]);
+    await expect(
+      resolvePublicSiteByPlatformPath(database, {
+        pathname: '/networks/norma-distributor',
+      })
+    ).resolves.toMatchObject({
+      kind: 'page',
+      pagePath: '/',
+      canonicalBasePath: '/networks/norma-distributor',
     });
   });
 

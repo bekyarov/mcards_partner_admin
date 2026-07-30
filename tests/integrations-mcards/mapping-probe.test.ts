@@ -76,8 +76,11 @@ describe('mCards safe reference probes', () => {
   it('requires a card to be returned under the mapped Distributor', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        Response.json({
+      vi.fn(async (request: RequestInfo | URL) => {
+        const url = new URL(String(request));
+        expect(url.pathname).toBe('/api/distributors/v1/distributor_cards');
+        expect(url.searchParams.get('distributor_uuid')).toBe(distributorId);
+        return Response.json({
           distributor_cards: [
             {
               uuid: cardId,
@@ -85,8 +88,8 @@ describe('mCards safe reference probes', () => {
             },
           ],
           pagination: { page: 1, per_page: 100, count: 1, total_count: 1 },
-        })
-      )
+        });
+      })
     );
     const result = await probeMCardsResource({
       ...base,

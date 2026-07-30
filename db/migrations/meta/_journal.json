@@ -267,6 +267,34 @@
       "when": 1785408600000,
       "tag": "0037_norma-default-platform-routes",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1785414000000,
+      "tag": "0038_vertical-site-presets",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1785417600000,
+      "tag": "0039_norma-site-version-thumbnails",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1785421200000,
+      "tag": "0040_norma-distributor-controlled-site-publishing",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1785424800000,
+      "tag": "0041_distributor-pipeline-lifecycle",
+      "breakpoints": true
     }
   ]
 }

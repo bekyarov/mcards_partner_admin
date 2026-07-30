@@ -74,4 +74,60 @@ describe("site builder editor bundle", () => {
       hiddenPage.path
     );
   });
+
+  it("renders the shared card and phone previews from compiled program presentation", () => {
+    const document = materializeSitePreset(
+      sitePresets.distributor_church,
+      { organizationName: "Hope Church" }
+    );
+    const bundle = createSiteBuilderEditorBundle({
+      document,
+      organizationId: "d0000000-0000-4000-8000-000000000010",
+      revision: 1,
+      siteId: "d0000000-0000-4000-8000-000000000011",
+      siteType: "distributor",
+    });
+    bundle.programPresentation = {
+      brand: {
+        sourceVersionId: "d0000000-0000-4000-8000-000000000012",
+        document: {
+          displayName: "Hope Church",
+          colors: {
+            primary: "#064E3B",
+            accent: "#F59E0B",
+            background: "#FFFFFF",
+          },
+        },
+      },
+      cardProduct: {
+        sourceVersionId: "d0000000-0000-4000-8000-000000000013",
+        document: {
+          name: "Hope Community Card",
+          networkLabel: "Hope Gives",
+          providerStyling: {
+            gradientStart: "#064E3B",
+            gradientEnd: "#10B981",
+          },
+          presentation: { lastFour: "4242" },
+        },
+      },
+      appComposition: {
+        sourceVersionId: "d0000000-0000-4000-8000-000000000014",
+        document: { homeTitle: "Welcome to Hope" },
+      },
+    };
+
+    const html = renderToStaticMarkup(
+      createElement(PublicSite, {
+        basePath: "#",
+        bundle,
+        page: bundle.pagesByPath["/"]!,
+      })
+    );
+    expect(html).toContain("Hope Gives");
+    expect(html).toContain("4242");
+    expect(html).toContain("Your Hope Church Rewards");
+    expect(html).toContain("Apps");
+    expect(html).toContain("card and member app preview");
+  });
 });

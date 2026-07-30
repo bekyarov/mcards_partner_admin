@@ -1,41 +1,23 @@
-import { notFound } from 'next/navigation';
-import { AdminFrame } from '@/components/admin/admin-frame';
-import { DistributorAnalyticsConsole } from '@/components/admin/distributor-analytics-console';
-import { requirePortalWorkspace } from '@/lib/auth/workspaces';
-import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
+"use client";
 
-export default async function DistributorAnalyticsPage({
-  params,
-}: {
-  params: Promise<{ distributor: string }>;
-}) {
-  const { distributor } = await params;
-  const { selectedWorkspace } = await requirePortalWorkspace(
-    'distributor',
-    distributor
-  );
-  if (
-    !selectedWorkspace ||
-    selectedWorkspace.organizationId !== distributor ||
-    !selectedWorkspace.permissionKeys.includes('distributor.analytics.read')
-  ) {
-    notFound();
-  }
+import { DistributorAdminPageFrame } from "@/components/admin/admin-page-frame";
+import { DistributorAnalyticsConsole } from "@/components/admin/distributor-analytics-console";
+import { useWorkspace } from "@/components/auth/workspace-provider";
+
+export default function DistributorAnalyticsPage() {
+  const workspace = useWorkspace()?.selectedWorkspace;
+  if (!workspace || workspace.type !== "distributor") return null;
   return (
-    <AdminFrame
+    <DistributorAdminPageFrame
       description="Declared metrics, bounded coverage, synchronization health, reconciliation, and expiring exports."
-      navItems={distributorAdminNav(distributor)}
-      preferProvidedTitle
-      role="network_admin"
-      scope={selectedWorkspace.name}
       title="Analytics"
     >
       <DistributorAnalyticsConsole
-        canExport={selectedWorkspace.permissionKeys.includes(
-          'distributor.analytics.export'
+        canExport={workspace.permissionKeys.includes(
+          "distributor.analytics.export"
         )}
-        organizationId={distributor}
+        organizationId={workspace.organizationId}
       />
-    </AdminFrame>
+    </DistributorAdminPageFrame>
   );
 }

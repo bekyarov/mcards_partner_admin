@@ -186,6 +186,13 @@ export async function loadMappedCardsPaymentOverview(
           return {
             id: programId,
             title: program.data.distributor_card_title,
+            imageUrl:
+              program.data.distributor_card_image_url ??
+              programList.data.distributor_cards.find(
+                (card) =>
+                  card.distributor_card_uuid.toLowerCase() === programId
+              )?.distributor_card_image_url ??
+              null,
             issuedCards: issued.data.cardholder_cards.map((card) => ({
               id: card.cardholder_card_uuid.toLowerCase(),
               title: card.title ?? null,

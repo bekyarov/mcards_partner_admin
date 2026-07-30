@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DatabaseExecutor } from '@/lib/db';
 import {
   MCardsProviderError,
@@ -49,11 +49,29 @@ export async function resolveMappedProviderContext(
       apiBaseUrl: externalConnections.apiBaseUrl,
       credentialReference: externalConnections.credentialReference,
       capabilities: externalConnections.capabilities,
+      mappings: sql<
+        Array<{
+          resourceType: MCardsResourceType;
+          externalId: string;
+        }>
+      >`coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'resourceType', ${externalMappings.resourceType},
+            'externalId', ${externalMappings.externalId}
+          )
+        ) filter (where ${externalMappings.id} is not null),
+        '[]'::jsonb
+      )`,
     })
     .from(mCardsMappingSets)
     .innerJoin(
       externalConnections,
       eq(externalConnections.id, mCardsMappingSets.connectionId)
+    )
+    .leftJoin(
+      externalMappings,
+      eq(externalMappings.mappingSetId, mCardsMappingSets.id)
     )
     .where(
       and(
@@ -61,10 +79,24 @@ export async function resolveMappedProviderContext(
           mCardsMappingSets.distributorOrganizationId,
           input.distributorOrganizationId
         ),
-        eq(mCardsMappingSets.status, 'active'),
+        inArray(mCardsMappingSets.status, [
+          'valid',
+          'active',
+          'degraded',
+        ]),
+        eq(mCardsMappingSets.associationConfirmed, true),
         eq(externalConnections.status, 'active')
       )
     )
+    .groupBy(
+      mCardsMappingSets.id,
+      externalConnections.id,
+      externalConnections.environment,
+      externalConnections.apiBaseUrl,
+      externalConnections.credentialReference,
+      externalConnections.capabilities
+    )
+    .orderBy(desc(mCardsMappingSets.version))
     .limit(1);
   if (!row) {
     throw new MCardsProviderError({
@@ -73,15 +105,8 @@ export async function resolveMappedProviderContext(
       evidence: evidence(input.operationKey),
     });
   }
-  const mappingRows = await database
-    .select({
-      resourceType: externalMappings.resourceType,
-      externalId: externalMappings.externalId,
-    })
-    .from(externalMappings)
-    .where(eq(externalMappings.mappingSetId, row.mappingSetId));
   const resources = new Map<MCardsResourceType, string[]>();
-  for (const mapping of mappingRows) {
+  for (const mapping of row.mappings) {
     resources.set(mapping.resourceType, [
       ...(resources.get(mapping.resourceType) ?? []),
       mapping.externalId,

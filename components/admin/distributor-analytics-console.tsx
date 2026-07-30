@@ -1,8 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Download, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  adminQueryKeys,
+  distributorAnalyticsQueryOptions,
+  fetchPrivateJson,
+} from '@/lib/client/admin-query';
 
 type AnalyticsModel = {
   source: 'local_provider_projection';
@@ -56,18 +62,6 @@ type AnalyticsModel = {
   coverage: { complete: false; statement: string };
 };
 
-function responseError(payload: unknown) {
-  if (payload && typeof payload === 'object' && 'error' in payload) {
-    const value = (payload as {
-      error?: string | { message?: string; code?: string };
-    }).error;
-    return typeof value === 'string'
-      ? value
-      : value?.message ?? value?.code ?? 'Request failed';
-  }
-  return 'Request failed';
-}
-
 export function DistributorAnalyticsConsole({
   organizationId,
   canExport,
@@ -75,50 +69,15 @@ export function DistributorAnalyticsConsole({
   organizationId: string;
   canExport: boolean;
 }) {
-  const [model, setModel] = useState<AnalyticsModel | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [exporting, setExporting] = useState(false);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `/api/v1/distributors/${organizationId}/analytics`,
-        { cache: 'no-store', headers: { 'X-Request-ID': crypto.randomUUID() } }
-      );
-      const payload: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(responseError(payload));
-      setModel(payload as AnalyticsModel);
-    } catch (cause) {
-      setModel(null);
-      setError(cause instanceof Error ? cause.message : 'Analytics failed');
-    } finally {
-      setLoading(false);
-    }
-  }, [organizationId]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const degraded = useMemo(
-    () =>
-      Boolean(
-        model?.metrics.some(({ status }) => status !== 'fresh') ||
-          model?.sync.scopes.some(
-            ({ status, lastErrorCode }) => status !== 'active' || lastErrorCode
-          )
-      ),
-    [model]
+  const queryClient = useQueryClient();
+  const query = useQuery(
+    distributorAnalyticsQueryOptions<AnalyticsModel>(organizationId)
   );
-
-  async function requestExport() {
-    if (!model) return;
-    setExporting(true);
-    try {
-      const response = await fetch(
+  const model = query.data ?? null;
+  const exportMutation = useMutation({
+    mutationFn: async () => {
+      if (!model) throw new Error('Analytics are not loaded');
+      await fetchPrivateJson(
         `/api/v1/distributors/${organizationId}/exports`,
         {
           method: 'POST',
@@ -132,27 +91,59 @@ export function DistributorAnalyticsConsole({
             to: model.window.to,
             maxRows: 10_000,
           }),
-        }
+        },
+        'Export failed'
       );
-      const payload: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(responseError(payload));
-      await refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Export failed');
-    } finally {
-      setExporting(false);
-    }
-  }
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.distributorAnalytics(organizationId),
+      }),
+  });
+  const error =
+    exportMutation.error?.message ??
+    query.error?.message ??
+    null;
 
-  if (loading && !model) {
+  const degraded = useMemo(
+    () =>
+      Boolean(
+        model?.metrics.some(({ status }) => status !== 'fresh') ||
+          model?.sync.scopes.some(
+            ({ status, lastErrorCode }) => status !== 'active' || lastErrorCode
+          )
+      ),
+    [model]
+  );
+
+  if (query.isPending && !model) {
     return (
-      <section className="rounded-lg border bg-white p-6 text-sm text-zinc-500 shadow-sm">
-        Refreshing declared local metrics…
-      </section>
+      <div className="grid gap-6">
+        <AnalyticsToolbar
+          canExport={canExport}
+          isFetching
+          onRefresh={() => void query.refetch()}
+        />
+        <section className="grid gap-3 md:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((item) => (
+            <div className="h-32 animate-pulse rounded-lg border bg-white" key={item} />
+          ))}
+          <span className="sr-only">Refreshing declared local metrics…</span>
+        </section>
+      </div>
     );
   }
   if (error && !model) {
-    return <Failure message={error} retry={refresh} />;
+    return (
+      <div className="grid gap-6">
+        <AnalyticsToolbar
+          canExport={canExport}
+          isFetching={query.isFetching}
+          onRefresh={() => void query.refetch()}
+        />
+        <Failure message={error} retry={() => query.refetch()} />
+      </div>
+    );
   }
   if (!model) return null;
   return (
@@ -169,8 +160,8 @@ export function DistributorAnalyticsConsole({
         <div className="flex flex-wrap gap-2">
           {canExport ? (
             <Button
-              disabled={exporting}
-              onClick={() => void requestExport()}
+              disabled={exportMutation.isPending}
+              onClick={() => exportMutation.mutate()}
               size="sm"
               variant="outline"
             >
@@ -179,17 +170,21 @@ export function DistributorAnalyticsConsole({
             </Button>
           ) : null}
           <Button
-            disabled={loading}
-            onClick={() => void refresh()}
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
             size="sm"
             variant="outline"
           >
-            <RefreshCw className="size-4" />
+            <RefreshCw
+              className={`size-4 ${query.isFetching ? 'animate-spin' : ''}`}
+            />
             Refresh
           </Button>
         </div>
       </section>
-      {error ? <Failure message={error} retry={refresh} compact /> : null}
+      {error ? (
+        <Failure message={error} retry={() => query.refetch()} compact />
+      ) : null}
       <section className="grid gap-3 md:grid-cols-3">
         {model.metrics.map((metric) => (
           <div className="rounded-lg border bg-white p-5 shadow-sm" key={`${metric.key}:${metric.currency}`}>
@@ -271,13 +266,46 @@ export function DistributorAnalyticsConsole({
   );
 }
 
+function AnalyticsToolbar({
+  canExport,
+  isFetching,
+  onRefresh,
+}: {
+  canExport: boolean;
+  isFetching: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <section className="flex flex-wrap items-start justify-between gap-4 rounded-lg border bg-white p-5 shadow-sm">
+      <div>
+        <h2 className="font-semibold">Operational analytics</h2>
+        <p className="mt-1 text-sm text-zinc-600">
+          Live metrics load independently from these controls.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {canExport ? (
+          <Button disabled size="sm" variant="outline">
+            <Download className="size-4" />
+            Request CSV
+          </Button>
+        ) : null}
+        <Button disabled={isFetching} onClick={onRefresh} size="sm" variant="outline">
+          <RefreshCw className={`size-4 ${isFetching ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 function Failure({
   message,
   retry,
   compact = false,
 }: {
   message: string;
-  retry: () => Promise<void>;
+  retry: () => void | Promise<unknown>;
   compact?: boolean;
 }) {
   return (

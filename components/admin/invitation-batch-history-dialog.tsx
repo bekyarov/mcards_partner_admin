@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Eye, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,12 @@ import {
 } from '@/components/ui/dialog';
 import type { InvitationBatchHistoryModel } from '@/modules/identity-access';
 import { cn } from '@/lib/utils';
+import {
+  adminQueryFreshness,
+  adminQueryKeys,
+  fetchPrivateJson,
+  privateQueryOptions,
+} from '@/lib/client/admin-query';
 
 export function InvitationBatchHistoryDialog({
   organizationId,
@@ -26,60 +33,53 @@ export function InvitationBatchHistoryDialog({
   canRetry: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [model, setModel] = useState<InvitationBatchHistoryModel | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [retrying, setRetrying] = useState(false);
+  const queryClient = useQueryClient();
   const basePath = `/api/v1/organizations/${organizationId}/invitation-batches/${batchId}`;
-
-  async function load() {
-    setLoading(true);
-    const response = await fetch(basePath, {
-      headers: { 'X-Request-ID': crypto.randomUUID() },
-      cache: 'no-store',
-    });
-    const body = (await response.json().catch(() => null)) as
-      | InvitationBatchHistoryModel
-      | null;
-    setLoading(false);
-    if (!response.ok || !body?.batch) {
-      toast.error('The batch results could not be loaded.');
-      return;
-    }
-    setModel(body);
-  }
-
-  async function retryFailedDeliveries() {
-    setRetrying(true);
-    const response = await fetch(`${basePath}/retry`, {
-      method: 'POST',
-      headers: {
-        'Idempotency-Key': crypto.randomUUID(),
-        'X-Request-ID': crypto.randomUUID(),
-      },
-    });
-    const body = (await response.json().catch(() => null)) as
-      | { retried?: number }
-      | null;
-    setRetrying(false);
-    if (!response.ok || typeof body?.retried !== 'number') {
-      toast.error('Failed deliveries could not be retried.');
-      return;
-    }
-    toast.success(
-      body.retried === 1
-        ? 'One failed delivery was queued again.'
-        : `${body.retried} failed deliveries were queued again.`
-    );
-    await load();
-  }
+  const query = useQuery(
+    privateQueryOptions<InvitationBatchHistoryModel>({
+      queryKey: adminQueryKeys.invitationBatch(organizationId, batchId),
+      url: basePath,
+      staleTime: adminQueryFreshness.configuration,
+      fallback: 'The batch results could not be loaded.',
+      enabled: open,
+    })
+  );
+  const model = query.data ?? null;
+  const retryMutation = useMutation({
+    mutationFn: async () => {
+      const body = await fetchPrivateJson<{ retried?: number }>(
+        `${basePath}/retry`,
+        {
+          method: 'POST',
+          headers: {
+            'Idempotency-Key': crypto.randomUUID(),
+            'X-Request-ID': crypto.randomUUID(),
+          },
+        },
+        'Failed deliveries could not be retried.'
+      );
+      if (typeof body.retried !== 'number') {
+        throw new Error('Failed deliveries could not be retried.');
+      }
+      return { retried: body.retried };
+    },
+    onSuccess: async (body) => {
+      toast.success(
+        body.retried === 1
+          ? 'One failed delivery was queued again.'
+          : `${body.retried} failed deliveries were queued again.`
+      );
+      await queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.invitationBatch(organizationId, batchId),
+      });
+    },
+    onError: (error) => toast.error(error.message),
+  });
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next && !loading) void load();
-      }}
+      onOpenChange={setOpen}
     >
       <DialogTrigger asChild>
         <Button aria-label="View invitation batch results" size="icon-sm" variant="ghost">
@@ -94,9 +94,13 @@ export function InvitationBatchHistoryDialog({
             invitations are never recreated by retry.
           </DialogDescription>
         </DialogHeader>
-        {loading && !model ? (
+        {query.isPending && !model ? (
           <p className="py-12 text-center text-sm text-zinc-500" role="status">
             Loading batch results…
+          </p>
+        ) : query.error && !model ? (
+          <p className="py-12 text-center text-sm text-red-700">
+            {query.error.message}
           </p>
         ) : model ? (
           <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
@@ -183,9 +187,12 @@ export function InvitationBatchHistoryDialog({
             </a>
           </Button>
           {canRetry && model?.retryableCount ? (
-            <Button disabled={retrying} onClick={() => void retryFailedDeliveries()}>
+            <Button
+              disabled={retryMutation.isPending}
+              onClick={() => retryMutation.mutate()}
+            >
               <RotateCcw className="size-4" />
-              {retrying
+              {retryMutation.isPending
                 ? 'Queuing…'
                 : `Retry ${model.retryableCount} failed ${model.retryableCount === 1 ? 'delivery' : 'deliveries'}`}
             </Button>

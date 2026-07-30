@@ -1,11 +1,27 @@
-import { AdminFrame } from '@/components/admin/admin-frame';
+import { Suspense } from 'react';
+import {
+  AdminContentLoading,
+  PartnerAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { OrganizationUserManagementLive } from '@/components/admin/organization-user-management-live';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
 import { loadOrganizationUserManagement } from '@/modules/identity-access/application/user-management';
 
-export default async function GroupUsersPage() {
+export default function GroupUsersPage() {
+  return (
+    <PartnerAdminPageFrame
+      description="Manage direct Agency memberships, role-based access, invitations, and access reviews."
+      title="Portal users"
+    >
+      <Suspense fallback={<AdminContentLoading label="Loading portal users…" />}>
+        <PartnerUsersContent />
+      </Suspense>
+    </PartnerAdminPageFrame>
+  );
+}
+
+async function PartnerUsersContent() {
   const { session, selectedWorkspace } =
     await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
@@ -15,15 +31,5 @@ export default async function GroupUsersPage() {
     organizationType: 'partner',
     requestId: crypto.randomUUID(),
   });
-  return (
-    <AdminFrame
-      description="Manage direct Agency memberships, role-based access, invitations, and access reviews."
-      navItems={partnerAdminNav()}
-      role="partner_admin"
-      scope={selectedWorkspace.name}
-      title="Portal users"
-    >
-      <OrganizationUserManagementLive model={model} />
-    </AdminFrame>
-  );
+  return <OrganizationUserManagementLive model={model} />;
 }

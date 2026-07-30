@@ -1,32 +1,20 @@
-import { notFound } from 'next/navigation';
-import { AdminFrame } from '@/components/admin/admin-frame';
-import { PartnerPortfolioConsole } from '@/components/admin/partner-portfolio-console';
-import { requirePortalWorkspace } from '@/lib/auth/workspaces';
-import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
+"use client";
 
-export default async function PartnerTransactionsPage() {
-  const { selectedWorkspace } = await requirePortalWorkspace('partner');
-  if (
-    !selectedWorkspace ||
-    !selectedWorkspace.permissionKeys.includes('partner.analytics.read')
-  ) {
-    notFound();
-  }
+import { PartnerAdminPageFrame } from "@/components/admin/admin-page-frame";
+import { AgencyTransactionsConsole } from "@/components/admin/transactions-manager";
+import { useWorkspace } from "@/components/auth/workspace-provider";
+
+export default function PartnerTransactionsPage() {
+  const workspace = useWorkspace()?.selectedWorkspace;
+  if (!workspace || workspace.type !== "partner") return null;
   return (
-    <AdminFrame
-      description="Recent transaction activity constrained by current governance and explicit transfer-history policy."
-      navItems={partnerAdminNav()}
-      preferProvidedTitle
-      role="partner_admin"
-      scope={selectedWorkspace.name}
+    <PartnerAdminPageFrame
+      description="Search and inspect transaction activity across every distributor in the network."
       title="Transactions"
     >
-      <PartnerPortfolioConsole
-        canExport={selectedWorkspace.permissionKeys.includes(
-          'partner.analytics.export'
-        )}
-        organizationId={selectedWorkspace.organizationId}
+      <AgencyTransactionsConsole
+        organizationId={workspace.organizationId}
       />
-    </AdminFrame>
+    </PartnerAdminPageFrame>
   );
 }

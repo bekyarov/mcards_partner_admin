@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
+import { toast } from "sonner";
 import {
   Check,
   ChevronDown,
@@ -12,11 +14,12 @@ import {
   Megaphone,
   PencilLine,
   QrCode,
+  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import { anonymousAvatar, anonymousId, merchantName, transactionCategory } from "@/components/distributor/activity-ledger";
-import { MarketplacePhonePreview } from "@/components/distributor/features-editor";
-import { CardPreview } from "@/components/shared/card-preview";
+// import { MarketplacePhonePreview } from "@/components/distributor/features-editor";
+// import { CardPreview } from "@/components/shared/card-preview";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -33,13 +36,15 @@ type Task = {
 
 export function DistributorLaunchOverview({
   distributor,
-  appConfig,
-  card,
+  // appConfig,
+  // card,
   tasks,
   stats,
   transactions = [],
+  recentActivity,
   previewOnly = false,
   adminHref,
+  siteThumbnail,
 }: {
   distributor: Distributor;
   appConfig: AppConfig;
@@ -47,14 +52,111 @@ export function DistributorLaunchOverview({
   tasks: Task[];
   stats?: ReactNode;
   transactions?: Transaction[];
+  recentActivity?: ReactNode;
   previewOnly?: boolean;
   adminHref?: string;
+  siteThumbnail?: {
+    siteId: string;
+    publishedVersionId: string | null;
+    status: "pending" | "ready" | "failed" | null;
+    url: string | null;
+  } | null;
 }) {
+  const router = useRouter();
+  const thumbnailCaptureVersion = useRef<string | null>(null);
+  const [isThumbnailGenerating, setIsThumbnailGenerating] = useState(false);
   const completeCount = tasks.filter((task) => task.complete).length;
   const progress = Math.round((completeCount / tasks.length) * 100);
   const publicUrl = `/networks/${distributor.slug}`;
   const landingTask = tasks.find((task) => task.icon === "layout");
   const campaignTask = tasks.find((task) => task.icon === "campaign");
+
+  const requestThumbnail = useCallback(async ({
+    force,
+    notify,
+  }: {
+    force: boolean;
+    notify: boolean;
+  }) => {
+    if (
+      !siteThumbnail?.publishedVersionId ||
+      (siteThumbnail.status === "ready" && siteThumbnail.url)
+    ) {
+      return;
+    }
+
+    setIsThumbnailGenerating(true);
+    try {
+      const response = await fetch(
+        `/api/v1/sites/${siteThumbnail.siteId}/thumbnail`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            organizationId: distributor.id,
+            siteType: "distributor",
+            retry: force,
+          }),
+        }
+      );
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(
+          result?.error?.message ?? "The site preview could not be generated."
+        );
+      }
+      router.refresh();
+      if (result?.thumbnail?.status === "failed") {
+        throw new Error(
+          "Site preview generation failed. Check the thumbnail service and try again."
+        );
+      }
+      if (
+        result?.thumbnail?.status === "ready" &&
+        !result.thumbnail.url
+      ) {
+        throw new Error(
+          "The site preview exists but is temporarily unavailable. Try refreshing it again."
+        );
+      }
+      if (notify) {
+        toast.success(
+          result?.thumbnail?.status === "ready"
+            ? "Site preview generated"
+            : "Site preview generation started"
+        );
+      }
+    } catch (error) {
+      if (notify) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "The site preview could not be generated."
+        );
+      }
+    } finally {
+      setIsThumbnailGenerating(false);
+    }
+  }, [
+    distributor.id,
+    router,
+    siteThumbnail?.publishedVersionId,
+    siteThumbnail?.siteId,
+    siteThumbnail?.status,
+    siteThumbnail?.url,
+  ]);
+
+  useEffect(() => {
+    if (
+      siteThumbnail?.status !== "pending" ||
+      !siteThumbnail.publishedVersionId ||
+      thumbnailCaptureVersion.current === siteThumbnail.publishedVersionId
+    ) {
+      return;
+    }
+    thumbnailCaptureVersion.current = siteThumbnail.publishedVersionId;
+    void requestThumbnail({ force: false, notify: false });
+  }, [requestThumbnail, siteThumbnail?.publishedVersionId, siteThumbnail?.status]);
 
   return (
     <section className={cn(previewOnly ? "" : "mt-6 space-y-6")}>
@@ -63,25 +165,64 @@ export function DistributorLaunchOverview({
             {stats ? <div className="grid gap-3 p-4 pb-0 md:grid-cols-2 lg:grid-cols-4">{stats}</div> : null}
             <div className="relative h-[540px]">
             <div className="absolute bottom-10 left-1/2 h-[475px] w-[1180px] -translate-x-1/2">
-            <Link
-              aria-label={`Open ${distributor.name} public site`}
-              className="group absolute bottom-0 left-0 h-[450px] w-[740px] overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 shadow-[0_24px_60px_rgba(0,0,0,0.2)]"
-              href={publicUrl}
-              target="_blank"
-            >
-              <div className="absolute inset-x-0 top-0 z-10 flex h-9 items-center gap-2 border-b border-white/10 bg-zinc-950 px-3">
-                <div className="flex gap-1.5"><span className="size-2 rounded-full bg-red-400" /><span className="size-2 rounded-full bg-amber-400" /><span className="size-2 rounded-full bg-emerald-400" /></div>
-                <div className="ml-2 min-w-0 flex-1 truncate rounded bg-white/10 px-3 py-1 text-[10px] text-white/60">mcards.com/{distributor.slug}</div>
-                <ExternalLink className="size-3 text-white/60 transition-colors group-hover:text-white" />
-              </div>
-              <iframe aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 top-9 h-[calc(100%_-_2.25rem)] w-full border-0 bg-white" src={publicUrl} tabIndex={-1} title={`${distributor.name} site thumbnail`} />
-            </Link>
+            <div className="absolute bottom-0 left-0 h-[450px] w-[740px] overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 shadow-[0_24px_60px_rgba(0,0,0,0.2)]">
+              <Link
+                aria-label={`Open ${distributor.name} public site`}
+                className="group absolute inset-0"
+                href={publicUrl}
+                target="_blank"
+              >
+                <div className="absolute inset-x-0 top-0 z-10 flex h-9 items-center gap-2 border-b border-white/10 bg-zinc-950 px-3">
+                  <div className="flex gap-1.5"><span className="size-2 rounded-full bg-red-400" /><span className="size-2 rounded-full bg-amber-400" /><span className="size-2 rounded-full bg-emerald-400" /></div>
+                  <div className="ml-2 min-w-0 flex-1 truncate rounded bg-white/10 px-3 py-1 text-[10px] text-white/60">mcards.com/{distributor.slug}</div>
+                  <ExternalLink className="size-3 text-white/60 transition-colors group-hover:text-white" />
+                </div>
+                <SiteThumbnailPreview
+                  distributorName={distributor.name}
+                  publicUrl={publicUrl}
+                  thumbnail={siteThumbnail}
+                />
+              </Link>
+              {siteThumbnail?.publishedVersionId &&
+              !(
+                siteThumbnail.status === "ready" && siteThumbnail.url
+              ) ? (
+                <Button
+                  className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 bg-white shadow-sm hover:bg-zinc-50"
+                  disabled={isThumbnailGenerating}
+                  onClick={() => {
+                    void requestThumbnail({ force: true, notify: true });
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  <RefreshCw
+                    className={cn(
+                      "size-3.5",
+                      isThumbnailGenerating && "animate-spin"
+                    )}
+                  />
+                  {isThumbnailGenerating
+                    ? siteThumbnail.status === "ready"
+                      ? "Refreshing preview…"
+                      : "Generating preview…"
+                    : siteThumbnail.status === "failed"
+                      ? "Retry preview"
+                      : siteThumbnail.status === "ready"
+                        ? "Refresh preview"
+                        : "Generate preview"}
+                </Button>
+              ) : null}
+            </div>
 
+            {/* Temporarily hidden because the hero preview already includes the phone.
             <div className="absolute bottom-0 left-[660px] z-10 h-[350px] w-[170px]">
               <div className="w-[370px] origin-top-left scale-[.46]">
                 <MarketplacePhonePreview distributor={distributor} appConfig={appConfig} card={card} />
               </div>
             </div>
+            */}
 
             <div className="absolute right-0 top-5 z-30 w-[290px]">
               <p className="mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Quick actions</p>
@@ -93,10 +234,12 @@ export function DistributorLaunchOverview({
               </div>
             </div>
 
+            {/* Temporarily hidden because the hero preview already includes the card.
             <div className="absolute bottom-[-4px] left-[-80px] z-20 w-[250px] drop-shadow-[0_24px_26px_rgba(0,0,0,0.3)]">
               <CardPreview card={card} />
             </div>
             <div className="absolute bottom-[-6px] left-[-90px] h-6 w-[300px] rounded-full bg-black/10 blur-xl" />
+            */}
             </div>
             </div>
           </div>
@@ -149,6 +292,8 @@ export function DistributorLaunchOverview({
             <h2 className="font-semibold text-zinc-950">Recent activity</h2>
             <p className="mt-1 text-sm text-zinc-500">Latest transactions from this card program.</p>
           </div>
+          {recentActivity ?? (
+            <>
           <div className="divide-y divide-zinc-100">
             {transactions.length ? transactions.slice(0, 5).map((transaction) => (
               <div className="flex items-center gap-3 p-4" key={transaction.id}>
@@ -173,10 +318,87 @@ export function DistributorLaunchOverview({
               <Link href={`/networks/${distributor.slug}/admin/transactions`}>View all activity</Link>
             </Button>
           </div>
+            </>
+          )}
         </div>
         </div>
       ) : null}
     </section>
+  );
+}
+
+function SiteThumbnailPreview({
+  distributorName,
+  publicUrl,
+  thumbnail,
+}: {
+  distributorName: string;
+  publicUrl: string;
+  thumbnail?: {
+    siteId: string;
+    publishedVersionId: string | null;
+    status: "pending" | "ready" | "failed" | null;
+    url: string | null;
+  } | null;
+}) {
+  if (thumbnail?.status === "ready" && thumbnail.url) {
+    return (
+      // This is a short-lived private Storage URL generated on the server.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        alt={`${distributorName} published website preview`}
+        className="pointer-events-none absolute inset-x-0 bottom-0 top-9 h-[calc(100%_-_2.25rem)] w-full bg-white object-cover object-top"
+        src={thumbnail.url}
+      />
+    );
+  }
+
+  if (thumbnail?.publishedVersionId) {
+    return (
+      <>
+        <iframe
+          aria-label={`${distributorName} live website preview`}
+          className="pointer-events-none absolute inset-x-0 bottom-0 top-9 h-[calc(100%_-_2.25rem)] w-full bg-white"
+          src={publicUrl}
+          tabIndex={-1}
+          title={`${distributorName} live website preview`}
+        />
+        <span className="pointer-events-none absolute bottom-3 left-3 z-20 rounded-full border border-zinc-200 bg-white/90 px-2.5 py-1 text-[10px] font-medium text-zinc-600 shadow-sm backdrop-blur">
+          {thumbnail.status === "failed"
+            ? "Live preview"
+            : "Refreshing preview…"}
+        </span>
+      </>
+    );
+  }
+
+  const content = !thumbnail?.publishedVersionId
+    ? {
+        title: "No published preview yet",
+        detail: "Publish the site to create its first thumbnail.",
+      }
+    : thumbnail.status === "failed"
+      ? {
+          title: "Preview unavailable",
+          detail: "The published site is live. Retry its thumbnail job.",
+        }
+      : {
+          title: "Creating published preview",
+          detail: "The latest site thumbnail is being generated.",
+        };
+
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 top-9 grid h-[calc(100%_-_2.25rem)] place-items-center bg-white">
+      <div className="max-w-xs text-center">
+        <Globe2 className="mx-auto size-8 text-zinc-300" />
+        <p className="mt-3 text-sm font-semibold text-zinc-800">
+          {content.title}
+        </p>
+        <p className="mt-1 text-xs leading-5 text-zinc-500">
+          {content.detail}
+        </p>
+      </div>
+    </div>
   );
 }
 

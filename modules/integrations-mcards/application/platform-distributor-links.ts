@@ -2,7 +2,10 @@ import { and, desc, eq, ne } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import { withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
 import { organizations } from '@/modules/organizations/infrastructure/db/schema';
-import { type ProviderDistributor } from '../domain/lyra-dtos';
+import {
+  type ProviderDistributor,
+  type ProviderDistributorCard,
+} from '../domain/lyra-dtos';
 import { MCardsIntegrationInvariantError } from '../domain/integration';
 import {
   MCardsProviderError,
@@ -32,6 +35,16 @@ type ProviderDistributorPage = {
   };
 };
 
+type ProviderDistributorCardPage = {
+  distributor_cards: ProviderDistributorCard[];
+  pagination: {
+    page?: number;
+    per_page?: number;
+    count?: number;
+    total_count?: number;
+  };
+};
+
 export type UatMCardsDistributor = {
   id: string;
   name: string;
@@ -45,6 +58,13 @@ export type UatMCardsDistributor = {
     mappingSetId: string;
     mappingStatus: string;
   } | null;
+};
+
+export type UatMCardsDistributorCard = {
+  id: string;
+  title: string;
+  imageUrl: string | null;
+  status: string;
 };
 
 export type UatMCardsDistributorActivity = {
@@ -102,6 +122,135 @@ export async function collectAllMCardsDistributors(
   throw new MCardsIntegrationInvariantError(
     'The mCards Distributor result exceeded the supported pagination limit'
   );
+}
+
+export async function collectAllMCardsDistributorCards(
+  readPage: (
+    page: number,
+    perPage: number
+  ) => Promise<ProviderDistributorCardPage>
+) {
+  const cards = new Map<string, ProviderDistributorCard>();
+
+  for (let page = 1; page <= maximumPages; page += 1) {
+    const result = await readPage(page, pageSize);
+    for (const card of result.distributor_cards) {
+      cards.set(card.distributor_card_uuid.toLowerCase(), card);
+    }
+
+    const totalCount = result.pagination.total_count;
+    if (typeof totalCount === 'number') {
+      const lastExpectedPage = Math.max(1, Math.ceil(totalCount / pageSize));
+      if (page >= lastExpectedPage) {
+        if (cards.size < totalCount) {
+          throw new MCardsIntegrationInvariantError(
+            'The mCards Distributor Card pagination response was incomplete'
+          );
+        }
+        return [...cards.values()];
+      }
+      if (result.distributor_cards.length < pageSize) {
+        throw new MCardsIntegrationInvariantError(
+          'The mCards Distributor Card pagination response ended early'
+        );
+      }
+    } else if (result.distributor_cards.length < pageSize) {
+      return [...cards.values()];
+    }
+  }
+
+  throw new MCardsIntegrationInvariantError(
+    'The mCards Distributor Card result exceeded the supported pagination limit'
+  );
+}
+
+export async function fetchAllMCardsDistributorCards(input: {
+  connection: ProviderConnection;
+  distributorId: string;
+  requestId: string;
+  readPage?: (
+    page: number,
+    perPage: number
+  ) => Promise<ProviderDistributorCardPage>;
+}) {
+  const port = createMCardsProviderPorts().distributors;
+  return collectAllMCardsDistributorCards(
+    input.readPage ??
+      (async (page, perPage) => {
+        const response = await port.read(
+          lyraHierarchyOperations.distributorCards,
+          {
+            connection: input.connection,
+            correlationId: input.requestId,
+            query: {
+              page,
+              per_page: perPage,
+              distributor_uuid: input.distributorId,
+            },
+          }
+        );
+        return response.data;
+      })
+  );
+}
+
+export async function listUatMCardsDistributorCards(
+  database: Database,
+  input: {
+    userId: string;
+    connectionId: string;
+    distributorId: string;
+    requestId: string;
+  },
+  fetchCards = fetchAllMCardsDistributorCards
+): Promise<{
+  connectionId: string;
+  distributorId: string;
+  fetchedAt: string;
+  items: UatMCardsDistributorCard[];
+}> {
+  const connection = await withAuthorizedPlatformRequest(
+    database,
+    {
+      userId: input.userId,
+      permissionKey: 'platform.integrations.read',
+      requestId: input.requestId,
+    },
+    async ({ transaction }) => {
+      const resolved = await resolveActiveProviderConnection(transaction, {
+        connectionId: input.connectionId,
+        operationKey: lyraHierarchyOperations.distributorCards.key,
+      });
+      if (resolved.environment !== 'uat') {
+        throw new MCardsIntegrationInvariantError(
+          'Distributor Card discovery is limited to UAT connections'
+        );
+      }
+      return resolved;
+    }
+  );
+  const cards = await fetchCards({
+    connection,
+    distributorId: input.distributorId,
+    requestId: input.requestId,
+  });
+  return {
+    connectionId: connection.id,
+    distributorId: input.distributorId.toLowerCase(),
+    fetchedAt: new Date().toISOString(),
+    items: cards
+      .map((card) => ({
+        id: card.distributor_card_uuid.toLowerCase(),
+        title: card.distributor_card_title,
+        imageUrl: card.distributor_card_image_url ?? null,
+        status: card.status ?? 'unknown',
+      }))
+      .sort((left, right) =>
+        left.title.localeCompare(right.title, undefined, {
+          sensitivity: 'base',
+        })
+      ),
+  };
 }
 
 export async function fetchAllMCardsDistributors(input: {

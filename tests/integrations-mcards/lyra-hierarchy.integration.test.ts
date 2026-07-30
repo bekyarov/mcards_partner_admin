@@ -82,8 +82,7 @@ beforeAll(async () => {
       ('${id.mapping}', 'distributor', '${id.distributorExternal}', false),
       ('${id.mapping}', 'distributor_card', '${id.programExternal}', true);
     update internal.mcards_mapping_sets
-    set status = 'active', activated_by_user_id = '${id.owner}',
-        activated_at = now()
+    set status = 'valid'
     where id = '${id.mapping}';
   `);
 });

@@ -1,11 +1,27 @@
-import { AdminFrame } from '@/components/admin/admin-frame';
+import { Suspense } from 'react';
+import {
+  AdminContentLoading,
+  PartnerAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { AuditHistory } from '@/components/admin/audit-history';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
 import { loadOrganizationAuditHistory } from '@/modules/governance-audit';
 
-export default async function PartnerAuditPage() {
+export default function PartnerAuditPage() {
+  return (
+    <PartnerAdminPageFrame
+      description="Privileged Agency activity from the append-only local audit trail."
+      title="Audit history"
+    >
+      <Suspense fallback={<AdminContentLoading label="Loading audit history…" />}>
+        <PartnerAuditContent />
+      </Suspense>
+    </PartnerAdminPageFrame>
+  );
+}
+
+async function PartnerAuditContent() {
   const { session, selectedWorkspace } =
     await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
@@ -15,15 +31,5 @@ export default async function PartnerAuditPage() {
     organizationType: 'partner',
     requestId: crypto.randomUUID(),
   });
-  return (
-    <AdminFrame
-      description="Privileged Agency activity from the append-only local audit trail."
-      navItems={partnerAdminNav()}
-      role="partner_admin"
-      scope={selectedWorkspace.name}
-      title="Audit history"
-    >
-      <AuditHistory model={model} />
-    </AdminFrame>
-  );
+  return <AuditHistory model={model} />;
 }

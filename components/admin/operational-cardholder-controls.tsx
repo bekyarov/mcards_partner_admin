@@ -1,9 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  adminQueryKeys,
+  fetchPrivateJson,
+  privateQueryOptions,
+} from "@/lib/client/admin-query";
 
 type Cardholder = {
   id: string;
@@ -17,17 +23,12 @@ type Cardholder = {
   }[];
 };
 
-function object(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 export function OperationalCardholderControls({
   organizationId,
 }: {
   organizationId: string;
 }) {
+  const queryClient = useQueryClient();
   const [cardholderId, setCardholderId] = useState("");
   const [cardholder, setCardholder] = useState<Cardholder | null>(null);
   const [selectedCardId, setSelectedCardId] = useState("");
@@ -43,23 +44,28 @@ export function OperationalCardholderControls({
     setBusy(true);
     setError(null);
     setMessage(null);
-    const response = await fetch(
-      `/api/v1/distributors/${organizationId}/operations/cardholders/${cardholderId}`,
-      { cache: "no-store" }
-    );
-    const body = await response.json().catch(() => null);
-    setBusy(false);
-    if (!response.ok) {
-      setError(String(object(object(body)?.error)?.code ?? "cardholder_load_failed"));
-      return;
+    const normalizedId = cardholderId.trim();
+    try {
+      const body = await queryClient.fetchQuery(
+        privateQueryOptions<{ item?: Cardholder }>({
+          queryKey: adminQueryKeys.distributorCardholder(
+            organizationId,
+            normalizedId
+          ),
+          url: `/api/v1/distributors/${organizationId}/operations/cardholders/${normalizedId}`,
+          fallback: "Cardholder load failed",
+        })
+      );
+      if (!body.item) throw new Error("cardholder_load_failed");
+      setCardholder(body.item);
+      setSelectedCardId(body.item.cards[0]?.id ?? "");
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "cardholder_load_failed"
+      );
+    } finally {
+      setBusy(false);
     }
-    const item = object(body)?.item as Cardholder | undefined;
-    if (!item) {
-      setError("cardholder_load_failed");
-      return;
-    }
-    setCardholder(item);
-    setSelectedCardId(item.cards[0]?.id ?? "");
   }
 
   async function updateProfile() {
@@ -98,26 +104,35 @@ export function OperationalCardholderControls({
     setBusy(true);
     setError(null);
     setMessage(null);
-    const response = await fetch(url, {
-      method,
-      headers: {
-        "content-type": "application/json",
-        "idempotency-key": crypto.randomUUID(),
-      },
-      body: JSON.stringify(body),
-    });
-    const result = await response.json().catch(() => null);
-    setBusy(false);
-    if (!response.ok) {
-      setError(String(object(object(result)?.error)?.code ?? "provider_command_failed"));
-      return;
+    try {
+      const result = await fetchPrivateJson<Record<string, unknown>>(
+        url,
+        {
+          method,
+          headers: {
+            "content-type": "application/json",
+            "idempotency-key": crypto.randomUUID(),
+          },
+          body: JSON.stringify(body),
+        },
+        "Provider command failed"
+      );
+      const status = String(result.status ?? "unknown");
+      const reconciliation = String(
+        result.reconciliationStatus ?? "unknown"
+      );
+      setMessage(`${success} Status: ${status}; read-back: ${reconciliation}.`);
+      await queryClient.invalidateQueries({
+        queryKey: adminQueryKeys.distributor(organizationId),
+      });
+      await load();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "provider_command_failed"
+      );
+    } finally {
+      setBusy(false);
     }
-    const status = String(object(result)?.status ?? "unknown");
-    const reconciliation = String(
-      object(result)?.reconciliationStatus ?? "unknown"
-    );
-    setMessage(`${success} Status: ${status}; read-back: ${reconciliation}.`);
-    await load();
   }
 
   return (
@@ -153,7 +168,7 @@ export function OperationalCardholderControls({
           </p>
         ) : null}
         {cardholder ? (
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-5">
             <form
               className="space-y-3 rounded-md border p-4"
               onSubmit={(event) => {

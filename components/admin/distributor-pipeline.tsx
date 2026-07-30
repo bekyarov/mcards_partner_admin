@@ -1,179 +1,192 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Columns3, List, Search } from "lucide-react";
+import {
+  Columns3,
+  List,
+  Loader2,
+  PauseCircle,
+  Play,
+  Search,
+} from "lucide-react";
+import { toast } from "sonner";
+import { VerticalIcon } from "@/components/admin/vertical-icon";
+import { DistributorPipelineStageBadge } from "@/components/shared/distributor-pipeline-stage-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { StatusBadge } from "@/components/shared/status-badge";
-import { createdDistributorsStorageKey, type CreatedDistributorRecord } from "@/lib/network-builder/prototype-created-distributors";
 import { routes } from "@/lib/network-builder/routes";
-import type { Application, Distributor, DistributorStatus } from "@/lib/network-builder/types";
+import type {
+  GovernedDistributor,
+  PartnerOrganizationManagementModel,
+  DistributorPipelineStage,
+} from "@/modules/organizations";
 
-type PipelineStage = "application_new" | "reviewing" | DistributorStatus;
+type View = "table" | "kanban";
 
-type PipelineItem = {
-  id: string;
-  name: string;
-  contact: string;
-  type: Distributor["type"];
-  stage: PipelineStage;
-  source: "application" | "distributor";
-  submittedAt: string;
-  slug?: string;
-};
-
-const KANBAN_COLUMN_MIN_WIDTH_REM = 16.5;
-
-const stages: { id: PipelineStage; label: string; description: string }[] = [
-  { id: "application_new", label: "Application", description: "New inbound requests" },
-  { id: "reviewing", label: "Review", description: "Being qualified" },
-  { id: "draft", label: "Draft", description: "Self-serve setup" },
-  { id: "pending_review", label: "Pending review", description: "Waiting approval" },
-  { id: "provisioned", label: "Provisioned", description: "Built by partner" },
+const stages: Array<{
+  id: DistributorPipelineStage;
+  label: string;
+  description: string;
+}> = [
+  { id: "provisioned", label: "Provisioned", description: "Setup created" },
   { id: "invited", label: "Invited", description: "Owner handoff" },
-  { id: "active", label: "Live", description: "Launched" },
-  { id: "suspended", label: "Suspended", description: "Paused" },
+  { id: "ready", label: "Ready", description: "Launch checks passed" },
+  { id: "active", label: "Live", description: "Operating distributors" },
+  { id: "suspended", label: "Suspended", description: "Temporarily paused" },
+  { id: "archived", label: "Archived", description: "Closed organizations" },
 ];
 
+const verticalAvatarTones: Record<
+  GovernedDistributor["verticalIconKey"],
+  string
+> = {
+  building: "bg-slate-700",
+  church: "bg-violet-700",
+  graduation_cap: "bg-blue-700",
+  heart_handshake: "bg-rose-700",
+  hotel: "bg-sky-700",
+  star: "bg-fuchsia-700",
+  store: "bg-teal-700",
+  trophy: "bg-amber-700",
+  users: "bg-indigo-700",
+};
+
 export function DistributorPipeline({
-  applications,
-  distributors,
+  model,
 }: {
-  applications: Application[];
-  distributors: Distributor[];
+  model: PartnerOrganizationManagementModel;
 }) {
-  const [view, setView] = useState<"table" | "kanban">("table");
+  const router = useRouter();
+  const [view, setView] = useState<View>("table");
   const [query, setQuery] = useState("");
-  const localDistributors = useLocalCreatedDistributors();
-  const allDistributors = useMemo(() => {
-    const fixtureSlugs = new Set(distributors.map((distributor) => distributor.slug));
-    return [
-      ...localDistributors.filter((distributor) => !fixtureSlugs.has(distributor.slug)),
-      ...distributors,
-    ];
-  }, [distributors, localDistributors]);
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
-  const items = useMemo<PipelineItem[]>(() => {
-    const applicationItems = applications
-      .filter((application) => application.status !== "rejected")
-      .map((application) => ({
-        id: application.id,
-        name: application.company,
-        contact: application.contact,
-        type: application.desiredType,
-        stage: (application.status === "reviewing" || application.status === "approved" ? "reviewing" : "application_new") as PipelineStage,
-        source: "application" as const,
-        submittedAt: application.submittedAt,
-      }));
-
-    const distributorItems = allDistributors.map((distributor) => ({
-      id: distributor.id,
-      name: distributor.name,
-      contact: distributor.ownerEmail,
-      type: distributor.type,
-      stage: distributor.status,
-      source: "distributor" as const,
-      submittedAt: distributor.createdAt,
-      slug: distributor.slug,
-    }));
-
-    return [...applicationItems, ...distributorItems];
-  }, [allDistributors, applications]);
-
-  const filteredItems = useMemo(() => {
-    const term = query.toLowerCase();
-    return items.filter((item) =>
-      [item.name, item.contact, item.type, item.stage, item.source].join(" ").toLowerCase().includes(term),
+  const items = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) return model.distributors;
+    return model.distributors.filter((distributor) =>
+      [
+        distributor.name,
+        distributor.contactEmail,
+        distributor.vertical,
+        distributor.status,
+        distributor.pipelineStage,
+        distributor.launchState,
+        distributor.readinessStatus,
+        distributor.ownerInvitationStatus,
+        distributor.defaultCurrency,
+        distributor.timeZone,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(term)
     );
-  }, [items, query]);
+  }, [model.distributors, query]);
+
+  async function changeStatus(
+    distributorId: string,
+    status: "active" | "suspended"
+  ) {
+    setPendingId(distributorId);
+    try {
+      const response = await fetch(
+        `/api/v1/organizations/${model.partner.id}/distributors/${distributorId}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": crypto.randomUUID(),
+            "X-Request-ID": crypto.randomUUID(),
+          },
+          body: JSON.stringify({ status }),
+        }
+      );
+      if (!response.ok) {
+        toast.error("The Distributor status could not be changed.");
+        return;
+      }
+      toast.success(
+        status === "active"
+          ? "Distributor reactivated"
+          : "Distributor suspended"
+      );
+      router.refresh();
+    } catch {
+      toast.error("The Distributor status could not be changed.");
+    } finally {
+      setPendingId(null);
+    }
+  }
 
   return (
     <div className="space-y-4">
-      <div>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative max-w-md flex-1">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-            <Input
-              className="pl-9"
-              placeholder="Search distributors, applications, contacts, status"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </div>
-          <div className="inline-flex w-fit rounded-md border border-zinc-200 bg-white p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setView("table");
-              }}
-              className={`inline-flex h-8 cursor-pointer items-center gap-2 rounded px-3 text-sm font-medium ${view === "table" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}
-            >
-              <List className="size-4" />
-              Table
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("kanban")}
-              className={`inline-flex h-8 cursor-pointer items-center gap-2 rounded px-3 text-sm font-medium ${view === "kanban" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"}`}
-            >
-              <Columns3 className="size-4" />
-              Kanban
-            </button>
-          </div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative max-w-md flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
+          <Input
+            className="pl-9"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search distributors, contacts, vertical, status"
+            value={query}
+          />
+        </div>
+        <div className="inline-flex w-fit rounded-md border border-zinc-200 bg-white p-1">
+          <ViewButton
+            active={view === "table"}
+            icon={List}
+            label="Table"
+            onClick={() => setView("table")}
+          />
+          <ViewButton
+            active={view === "kanban"}
+            icon={Columns3}
+            label="Kanban"
+            onClick={() => setView("kanban")}
+          />
         </div>
       </div>
 
       {view === "table" ? (
-        <PipelineTable items={filteredItems} />
+        <PipelineTable
+          canSuspend={model.permissions.canSuspend}
+          items={items}
+          onChangeStatus={changeStatus}
+          pendingId={pendingId}
+        />
       ) : (
-        <>
-          <PipelineKanban items={filteredItems} />
-        </>
+        <PipelineKanban
+          canSuspend={model.permissions.canSuspend}
+          items={items}
+          onChangeStatus={changeStatus}
+          pendingId={pendingId}
+        />
       )}
     </div>
   );
 }
 
-function useLocalCreatedDistributors() {
-  const snapshot = useSyncExternalStore(subscribeToCreatedDistributors, readCreatedDistributorSnapshot, () => "[]");
-
-  return useMemo(() => {
-    try {
-      const records = JSON.parse(snapshot) as CreatedDistributorRecord[];
-      return records.map((record) => record.distributor);
-    } catch {
-      return [];
-    }
-  }, [snapshot]);
-}
-
-function subscribeToCreatedDistributors(notify: () => void) {
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === createdDistributorsStorageKey) notify();
-  };
-
-  window.addEventListener("storage", handleStorage);
-  window.addEventListener(createdDistributorsStorageKey, notify);
-
-  return () => {
-    window.removeEventListener("storage", handleStorage);
-    window.removeEventListener(createdDistributorsStorageKey, notify);
-  };
-}
-
-function readCreatedDistributorSnapshot() {
-  return window.localStorage.getItem(createdDistributorsStorageKey) ?? "[]";
-}
-
-function PipelineTable({ items }: { items: PipelineItem[] }) {
+function PipelineTable({
+  canSuspend,
+  items,
+  onChangeStatus,
+  pendingId,
+}: {
+  canSuspend: boolean;
+  items: GovernedDistributor[];
+  onChangeStatus: (
+    distributorId: string,
+    status: "active" | "suspended"
+  ) => Promise<void>;
+  pendingId: string | null;
+}) {
   const router = useRouter();
-
   return (
     <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm shadow-zinc-200/70">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[980px] text-sm">
           <thead className="bg-white text-left text-xs uppercase tracking-[0.08em] text-zinc-500">
             <tr>
               <th className="px-4 py-3 font-medium">Name</th>
@@ -185,97 +198,220 @@ function PipelineTable({ items }: { items: PipelineItem[] }) {
               <th className="px-4 py-3 font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y">
-            {items.map((item) => (
-              <tr
-                key={`${item.source}-${item.id}`}
-                className="cursor-pointer hover:bg-zinc-50/80"
-                onClick={() => router.push(item.slug ? routes.distributorDetail(item.slug) : routes.applicationDetail(item.id))}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    router.push(item.slug ? routes.distributorDetail(item.slug) : routes.applicationDetail(item.id));
-                  }
-                }}
-                tabIndex={0}
-              >
-                <td className="px-4 py-3 font-medium">{item.name}</td>
-                <td className="px-4 py-3 capitalize text-zinc-600">{item.source}</td>
-                <td className="px-4 py-3"><StageBadge stage={item.stage} /></td>
-                <td className="px-4 py-3 capitalize text-zinc-600">{item.type}</td>
-                <td className="px-4 py-3 text-zinc-600">{item.contact}</td>
-                <td className="px-4 py-3 text-zinc-600">{item.submittedAt}</td>
-                <td className="px-4 py-3">
-                  {item.slug ? (
-                    <div className="flex gap-2">
-                      <Link className="cursor-pointer text-zinc-900 underline-offset-4 hover:underline" href={routes.distributorDetail(item.slug)} onClick={(event) => event.stopPropagation()}>Manage</Link>
-                      <Link className="cursor-pointer text-zinc-600 underline-offset-4 hover:underline" href={routes.distributorAdmin(item.slug)} onClick={(event) => event.stopPropagation()}>Admin</Link>
+          <tbody className="divide-y divide-zinc-200">
+            {items.map((item) => {
+              const detailHref = routes.distributorDetail(item.id);
+              return (
+                <tr
+                  className="cursor-pointer hover:bg-zinc-50/80"
+                  key={item.id}
+                  onClick={() => router.push(detailHref)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      router.push(detailHref);
+                    }
+                  }}
+                  onMouseEnter={() => router.prefetch(detailHref)}
+                  tabIndex={0}
+                >
+                  <td className="px-4 py-3 font-medium text-zinc-950">
+                    <DistributorIdentity distributor={item} />
+                  </td>
+                  <td className="px-4 py-3 text-zinc-600">Distributor</td>
+                  <td className="px-4 py-3">
+                    <DistributorPipelineStageBadge
+                      stage={item.pipelineStage}
+                    />
+                  </td>
+                  <td className="px-4 py-3 text-zinc-600">
+                    {item.vertical}
+                  </td>
+                  <td className="px-4 py-3 text-zinc-600">
+                    {item.contactEmail ?? "Not provided"}
+                  </td>
+                  <td className="px-4 py-3 text-zinc-600">
+                    {item.createdAt.slice(0, 10)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <Button asChild size="sm" variant="outline">
+                        <Link
+                          href={detailHref}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          Manage
+                        </Link>
+                      </Button>
+                      {item.status === "active" ? (
+                        <Link
+                          className="text-zinc-600 underline-offset-4 hover:underline"
+                          href={routes.distributorAdmin(item.id)}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          Admin
+                        </Link>
+                      ) : null}
+                      {canSuspend && item.status !== "archived" ? (
+                        <Button
+                          aria-label={`${
+                            item.status === "active" ? "Suspend" : "Reactivate"
+                          } ${item.name}`}
+                          disabled={pendingId !== null}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void onChangeStatus(
+                              item.id,
+                              item.status === "active" ? "suspended" : "active"
+                            );
+                          }}
+                          size="icon-sm"
+                          title={
+                            item.status === "active" ? "Suspend" : "Reactivate"
+                          }
+                          variant="ghost"
+                        >
+                          {pendingId === item.id ? (
+                            <Loader2 className="size-4 animate-spin" />
+                          ) : item.status === "active" ? (
+                            <PauseCircle className="size-4" />
+                          ) : (
+                            <Play className="size-4" />
+                          )}
+                        </Button>
+                      ) : null}
                     </div>
-                  ) : (
-                    <Button asChild size="sm" variant="outline"><Link href={routes.applicationDetail(item.id)} onClick={(event) => event.stopPropagation()}>Manage</Link></Button>
-                  )}
-                </td>
-              </tr>
-            ))}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+      {!items.length ? (
+        <div className="border-t p-10 text-center text-sm text-zinc-500">
+          No matching governed Distributors.
+        </div>
+      ) : null}
     </section>
   );
 }
 
-function PipelineKanban({ items }: { items: PipelineItem[] }) {
+function PipelineKanban({
+  canSuspend,
+  items,
+  onChangeStatus,
+  pendingId,
+}: {
+  canSuspend: boolean;
+  items: GovernedDistributor[];
+  onChangeStatus: (
+    distributorId: string,
+    status: "active" | "suspended"
+  ) => Promise<void>;
+  pendingId: string | null;
+}) {
   const router = useRouter();
-  const boardMinWidth = `calc(${stages.length} * ${KANBAN_COLUMN_MIN_WIDTH_REM}rem + ${(stages.length - 1)} * 1rem)`;
-
   return (
-    <div className="theme-scrollbar overflow-x-auto overscroll-x-contain pb-3" aria-label="Distributor pipeline kanban board">
-      <div
-        className="grid w-full snap-x snap-mandatory gap-4"
-        style={{
-          gridTemplateColumns: `repeat(${stages.length}, minmax(${KANBAN_COLUMN_MIN_WIDTH_REM}rem, 1fr))`,
-          minWidth: boardMinWidth,
-        }}
-      >
+    <div
+      aria-label="Distributor status board"
+      className="theme-scrollbar overflow-x-auto overscroll-x-contain pb-3"
+    >
+      <div className="grid min-w-[1680px] grid-cols-6 gap-4">
         {stages.map((stage) => {
-          const stageItems = items.filter((item) => item.stage === stage.id);
+          const stageItems = items.filter(
+            (item) => item.pipelineStage === stage.id
+          );
           return (
             <section
+              className="flex min-h-[28rem] flex-col overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 shadow-sm"
               key={stage.id}
-              className="flex min-h-[28rem] snap-start flex-col overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 shadow-sm shadow-zinc-200/70"
             >
-              <div className="shrink-0 border-b border-zinc-200 bg-white px-3 py-3">
+              <div className="border-b border-zinc-200 bg-white px-3 py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="min-w-0 text-sm font-semibold leading-5">{stage.label}</h2>
-                  <span className="rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-600">{stageItems.length}</span>
+                  <h2 className="text-sm font-semibold">{stage.label}</h2>
+                  <span className="rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-600">
+                    {stageItems.length}
+                  </span>
                 </div>
-                <p className="mt-1 min-h-4 text-xs text-zinc-500">{stage.description}</p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {stage.description}
+                </p>
               </div>
-              <div className="theme-scrollbar grid max-h-[calc(100vh-19rem)] min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3">
-                {stageItems.length ? stageItems.map((item) => (
-                  <div
-                    key={`${item.source}-${item.id}`}
-                    className="min-w-0 cursor-pointer rounded-md border border-zinc-200 bg-white p-3 shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50"
-                    onClick={() => router.push(item.slug ? routes.distributorDetail(item.slug) : routes.applicationDetail(item.id))}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        router.push(item.slug ? routes.distributorDetail(item.slug) : routes.applicationDetail(item.id));
-                      }
-                    }}
-                    tabIndex={0}
+              <div className="grid content-start gap-3 p-3">
+                {stageItems.map((item) => (
+                  <article
+                    className="group relative overflow-hidden rounded-md border border-zinc-200 bg-white text-left shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50"
+                    key={item.id}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 text-wrap break-words font-medium leading-5">{item.name}</p>
-                      <StageBadge stage={item.stage} />
-                    </div>
-                    <p className="mt-2 text-xs capitalize text-zinc-500">{item.type}</p>
-                    <p className="mt-1 break-all text-xs leading-5 text-zinc-500">{item.contact}</p>
-                    <p className="mt-3 text-xs font-medium text-zinc-700">View profile</p>
+                    <Link
+                      className="block p-3 pr-12 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-950"
+                      href={routes.distributorDetail(item.id)}
+                      onMouseEnter={() =>
+                        router.prefetch(routes.distributorDetail(item.id))
+                      }
+                    >
+                      <span className="flex items-start justify-between gap-2">
+                        <DistributorIdentity distributor={item} compact />
+                        <DistributorPipelineStageBadge
+                          stage={item.pipelineStage}
+                        />
+                      </span>
+                      <span className="mt-2 block text-xs text-zinc-500">
+                        {item.vertical}
+                      </span>
+                      <span className="mt-1 block break-all text-xs text-zinc-500">
+                        {item.contactEmail ?? "No contact email"}
+                      </span>
+                      <span className="mt-2 block text-xs text-zinc-500">
+                        Launch: {item.launchState.replaceAll("_", " ")}
+                        {item.ownerInvitationStatus
+                          ? ` · Invite: ${item.ownerInvitationStatus}`
+                          : ""}
+                      </span>
+                      <span className="mt-3 block text-xs font-medium text-zinc-700">
+                        View profile
+                      </span>
+                    </Link>
+                    {canSuspend && item.status !== "archived" ? (
+                      <Button
+                        aria-label={`${
+                          item.status === "active"
+                            ? "Suspend"
+                            : "Reactivate"
+                        } ${item.name}`}
+                        className="absolute bottom-2 right-2"
+                        disabled={pendingId !== null}
+                        onClick={() => {
+                          void onChangeStatus(
+                            item.id,
+                            item.status === "active"
+                              ? "suspended"
+                              : "active"
+                          );
+                        }}
+                        size="icon-sm"
+                        title={
+                          item.status === "active" ? "Suspend" : "Reactivate"
+                        }
+                        variant="ghost"
+                      >
+                        {pendingId === item.id ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : item.status === "active" ? (
+                          <PauseCircle className="size-4" />
+                        ) : (
+                          <Play className="size-4" />
+                        )}
+                      </Button>
+                    ) : null}
+                  </article>
+                ))}
+                {!stageItems.length ? (
+                  <div className="rounded-md border border-dashed border-zinc-300 bg-white/70 p-3 text-xs text-zinc-500">
+                    No distributors
                   </div>
-                )) : (
-                  <div className="rounded-md border border-dashed border-zinc-300 bg-white/70 p-3 text-xs text-zinc-500">No items</div>
-                )}
+                ) : null}
               </div>
             </section>
           );
@@ -285,12 +421,54 @@ function PipelineKanban({ items }: { items: PipelineItem[] }) {
   );
 }
 
-function StageBadge({ stage }: { stage: PipelineStage }) {
-  if (stage === "application_new") {
-    return <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">application</span>;
-  }
-  if (stage === "reviewing") {
-    return <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-medium text-sky-800">reviewing</span>;
-  }
-  return <StatusBadge status={stage} />;
+function DistributorIdentity({
+  compact = false,
+  distributor,
+}: {
+  compact?: boolean;
+  distributor: GovernedDistributor;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span
+        aria-hidden="true"
+        className={`grid shrink-0 place-items-center rounded-lg text-white shadow-sm ${
+          compact ? "size-8" : "size-9"
+        } ${verticalAvatarTones[distributor.verticalIconKey]}`}
+      >
+        <VerticalIcon
+          className={compact ? "size-4" : "size-[18px]"}
+          iconKey={distributor.verticalIconKey}
+        />
+      </span>
+      <span className="min-w-0 truncate font-medium leading-5">
+        {distributor.name}
+      </span>
+    </span>
+  );
+}
+
+function ViewButton({
+  active,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  icon: typeof List;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`inline-flex h-8 cursor-pointer items-center gap-2 rounded px-3 text-sm font-medium ${
+        active ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600"
+      }`}
+      onClick={onClick}
+      type="button"
+    >
+      <Icon className="size-4" />
+      {label}
+    </button>
+  );
 }

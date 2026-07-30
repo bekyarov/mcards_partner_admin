@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import type { CompiledProgramPresentation } from "@/modules/sites/domain/compiler";
 import { createDefaultSiteSection } from "@/modules/sites/domain/presets";
 import { sectionRegistry } from "@/modules/sites/domain/registry";
 import {
@@ -119,6 +120,7 @@ export function SiteBuilderWorkspace({
   message,
   organizationId,
   publicationAction,
+  programPresentation,
   selectedPageId,
   selectedSectionId,
   site,
@@ -150,6 +152,7 @@ export function SiteBuilderWorkspace({
   message: string;
   organizationId: string;
   publicationAction: PublicationActionState;
+  programPresentation?: CompiledProgramPresentation;
   selectedPageId: string;
   selectedSectionId: string | null;
   site: SiteSummary;
@@ -192,6 +195,9 @@ export function SiteBuilderWorkspace({
   const reviewPending =
     siteType === "distributor" &&
     site.publicationStatus === "in_review";
+  const releaseApproved =
+    siteType === "distributor" &&
+    site.publicationStatus === "approved";
   const hasLegacyStarterBlockers = issues.some(
     ({ code }) =>
       code === "site.publication.placeholder_content" ||
@@ -321,7 +327,11 @@ export function SiteBuilderWorkspace({
           onClick={onPublish}
         >
           {publicationAction === "idle" && !reviewPending ? (
-            <Send className="size-4" />
+            releaseApproved ? (
+              <Globe2 className="size-4" />
+            ) : (
+              <Send className="size-4" />
+            )
           ) : reviewPending ? (
             <ShieldCheck className="size-4" />
           ) : (
@@ -329,6 +339,10 @@ export function SiteBuilderWorkspace({
           )}
           {reviewPending
             ? "In review"
+            : releaseApproved
+              ? publicationAction === "idle"
+                ? "Publish approved"
+                : "Publishing…"
             : publicationAction === "validating"
             ? "Checking…"
             : publicationAction === "submitting"
@@ -555,6 +569,7 @@ export function SiteBuilderWorkspace({
           selectedSectionId={selectedSectionId}
           siteId={site.id}
           siteType={siteType}
+          programPresentation={programPresentation}
         />
       </BuilderCanvas>
     </AdminImmersiveWorkspace>
@@ -598,6 +613,9 @@ export function SiteBuilderToolWorkspace({
   onReload: () => void;
   onSave: () => void;
 }) {
+  const releaseApproved =
+    siteType === "distributor" &&
+    site.publicationStatus === "approved";
   const toolbar = (
     <div className="flex w-full items-center justify-between gap-4">
       <div className="min-w-0">
@@ -664,7 +682,11 @@ export function SiteBuilderToolWorkspace({
             siteType === "distributor" &&
             site.publicationStatus === "in_review"
           ) ? (
-            <Send className="size-4" />
+            releaseApproved ? (
+              <Globe2 className="size-4" />
+            ) : (
+              <Send className="size-4" />
+            )
           ) : siteType === "distributor" &&
             site.publicationStatus === "in_review" ? (
             <ShieldCheck className="size-4" />
@@ -674,6 +696,10 @@ export function SiteBuilderToolWorkspace({
           {siteType === "distributor" &&
           site.publicationStatus === "in_review"
             ? "In review"
+            : releaseApproved
+              ? publicationAction === "idle"
+                ? "Publish approved"
+                : "Publishing…"
             : publicationAction === "validating"
             ? "Checking…"
             : publicationAction === "submitting"

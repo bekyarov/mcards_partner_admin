@@ -103,7 +103,7 @@ describe.sequential('vertical catalog lifecycle', () => {
       idempotencyKey: '90000000-0000-4000-8000-000000000001',
       requestId: 'vertical-draft-create',
     });
-    expect(draft.version).toBe(2);
+    expect(draft.version).toBe(3);
     const published = await publishVerticalVersion(database, {
       userId: id.platformAdmin,
       key: 'retail',
@@ -148,7 +148,7 @@ describe.sequential('vertical catalog lifecycle', () => {
     expect(experience.vertical).toMatchObject({
       key: 'retail',
       versionId: publishedVersionId,
-      version: 2,
+      version: 3,
       label: 'Retail & Commerce',
     });
     expect(experience.terminology.memberPlural).toBe('shoppers');
@@ -164,7 +164,7 @@ describe.sequential('vertical catalog lifecycle', () => {
       requestId: 'vertical-change',
     });
     expect(changed.verticalVersionId).toBe(
-      '40000000-0000-4000-8000-000000000007'
+      '41000000-0000-4000-8000-000000000007'
     );
     await retireVertical(database, {
       userId: id.platformAdmin,

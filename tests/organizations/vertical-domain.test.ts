@@ -5,6 +5,7 @@ import {
   verticalDefinitionSchemaV1,
   VerticalValidationError,
 } from '@/modules/organizations';
+import { distributorVerticalPresetKeys } from '@/modules/sites';
 
 describe('vertical definitions', () => {
   it('keeps every initial prototype vertical within the versioned schema', () => {
@@ -37,6 +38,18 @@ describe('vertical definitions', () => {
     expect(
       initialVerticalDefinitions.nonprofit.experienceProfiles.analytics
     ).toBe('giving');
+  });
+
+  it('recommends the matching site preset for every Distributor vertical', () => {
+    for (const [verticalKey, presetKey] of Object.entries(
+      distributorVerticalPresetKeys
+    )) {
+      expect(
+        initialVerticalDefinitions[
+          verticalKey as keyof typeof initialVerticalDefinitions
+        ].recommendations.sitePreset
+      ).toEqual({ key: presetKey, version: 1 });
+    }
   });
 
   it('fails closed for unsupported schema versions and invalid definitions', () => {

@@ -1,12 +1,32 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { AdminFrame } from '@/components/admin/admin-frame';
+import {
+  AdminContentLoading,
+  DistributorAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { OrganizationUserManagementLive } from '@/components/admin/organization-user-management-live';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
 import { loadOrganizationUserManagement } from '@/modules/identity-access/application/user-management';
 
-export default async function DistributorTeamPage({
+export default function DistributorTeamPage({
+  params,
+}: {
+  params: Promise<{ distributor: string }>;
+}) {
+  return (
+    <DistributorAdminPageFrame
+      description="Manage direct Distributor memberships, scoped roles, invitations, and access reviews."
+      title="Team"
+    >
+      <Suspense fallback={<AdminContentLoading label="Loading team…" />}>
+        <DistributorTeamContent params={params} />
+      </Suspense>
+    </DistributorAdminPageFrame>
+  );
+}
+
+async function DistributorTeamContent({
   params,
 }: {
   params: Promise<{ distributor: string }>;
@@ -28,15 +48,5 @@ export default async function DistributorTeamPage({
     organizationType: 'distributor',
     requestId: crypto.randomUUID(),
   });
-  return (
-    <AdminFrame
-      description="Manage direct Distributor memberships, scoped roles, invitations, and access reviews."
-      navItems={distributorAdminNav(organizationId)}
-      role="network_admin"
-      scope={selectedWorkspace.name}
-      title="Team"
-    >
-      <OrganizationUserManagementLive model={model} />
-    </AdminFrame>
-  );
+  return <OrganizationUserManagementLive model={model} />;
 }

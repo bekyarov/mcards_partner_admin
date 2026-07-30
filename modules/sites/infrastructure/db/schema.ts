@@ -25,6 +25,7 @@ import type {
   SiteStatus,
   SiteType,
 } from '../../domain/site-document';
+import type { SiteThumbnailStatus } from '../../domain/thumbnail';
 
 type JsonObject = Record<string, unknown>;
 
@@ -88,7 +89,7 @@ export const sites = appSchema.table(
     ),
     check(
       'sites_publication_status_check',
-      sql`${table.publicationStatus} in ('unpublished', 'published', 'changes_pending', 'in_review', 'publish_failed')`
+      sql`${table.publicationStatus} in ('unpublished', 'published', 'changes_pending', 'in_review', 'approved', 'publish_failed')`
     ),
     check(
       'sites_profile_version_check',
@@ -209,6 +210,81 @@ export const siteVersions = appSchema.table(
       table.publishedAt
     ),
     index('site_versions_site_hash_idx').on(table.siteId, table.contentHash),
+  ]
+);
+
+export const siteVersionThumbnails = appSchema.table(
+  'site_version_thumbnails',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'restrict' }),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => siteVersions.id, { onDelete: 'restrict' }),
+    ownerOrganizationId: uuid('owner_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    status: varchar('status', { length: 24 })
+      .$type<SiteThumbnailStatus>()
+      .notNull()
+      .default('pending'),
+    storageBucket: varchar('storage_bucket', { length: 120 }),
+    objectKey: text('object_key'),
+    mimeType: varchar('mime_type', { length: 160 }),
+    byteSize: integer('byte_size'),
+    width: integer('width'),
+    height: integer('height'),
+    checksum: varchar('checksum', { length: 64 }),
+    capturedAt: timestamp('captured_at', { withTimezone: true }),
+    lastErrorCode: varchar('last_error_code', { length: 100 }),
+    lastErrorDetail: varchar('last_error_detail', { length: 500 }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('site_version_thumbnails_version_unique').on(table.versionId),
+    unique('site_version_thumbnails_storage_object_unique').on(
+      table.storageBucket,
+      table.objectKey
+    ),
+    check(
+      'site_version_thumbnails_status_check',
+      sql`${table.status} in ('pending', 'ready', 'failed')`
+    ),
+    check(
+      'site_version_thumbnails_ready_shape_check',
+      sql`(${table.status} = 'ready') = (
+        ${table.storageBucket} is not null
+        and ${table.objectKey} is not null
+        and ${table.mimeType} is not null
+        and ${table.byteSize} is not null
+        and ${table.width} is not null
+        and ${table.height} is not null
+        and ${table.checksum} is not null
+        and ${table.capturedAt} is not null
+      )`
+    ),
+    check(
+      'site_version_thumbnails_dimensions_check',
+      sql`(${table.byteSize} is null or ${table.byteSize} > 0)
+        and (${table.width} is null or ${table.width} > 0)
+        and (${table.height} is null or ${table.height} > 0)`
+    ),
+    check(
+      'site_version_thumbnails_checksum_check',
+      sql`${table.checksum} is null or ${table.checksum} ~ '^[0-9a-f]{64}$'`
+    ),
+    index('site_version_thumbnails_site_status_idx').on(
+      table.siteId,
+      table.status,
+      table.updatedAt
+    ),
   ]
 );
 
@@ -598,6 +674,7 @@ export const siteModerationSubmissions = appSchema.table(
     schemaVersion: integer('schema_version').notNull(),
     contentHash: varchar('content_hash', { length: 64 }).notNull(),
     snapshot: jsonb('snapshot').$type<SiteDocument>().notNull(),
+    approvedBundle: jsonb('approved_bundle').$type<PublishedSiteBundle>(),
     submittedAt: timestamp('submitted_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

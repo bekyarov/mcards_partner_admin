@@ -11,6 +11,7 @@ import {
   setModerationPolicy,
   submitConfigurationForModeration,
 } from '../../modules/program-config';
+import { createPublicSiteBindingResolver } from '../../modules/sites';
 import { createMigratedTestDatabase } from '../helpers/pglite-database';
 
 const id = {
@@ -323,6 +324,21 @@ describe('M01 configuration lifecycle', () => {
       kind: 'brand',
       publicationNumber: 3,
       document: { displayName: 'Future Card' },
+    });
+    const publicSiteResolver = createPublicSiteBindingResolver();
+    const programPresentation = await database.transaction((transaction) =>
+      publicSiteResolver.resolveProgramPresentation!(transaction, {
+        ownerOrganizationId: id.distributor,
+        siteId: 'd8100000-0000-4000-8000-000000000099',
+        siteType: 'distributor',
+      })
+    );
+    expect(programPresentation?.brand).toMatchObject({
+      sourceVersionId: firstSubmission.versionId,
+      document: {
+        displayName: 'Future Card',
+        colors: { primary: '#112233', accent: '#AABBCC' },
+      },
     });
 
     const workspace = await loadConfigurationWorkspace(database, {

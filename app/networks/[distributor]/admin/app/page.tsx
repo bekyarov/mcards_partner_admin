@@ -1,14 +1,36 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { AdminFrame } from '@/components/admin/admin-frame';
+import {
+  AdminContentLoading,
+  DistributorAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { ConfigurationLifecycleManager } from '@/components/distributor/configuration-lifecycle-manager';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
 import { distributorConfigurationDefaults } from '@/lib/network-builder/configuration-defaults';
 import { loadOrganizationSettings } from '@/modules/organizations';
 import { loadConfigurationWorkspace } from '@/modules/program-config';
 
-export default async function DistributorAppPage({
+export default function DistributorAppPage({
+  params,
+}: {
+  params: Promise<{ distributor: string }>;
+}) {
+  return (
+    <DistributorAdminPageFrame
+      description="Define the approved cardholder-app composition consumed by feature-bundle controls and future published experiences."
+      title="App composition"
+    >
+      <Suspense
+        fallback={<AdminContentLoading label="Loading app composition…" variant="form" />}
+      >
+        <DistributorAppContent params={params} />
+      </Suspense>
+    </DistributorAdminPageFrame>
+  );
+}
+
+async function DistributorAppContent({
   params,
 }: {
   params: Promise<{ distributor: string }>;
@@ -39,22 +61,13 @@ export default async function DistributorAppPage({
   ]);
   const permissions = new Set(selectedWorkspace.permissionKeys);
   return (
-    <AdminFrame
-      description="Define the approved cardholder-app composition consumed by feature-bundle controls and future published experiences."
-      navItems={distributorAdminNav(organizationId)}
-      preferProvidedTitle
-      role="network_admin"
-      scope={selectedWorkspace.name}
-      title="App composition"
-    >
-      <ConfigurationLifecycleManager
+    <ConfigurationLifecycleManager
         canPublish={permissions.has('distributor.configuration.publish')}
         canWrite={permissions.has('distributor.configuration.write')}
         defaults={distributorConfigurationDefaults(settings)}
         initialKind="app_composition"
         kinds={['app_composition']}
         model={configuration}
-      />
-    </AdminFrame>
+    />
   );
 }

@@ -4,6 +4,10 @@ import { ApiError, apiHandler, requestIdFor } from '@/lib/api/handler';
 import { getSession } from '@/lib/auth/get-session';
 import { db } from '@/lib/db';
 import { createSitePreviewGrant, siteTypes } from '@/modules/sites';
+import {
+  sitePreviewBasePath,
+  sitePreviewPageCookieNames,
+} from '@/modules/sites/application/preview-cookie';
 
 const bodySchema = z
   .object({
@@ -36,11 +40,47 @@ export const POST = apiHandler(async (request, context) => {
     lifetimeMinutes: parsed.data.lifetimeMinutes,
     requestId: requestIdFor(request),
   });
-  return NextResponse.json(grant, {
-    status: 201,
-    headers: {
-      'cache-control': 'no-store',
-      pragma: 'no-cache',
+  const previewPath = sitePreviewBasePath(siteId, grant.id);
+  const response = NextResponse.json(
+    {
+      ...grant,
+      previewUrl: previewPath,
     },
+    {
+      status: 201,
+      headers: {
+        'cache-control': 'no-store',
+        pragma: 'no-cache',
+      },
+    }
+  );
+  const expires = new Date(grant.expiresAt);
+  const cookieOptions = {
+    httpOnly: true,
+    sameSite: 'strict' as const,
+    secure: process.env.NODE_ENV === 'production',
+    expires,
+  };
+  response.cookies.set('site_preview_token', grant.token, {
+    ...cookieOptions,
+    path: `/api/v1/sites/${siteId}/preview-assets`,
   });
+  const previewCookies = sitePreviewPageCookieNames(grant.id);
+  response.cookies.set(previewCookies.token, grant.token, {
+    ...cookieOptions,
+    path: previewPath,
+  });
+  response.cookies.set(
+    previewCookies.organizationId,
+    parsed.data.organizationId,
+    {
+      ...cookieOptions,
+      path: previewPath,
+    }
+  );
+  response.cookies.set(previewCookies.siteType, parsed.data.siteType, {
+    ...cookieOptions,
+    path: previewPath,
+  });
+  return response;
 });

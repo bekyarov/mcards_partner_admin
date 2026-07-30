@@ -3,6 +3,7 @@
 import { useMemo, type MouseEvent } from "react";
 import { PublicSite } from "@/components/sites/public-site";
 import { createSiteBuilderEditorBundle } from "@/components/sites/site-builder-editor-bundle";
+import type { CompiledProgramPresentation } from "@/modules/sites/domain/compiler";
 import type {
   SiteDocument,
   SiteType,
@@ -18,6 +19,7 @@ export function SiteBuilderLivePreview({
   siteType,
   onSelectPage,
   onSelectSection,
+  programPresentation,
 }: {
   document: SiteDocument;
   organizationId: string;
@@ -28,6 +30,7 @@ export function SiteBuilderLivePreview({
   siteType: SiteType;
   onSelectPage: (pageId: string) => void;
   onSelectSection: (sectionId: string) => void;
+  programPresentation?: CompiledProgramPresentation;
 }) {
   const bundle = useMemo(
     () =>
@@ -37,8 +40,16 @@ export function SiteBuilderLivePreview({
         revision,
         siteId,
         siteType,
+        programPresentation,
       }),
-    [document, organizationId, revision, siteId, siteType]
+    [
+      document,
+      organizationId,
+      programPresentation,
+      revision,
+      siteId,
+      siteType,
+    ]
   );
   const page =
     Object.values(bundle.pagesByPath).find(

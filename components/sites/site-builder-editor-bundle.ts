@@ -1,5 +1,6 @@
 import type {
   CompiledPage,
+  CompiledProgramPresentation,
   PublishedSiteBundle,
 } from "@/modules/sites/domain/compiler";
 import type {
@@ -35,12 +36,14 @@ export function createSiteBuilderEditorBundle({
   siteId,
   siteType,
   revision,
+  programPresentation,
 }: {
   document: SiteDocument;
   organizationId: string;
   siteId: string;
   siteType: SiteType;
   revision: number;
+  programPresentation?: CompiledProgramPresentation;
 }): PublishedSiteBundle {
   const pagesByPath = Object.fromEntries(
     document.pages.map((page) => [page.path, compileEditorPage(page)])
@@ -61,6 +64,7 @@ export function createSiteBuilderEditorBundle({
     navigation: document.navigation,
     footer: document.footer,
     theme: document.theme,
+    ...(programPresentation ? { programPresentation } : {}),
     contentProvenance: document.fieldOwnership,
     assetManifest: [],
     bindingManifest: document.pages.flatMap((page) =>

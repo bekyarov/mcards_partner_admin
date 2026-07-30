@@ -3,6 +3,7 @@ import {
   applyGovernedPackageDocument,
   assertGovernedFieldOwnershipTransition,
   compileSiteBundle,
+  distributorVerticalPresetKeys,
   extractSiteReferences,
   isNormaSitesPublicRuntimeEnabled,
   materializeSitePreset,
@@ -114,6 +115,78 @@ describe('Norma Sites domain', () => {
       );
     }
   );
+
+  it('materializes valid, distinct starter content for every Distributor vertical', () => {
+    const headings = new Set<string>();
+    for (const presetKey of Object.values(distributorVerticalPresetKeys)) {
+      const preset = sitePresets[presetKey];
+      const document = materializeSitePreset(preset, {
+        organizationName: 'Community Organization',
+        idFactory: deterministicIds(
+          Object.values(distributorVerticalPresetKeys).indexOf(presetKey) *
+            10_000 +
+            1
+        ),
+      });
+      expect(
+        validateSiteDocument('distributor', document).issues.filter(
+          ({ severity }) => severity === 'error'
+        )
+      ).toEqual([]);
+      expect(validateSiteForPublication('distributor', document).issues).toEqual(
+        []
+      );
+      const hero = document.pages[0]!.sections.find(
+        ({ type }) => type === 'hero'
+      )!;
+      headings.add(String(hero.content.heading));
+    }
+    expect(headings.size).toBe(
+      Object.keys(distributorVerticalPresetKeys).length
+    );
+  });
+
+  it('adapts the Ministry church source into structured church starter content', () => {
+    const document = materializeSitePreset(sitePresets.distributor_church, {
+      organizationName: 'Hope Church',
+      idFactory: deterministicIds(),
+    });
+    const home = document.pages.find(({ pageType }) => pageType === 'home')!;
+    const hero = home.sections.find(({ type }) => type === 'hero')!;
+    const howItWorks = home.sections.find(
+      ({ type }) => type === 'how_it_works'
+    )!;
+    const card = home.sections.find(({ type }) => type === 'card_showcase')!;
+    const benefits = document.pages.find(
+      ({ pageType }) => pageType === 'benefits'
+    )!;
+    const impact = benefits.sections.find(
+      ({ type }) => type === 'community_impact'
+    )!;
+
+    expect(hero.content).toMatchObject({
+      heading: 'One card. One community. One mission.',
+      supportingPoints: expect.arrayContaining([
+        expect.objectContaining({ text: 'Keep your existing bank' }),
+        expect.objectContaining({ text: 'Free for members' }),
+      ]),
+    });
+    expect(card.content).toMatchObject({
+      heading: 'The community rewards card that gives back',
+    });
+    expect(howItWorks.content).toMatchObject({
+      heading: 'Simple. Powerful. Seamless.',
+      steps: expect.arrayContaining([
+        expect.objectContaining({ title: 'Link an existing bank' }),
+        expect.objectContaining({
+          title: 'Let every transaction give back',
+        }),
+      ]),
+    });
+    expect(impact.content).toMatchObject({
+      heading: 'Every purchase can create community impact',
+    });
+  });
 
   it('rejects invalid page profiles, duplicate paths, and malformed typed content', () => {
     const document = materializeSitePreset(sitePresets.agency_acquisition, {

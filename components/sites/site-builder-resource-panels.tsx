@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Check, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +11,11 @@ import type {
   SiteDocument,
   SiteType,
 } from '@/modules/sites/domain/site-document';
+import {
+  adminQueryFreshness,
+  adminQueryKeys,
+  privateQueryOptions,
+} from '@/lib/client/admin-query';
 
 type ContentItem = {
   id: string;
@@ -81,12 +87,12 @@ type DomainItem = {
   }>;
 };
 
-type SiteVersionItem = {
+export type SiteVersionItem = {
   id: string;
   versionNumber: number;
   sourceDraftRevision: number;
   contentHash: string;
-  publishReason: string;
+  publishReason: string | null;
   rollbackOfVersionId: string | null;
   publishedAt: string;
   bundle: {
@@ -97,6 +103,12 @@ type SiteVersionItem = {
   };
 };
 
+function publishedVersionTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
+
 async function json(responseInput: Response | Promise<Response>) {
   const response = await responseInput;
   const body = await response.json().catch(() => ({}));
@@ -106,6 +118,43 @@ async function json(responseInput: Response | Promise<Response>) {
     );
   }
   return body;
+}
+
+function useSiteResource<T>(input: {
+  organizationId: string;
+  siteId: string;
+  siteType: SiteType;
+  resource: string;
+  url: string;
+  enabled?: boolean;
+  initialData?: T;
+}) {
+  const query = useQuery(
+    {
+      ...privateQueryOptions<T>({
+        queryKey: adminQueryKeys.siteResource(
+          input.organizationId,
+          input.siteType,
+          input.siteId,
+          input.resource
+        ),
+        url: input.url,
+        staleTime: adminQueryFreshness.configuration,
+        fallback: `Site ${input.resource} failed`,
+        enabled: input.enabled,
+      }),
+      initialData: input.initialData,
+    }
+  );
+  return {
+    data: query.data,
+    error: query.error,
+    isFetching: query.isFetching,
+    isPending: query.isPending,
+    refresh: async () => {
+      await query.refetch();
+    },
+  };
 }
 
 function Panel({
@@ -135,19 +184,19 @@ export function SiteMediaPanel({
   organizationId: string;
   siteType: SiteType;
 }) {
-  const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const load = useCallback(async () => {
-    const body = await json(
-      await fetch(
-        `/api/v1/sites/${siteId}/assets?organizationId=${organizationId}&siteType=${siteType}`,
-        { cache: 'no-store' }
-      )
-    );
-    setItems(body.items);
-  }, [organizationId, siteId, siteType]);
-  useEffect(() => void load().catch((error) => setMessage(error.message)), [load]);
+  const resource = useSiteResource<{
+    items: Array<Record<string, unknown>>;
+  }>({
+    organizationId,
+    siteId,
+    siteType,
+    resource: 'assets',
+    url: `/api/v1/sites/${siteId}/assets?organizationId=${organizationId}&siteType=${siteType}`,
+  });
+  const items = resource.data?.items ?? [];
+  const load = resource.refresh;
 
   const upload = async (file: File) => {
     setBusy(true);
@@ -221,7 +270,11 @@ export function SiteMediaPanel({
           }}
         />
       </label>
-      {message ? <p className="mt-3 text-sm text-zinc-600">{message}</p> : null}
+      {message || resource.error ? (
+        <p className="mt-3 text-sm text-zinc-600">
+          {message || resource.error?.message}
+        </p>
+      ) : null}
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {items.map((item) => (
           <article key={String(item.id)} className="rounded-lg border p-4">
@@ -290,7 +343,6 @@ export function SiteContentPanel({
   organizationId: string;
   siteType: SiteType;
 }) {
-  const [items, setItems] = useState<ContentItem[]>([]);
   const [name, setName] = useState('');
   const [entryType, setEntryType] =
     useState<keyof typeof contentDefaults>('contact_profile');
@@ -298,21 +350,15 @@ export function SiteContentPanel({
   const [managed, setManaged] = useState<ContentEntryDetail | null>(null);
   const [nextValue, setNextValue] = useState('{}');
   const [message, setMessage] = useState('');
-  const load = useCallback(async () => {
-    const body = await json(
-      await fetch(
-        `/api/v1/sites/${siteId}/content?organizationId=${organizationId}&siteType=${siteType}`,
-        { cache: 'no-store' }
-      )
-    );
-    setItems(body.items);
-  }, [organizationId, siteId, siteType]);
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      void load().catch((error) => setMessage(error.message));
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [load]);
+  const resource = useSiteResource<{ items: ContentItem[] }>({
+    organizationId,
+    siteId,
+    siteType,
+    resource: 'content',
+    url: `/api/v1/sites/${siteId}/content?organizationId=${organizationId}&siteType=${siteType}`,
+  });
+  const items = resource.data?.items ?? [];
+  const load = resource.refresh;
 
   return (
     <Panel
@@ -377,7 +423,11 @@ export function SiteContentPanel({
       >
         Create entry
       </Button>
-      {message ? <p className="mt-3 text-sm text-zinc-600">{message}</p> : null}
+      {message || resource.error ? (
+        <p className="mt-3 text-sm text-zinc-600">
+          {message || resource.error?.message}
+        </p>
+      ) : null}
       <div className="mt-6 space-y-3">
         {items.map((item) => (
           <article key={item.id} className="rounded-lg border p-4">
@@ -563,27 +613,28 @@ export function SiteDataPanel({
     emptyState: 'hide_section' | 'show_message' | 'use_fallback'
   ) => void;
 }) {
-  const [items, setItems] = useState<BindingItem[]>([]);
   const [message, setMessage] = useState('');
   const [emptyStates, setEmptyStates] = useState<
     Record<string, 'hide_section' | 'show_message' | 'use_fallback'>
   >({});
-  useEffect(() => {
-    void json(
-      fetch(
-        `/api/v1/sites/${siteId}/bindings?organizationId=${organizationId}&siteType=${siteType}`,
-        { cache: 'no-store' }
-      )
-    )
-      .then((body) => setItems(body.items))
-      .catch((error) => setMessage(error.message));
-  }, [organizationId, siteId, siteType]);
+  const resource = useSiteResource<{ items: BindingItem[] }>({
+    organizationId,
+    siteId,
+    siteType,
+    resource: 'bindings',
+    url: `/api/v1/sites/${siteId}/bindings?organizationId=${organizationId}&siteType=${siteType}`,
+  });
+  const items = resource.data?.items ?? [];
   return (
     <Panel
       title="Public-safe data bindings"
       description="Only immutable, tenant-scoped public projections are selectable. Unavailable owning-module ports fail closed."
     >
-      {message ? <p className="text-sm text-red-700">{message}</p> : null}
+      {message || resource.error ? (
+        <p className="text-sm text-red-700">
+          {message || resource.error?.message}
+        </p>
+      ) : null}
       <div className="space-y-3">
         {items.map((item) => (
           <article key={item.type} className="rounded-lg border p-4">
@@ -686,7 +737,6 @@ export function SiteGovernancePanel({
     siteType === 'agency'
       ? organizationId
       : governingAgencyOrganizationId ?? null;
-  const [items, setItems] = useState<GovernedPackageItem[]>([]);
   const [name, setName] = useState('');
   const [document, setDocument] = useState(
     JSON.stringify(
@@ -712,26 +762,21 @@ export function SiteGovernancePanel({
   const [overrideValues, setOverrideValues] = useState<
     Record<string, string>
   >({});
-  const load = useCallback(async () => {
-    if (!agencyId) return;
-    const query = new URLSearchParams({
-      selectedOrganizationId: organizationId,
-      actorSiteType: siteType,
-      ownerAgencyOrganizationId: agencyId,
-    });
-    const body = await json(
-      fetch(`/api/v1/governed-site-packages?${query}`, {
-        cache: 'no-store',
-      })
-    );
-    setItems(body.items);
-  }, [agencyId, organizationId, siteType]);
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      void load().catch((error) => setMessage(error.message));
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [load]);
+  const packageQuery = new URLSearchParams({
+    selectedOrganizationId: organizationId,
+    actorSiteType: siteType,
+    ownerAgencyOrganizationId: agencyId ?? organizationId,
+  });
+  const resource = useSiteResource<{ items: GovernedPackageItem[] }>({
+    organizationId,
+    siteId,
+    siteType,
+    resource: 'governed-packages',
+    url: `/api/v1/governed-site-packages?${packageQuery}`,
+    enabled: Boolean(agencyId),
+  });
+  const items = resource.data?.items ?? [];
+  const load = resource.refresh;
 
   if (!agencyId) {
     return (
@@ -1042,7 +1087,11 @@ export function SiteGovernancePanel({
           </div>
         </div>
       ) : null}
-      {message ? <p className="mt-3 text-sm text-zinc-600">{message}</p> : null}
+      {message || resource.error ? (
+        <p className="mt-3 text-sm text-zinc-600">
+          {message || resource.error?.message}
+        </p>
+      ) : null}
     </Panel>
   );
 }
@@ -1056,26 +1105,29 @@ export function SiteRoutesPanel({
   organizationId: string;
   siteType: SiteType;
 }) {
-  const [claims, setClaims] = useState<RouteClaimItem[]>([]);
-  const [domains, setDomains] = useState<DomainItem[]>([]);
   const [slug, setSlug] = useState('');
   const [hostname, setHostname] = useState('');
   const [message, setMessage] = useState('');
-  const load = useCallback(async () => {
-    const query = `organizationId=${organizationId}&siteType=${siteType}`;
-    const [claimBody, domainBody] = await Promise.all([
-      json(fetch(`/api/v1/sites/${siteId}/route-claims?${query}`, { cache: 'no-store' })),
-      json(fetch(`/api/v1/sites/${siteId}/domains?${query}`, { cache: 'no-store' })),
-    ]);
-    setClaims(claimBody.items);
-    setDomains(domainBody.items);
-  }, [organizationId, siteId, siteType]);
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      void load().catch((error) => setMessage(error.message));
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [load]);
+  const scope = `organizationId=${organizationId}&siteType=${siteType}`;
+  const claimResource = useSiteResource<{ items: RouteClaimItem[] }>({
+    organizationId,
+    siteId,
+    siteType,
+    resource: 'route-claims',
+    url: `/api/v1/sites/${siteId}/route-claims?${scope}`,
+  });
+  const domainResource = useSiteResource<{ items: DomainItem[] }>({
+    organizationId,
+    siteId,
+    siteType,
+    resource: 'domains',
+    url: `/api/v1/sites/${siteId}/domains?${scope}`,
+  });
+  const claims = claimResource.data?.items ?? [];
+  const domains = domainResource.data?.items ?? [];
+  const load = async () => {
+    await Promise.all([claimResource.refresh(), domainResource.refresh()]);
+  };
   const mutation = async (
     path: string,
     body: object,
@@ -1209,7 +1261,13 @@ export function SiteRoutesPanel({
           </article>
         ))}
       </div>
-      {message ? <p className="mt-3 text-sm text-zinc-600">{message}</p> : null}
+      {message || claimResource.error || domainResource.error ? (
+        <p className="mt-3 text-sm text-zinc-600">
+          {message ||
+            claimResource.error?.message ||
+            domainResource.error?.message}
+        </p>
+      ) : null}
     </Panel>
   );
 }
@@ -1219,49 +1277,68 @@ export function SiteHistoryPanel({
   organizationId,
   siteType,
   draftRevision,
+  initialItems,
   onChanged,
 }: {
   siteId: string;
   organizationId: string;
   siteType: SiteType;
   draftRevision: number;
+  initialItems?: SiteVersionItem[];
   onChanged: () => Promise<void>;
 }) {
-  const [items, setItems] = useState<SiteVersionItem[]>([]);
   const [compareVersionId, setCompareVersionId] = useState<string | null>(
     null
   );
   const [message, setMessage] = useState('');
-  const load = useCallback(async () => {
-    const body = await json(
-      fetch(`/api/v1/sites/${siteId}/versions?organizationId=${organizationId}&siteType=${siteType}`, {
-        cache: 'no-store',
-      })
-    );
-    setItems(body.items);
-  }, [organizationId, siteId, siteType]);
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      void load().catch((error) => setMessage(error.message));
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [load]);
+  const resource = useSiteResource<{ items: SiteVersionItem[] }>({
+    organizationId,
+    siteId,
+    siteType,
+    resource: 'versions',
+    url: `/api/v1/sites/${siteId}/versions?organizationId=${organizationId}&siteType=${siteType}`,
+    initialData: initialItems ? { items: initialItems } : undefined,
+  });
+  const items = resource.data?.items ?? [];
+  const load = resource.refresh;
   return (
     <Panel
       title="Version history"
       description="Rollback always creates and publishes a new immutable version; the pointer is never silently moved backward."
     >
       <div className="space-y-3">
+        {resource.isPending ? (
+          <div className="space-y-3" aria-label="Loading version history">
+            {[0, 1].map((item) => (
+              <div
+                className="h-28 animate-pulse rounded-lg border bg-zinc-50"
+                key={item}
+              />
+            ))}
+          </div>
+        ) : null}
+        {!resource.isPending && !resource.error && items.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-8 text-center">
+            <p className="text-sm font-medium text-zinc-700">
+              No published versions yet
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Approved releases appear here after the Distributor publishes
+              them.
+            </p>
+          </div>
+        ) : null}
         {items.map((version, index) => (
           <article key={version.id} className="rounded-lg border p-4">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="font-medium">Version {version.versionNumber}</p>
                 <p className="text-xs text-zinc-500">
-                  Draft revision {version.sourceDraftRevision} · {new Date(version.publishedAt).toLocaleString()}
+                  Draft revision {version.sourceDraftRevision} ·{' '}
+                  {publishedVersionTime(version.publishedAt)}
                 </p>
                 <p className="mt-1 text-xs text-zinc-600">
-                  {version.publishReason}
+                  {version.publishReason || 'Published release'}
                   {version.rollbackOfVersionId ? ' · rollback republication' : ''}
                 </p>
                 <code className="mt-1 block text-[10px] text-zinc-500">
@@ -1313,7 +1390,7 @@ export function SiteHistoryPanel({
                               }),
                             })
                           );
-                          await onChanged();
+                          await Promise.all([onChanged(), load()]);
                         } catch (error) {
                           setMessage(error instanceof Error ? error.message : 'Rollback failed');
                         }
@@ -1381,7 +1458,11 @@ export function SiteHistoryPanel({
           </section>
         );
       })() : null}
-      {message ? <p className="mt-3 text-sm text-zinc-600">{message}</p> : null}
+      {message || resource.error ? (
+        <p className="mt-3 text-sm text-zinc-600">
+          {message || resource.error?.message}
+        </p>
+      ) : null}
     </Panel>
   );
 }

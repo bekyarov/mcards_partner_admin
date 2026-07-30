@@ -19,7 +19,12 @@ export default async function PlatformOperationsPage() {
   });
   if (!allowed) notFound();
   const requestId = crypto.randomUUID();
-  const [organizations, model, canReadIntegrations, canManageIntegrations] =
+  const [
+    organizations,
+    model,
+    canReadIntegrations,
+    canManageIntegrations,
+  ] =
     await Promise.all([
       loadPlatformOrganizations(db, { userId: session.user.id, requestId }),
       loadPlatformUserManagement(db, { userId: session.user.id, requestId }),

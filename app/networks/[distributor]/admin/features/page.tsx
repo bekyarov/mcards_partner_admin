@@ -1,16 +1,38 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { AdminFrame } from '@/components/admin/admin-frame';
+import {
+  AdminContentLoading,
+  DistributorAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
 import { ConfigurationLifecycleManager } from '@/components/distributor/configuration-lifecycle-manager';
 import { MensaProviderControls } from '@/components/distributor/mensa-provider-controls';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
 import { distributorConfigurationDefaults } from '@/lib/network-builder/configuration-defaults';
 import { loadDistributorFeatureBundle } from '@/modules/integrations-mcards';
 import { loadOrganizationSettings } from '@/modules/organizations';
 import { loadConfigurationWorkspace } from '@/modules/program-config';
 
-export default async function DistributorFeaturesPage({
+export default function DistributorFeaturesPage({
+  params,
+}: {
+  params: Promise<{ distributor: string }>;
+}) {
+  return (
+    <DistributorAdminPageFrame
+      description="Publish approved app composition, then reconcile entitled features to the mapped mCards bundle."
+      title="App marketplace"
+    >
+      <Suspense
+        fallback={<AdminContentLoading label="Loading app marketplace…" variant="form" />}
+      >
+        <DistributorFeaturesContent params={params} />
+      </Suspense>
+    </DistributorAdminPageFrame>
+  );
+}
+
+async function DistributorFeaturesContent({
   params,
 }: {
   params: Promise<{ distributor: string }>;
@@ -58,14 +80,7 @@ export default async function DistributorFeaturesPage({
     }
   }
   return (
-    <AdminFrame
-      description="Publish approved app composition, then reconcile entitled features to the mapped mCards bundle."
-      navItems={distributorAdminNav(organizationId)}
-      preferProvidedTitle
-      role="network_admin"
-      scope={selectedWorkspace.name}
-      title="App marketplace"
-    >
+    <>
       <ConfigurationLifecycleManager
         canPublish={permissions.has('distributor.configuration.publish')}
         canWrite={permissions.has('distributor.configuration.write')}
@@ -82,6 +97,6 @@ export default async function DistributorFeaturesPage({
         mode="features"
         organizationId={organizationId}
       />
-    </AdminFrame>
+    </>
   );
 }

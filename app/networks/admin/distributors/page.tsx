@@ -1,19 +1,46 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { Plus } from 'lucide-react';
-import { AdminFrame } from '@/components/admin/admin-frame';
-import { DistributorOrganizationList } from '@/components/admin/distributor-organization-list';
+import {
+  AdminContentLoading,
+  PartnerAdminPageFrame,
+} from '@/components/admin/admin-page-frame';
+import { PermissionGate } from '@/components/auth/workspace-provider';
+import { DistributorPipeline } from '@/components/admin/distributor-pipeline';
 import { GovernanceTransferManagement } from '@/components/admin/governance-transfer-management';
 import { Button } from '@/components/ui/button';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
 import { routes } from '@/lib/network-builder/routes';
 import {
   loadPartnerOrganizationManagement,
   loadPartnerTransferManagement,
 } from '@/modules/organizations';
 
-export default async function DistributorsPage() {
+export default function DistributorsPage() {
+  return (
+    <PartnerAdminPageFrame
+      actions={
+        <PermissionGate permission="partner.distributors.provision">
+          <Button asChild>
+            <Link href={routes.newDistributor}>
+              <Plus className="size-4" />
+              New distributor
+            </Link>
+          </Button>
+        </PermissionGate>
+      }
+      description="Track every distributor through provisioning, launch, live operation, and governance."
+      title="Distributors"
+    >
+      <Suspense fallback={<AdminContentLoading label="Loading Distributors…" />}>
+        <DistributorsContent />
+      </Suspense>
+    </PartnerAdminPageFrame>
+  );
+}
+
+async function DistributorsContent() {
   const { session, selectedWorkspace } =
     await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
@@ -30,28 +57,12 @@ export default async function DistributorsPage() {
     }),
   ]);
   return (
-    <AdminFrame
-      actions={
-        model.permissions.canProvision ? (
-          <Button asChild>
-            <Link href={routes.newDistributor}>
-              <Plus className="size-4" />
-              New Distributor
-            </Link>
-          </Button>
-        ) : null
-      }
-      description="Manage locally governed Distributor organizations and effective-time transfers."
-      navItems={partnerAdminNav()}
-      role="partner_admin"
-      scope={model.partner.name}
-      title="Distributors"
-    >
-      <DistributorOrganizationList model={model} />
+    <>
+      <DistributorPipeline model={model} />
       <GovernanceTransferManagement
         distributors={model.distributors}
         model={transferModel}
       />
-    </AdminFrame>
+    </>
   );
 }

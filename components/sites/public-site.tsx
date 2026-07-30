@@ -1,4 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { MarketplacePhonePreview } from '@/components/distributor/features-editor';
+import { CardPreview } from '@/components/shared/card-preview';
+import type {
+  AppConfig,
+  CardProduct,
+  Distributor,
+} from '@/lib/network-builder/types';
 import type {
   CompiledBindingReference,
   CompiledPage,
@@ -260,6 +267,177 @@ function Cards({
   );
 }
 
+type ProgramPreview = {
+  distributor: Distributor;
+  card: CardProduct;
+  appConfig: AppConfig;
+};
+
+function programPreview(bundle: PublishedSiteBundle): ProgramPreview {
+  const home = Object.values(bundle.pagesByPath).find(
+    ({ pageType }) => pageType === 'home'
+  );
+  const brandDocument = record(
+    bundle.programPresentation?.brand?.document
+  );
+  const brandColors = record(brandDocument.colors);
+  const boundCard = bundle.bindingManifest.find(
+    ({ binding, snapshotValue }) =>
+      binding.type === 'card_product' && snapshotValue !== undefined
+  )?.snapshotValue;
+  const cardDocument = Object.keys(
+    record(bundle.programPresentation?.cardProduct?.document)
+  ).length
+    ? record(bundle.programPresentation?.cardProduct?.document)
+    : record(boundCard);
+  const appDocument = record(
+    bundle.programPresentation?.appComposition?.document
+  );
+  const providerStyling = record(cardDocument.providerStyling);
+  const presentation = record(cardDocument.presentation);
+  const organizationName =
+    string(brandDocument.displayName) ||
+    string(home?.metadata.title) ||
+    'Your Community';
+  const primary = string(
+    brandColors.primary,
+    bundle.theme.colors.primary
+  );
+  const secondary = string(
+    providerStyling.gradientEnd,
+    bundle.theme.colors.secondary
+  );
+  const accent = string(
+    brandColors.accent,
+    bundle.theme.colors.accent
+  );
+  const card: CardProduct = {
+    id: `${bundle.ownerOrganizationId}-public-card`,
+    distributorId: bundle.ownerOrganizationId,
+    name: string(cardDocument.name, `${organizationName} Card`),
+    design: {
+      label: string(
+        cardDocument.networkLabel,
+        `${organizationName} Rewards`
+      ),
+      numberPreview: `4821  7710  ${string(
+        presentation.lastFour,
+        '9024'
+      )}`,
+      gradientFrom: string(
+        providerStyling.gradientStart ?? presentation.cardBase,
+        primary
+      ),
+      gradientTo: string(
+        providerStyling.gradientEnd ?? presentation.cardGlow,
+        secondary
+      ),
+      textColor: '#FFFFFF',
+    },
+    terms: {
+      expiry: 'Program terms apply.',
+      redemption: string(
+        cardDocument.description,
+        'Earn and redeem card benefits.'
+      ),
+      notes: 'Published configuration controls the live card experience.',
+    },
+  };
+  const distributor: Distributor = {
+    id: bundle.ownerOrganizationId,
+    networkId: 'mcards-partner-network',
+    name: organizationName,
+    slug: bundle.ownerOrganizationId,
+    status: 'active',
+    type: 'membership',
+    ownerEmail: '',
+    brand: {
+      primary,
+      secondary,
+      accent,
+      ink: bundle.theme.colors.text,
+      surface: string(
+        brandColors.background,
+        bundle.theme.colors.surface
+      ),
+    },
+    createdAt: bundle.compiledAt.slice(0, 10),
+  };
+  return {
+    distributor,
+    card,
+    appConfig: {
+      distributorId: bundle.ownerOrganizationId,
+      theme: distributor.brand,
+      landing: {
+        siteType: 'distributor',
+        audience: 'Cardholders and supporters',
+        goal: 'Launch the branded card program',
+        eyebrow: `${organizationName} card program`,
+        title: string(appDocument.homeTitle, `Join ${organizationName}`),
+        description:
+          bundle.metadataManifest.defaultDescription ?? '',
+        ctaLabel: 'Sign up',
+        heroImage: '',
+        sections: [],
+      },
+      signupFields: ['name', 'email'],
+      walletAssets: { appleWallet: true, googleWallet: true },
+    },
+  };
+}
+
+function PhoneVisual({
+  preview,
+  size = 'hero',
+}: {
+  preview: ProgramPreview;
+  size?: 'hero' | 'section';
+}) {
+  return (
+    <div
+      className={
+        size === 'section'
+          ? 'h-[520px] w-[252px] overflow-hidden'
+          : 'h-[455px] w-[220px] overflow-hidden sm:h-[545px] sm:w-[260px]'
+      }
+      // This is a product preview, not a second interactive application.
+      inert
+    >
+      <div
+        className={
+          size === 'section'
+            ? 'w-[370px] origin-top-left scale-[.68]'
+            : 'w-[370px] origin-top-left scale-[.59] sm:scale-[.7]'
+        }
+      >
+        <MarketplacePhonePreview
+          distributor={preview.distributor}
+          appConfig={preview.appConfig}
+          card={preview.card}
+        />
+      </div>
+    </div>
+  );
+}
+
+function HeroProgramVisual({ preview }: { preview: ProgramPreview }) {
+  return (
+    <div
+      aria-label={`${preview.distributor.name} card and member app preview`}
+      className="relative mx-auto min-h-[485px] w-full max-w-[600px] sm:min-h-[575px]"
+    >
+      <div className="absolute right-0 top-0 z-20 sm:right-[8%]">
+        <PhoneVisual preview={preview} />
+      </div>
+      <div className="absolute bottom-10 left-0 z-10 w-[min(78%,400px)] drop-shadow-[0_24px_30px_rgb(0_0_0_/_24%)] sm:left-[2%] sm:bottom-12">
+        <CardPreview card={preview.card} />
+      </div>
+      <div className="absolute bottom-5 left-[5%] z-0 h-8 w-[72%] rounded-full bg-black/15 blur-2xl sm:bottom-7" />
+    </div>
+  );
+}
+
 function formHandoff(
   binding: CompiledBindingReference | undefined
 ) {
@@ -274,12 +452,14 @@ function Section({
   basePath,
   assetBasePath,
   assetUrlSuffix,
+  preview,
 }: {
   section: CompiledPage['sections'][number];
   bundle: PublishedSiteBundle;
   basePath: string;
   assetBasePath: string;
   assetUrlSuffix: string;
+  preview: ProgramPreview;
 }) {
   if (!section.enabled) return null;
   const content = record(section.content);
@@ -311,8 +491,18 @@ function Section({
   switch (section.type) {
     case 'hero': {
       const media = record(content.media);
+      const hasMedia = Boolean(string(record(media.asset).assetId));
       body = (
-        <div className="grid items-center gap-10 @5xl:grid-cols-2">
+        <div
+          className={[
+            'grid items-center gap-10',
+            hasMedia || bundle.siteType === 'distributor'
+              ? '@5xl:grid-cols-2'
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
           <div>
             {string(content.eyebrow) ? (
               <p className="mb-4 font-semibold uppercase tracking-widest text-[var(--site-primary)]">
@@ -330,12 +520,16 @@ function Section({
               <Cta value={content.secondaryCta} bundle={bundle} basePath={basePath} />
             </div>
           </div>
-          <SiteImage
-            reference={record(media.asset)}
-            className="aspect-[4/3] w-full rounded-[var(--site-radius)] object-cover"
-            assetBasePath={assetBasePath}
-            assetUrlSuffix={assetUrlSuffix}
-          />
+          {hasMedia ? (
+            <SiteImage
+              reference={record(media.asset)}
+              className="aspect-[4/3] w-full rounded-[var(--site-radius)] object-cover"
+              assetBasePath={assetBasePath}
+              assetUrlSuffix={assetUrlSuffix}
+            />
+          ) : bundle.siteType === 'distributor' ? (
+            <HeroProgramVisual preview={preview} />
+          ) : null}
         </div>
       );
       break;
@@ -350,12 +544,8 @@ function Section({
         </>
       );
       break;
-    case 'card_showcase':
-    case 'app_showcase': {
-      const card =
-        section.type === 'card_showcase'
-          ? snapshotFor('card_product')
-          : {};
+    case 'card_showcase': {
+      const card = snapshotFor('card_product');
       body = (
         <>
           {standardHeading}
@@ -367,19 +557,50 @@ function Section({
               </p>
             </div>
           ) : null}
-          <Cards
-            values={content.features ?? content.featureLabels}
-            render={(item) => (
-              <>
-                <h3 className="font-semibold">
-                  {string(item.title ?? item.label)}
-                </h3>
-                <p className="mt-2 text-[var(--site-muted)]">
-                  {string(item.description)}
-                </p>
-              </>
-            )}
-          />
+          <div className="grid items-center gap-10 @5xl:grid-cols-[minmax(280px,420px)_minmax(0,1fr)]">
+            <div className="mx-auto w-full max-w-[420px] drop-shadow-[0_24px_34px_rgb(0_0_0_/_20%)]">
+              <CardPreview card={preview.card} />
+            </div>
+            <Cards
+              values={content.featureLabels}
+              render={(item) => (
+                <>
+                  <h3 className="font-semibold">
+                    {string(item.label)}
+                  </h3>
+                  <p className="mt-2 text-[var(--site-muted)]">
+                    {string(item.description)}
+                  </p>
+                </>
+              )}
+            />
+          </div>
+        </>
+      );
+      break;
+    }
+    case 'app_showcase': {
+      body = (
+        <>
+          {standardHeading}
+          <div className="grid items-center gap-10 @5xl:grid-cols-[minmax(0,1fr)_300px]">
+            <Cards
+              values={content.features}
+              render={(item) => (
+                <>
+                  <h3 className="font-semibold">
+                    {string(item.title)}
+                  </h3>
+                  <p className="mt-2 text-[var(--site-muted)]">
+                    {string(item.description)}
+                  </p>
+                </>
+              )}
+            />
+            <div className="mx-auto drop-shadow-[0_24px_34px_rgb(0_0_0_/_18%)]">
+              <PhoneVisual preview={preview} size="section" />
+            </div>
+          </div>
         </>
       );
       break;
@@ -807,6 +1028,7 @@ export function PublicSite({
     ])
   );
   const faqJson = faqStructuredData(page);
+  const preview = programPreview(bundle);
   return (
     <div
       style={style}
@@ -872,6 +1094,7 @@ export function PublicSite({
             basePath={basePath}
             assetBasePath={assetBasePath}
             assetUrlSuffix={assetUrlSuffix}
+            preview={preview}
           />
         ))}
       </main>

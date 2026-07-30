@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  collectAllMCardsDistributorCards,
   collectAllMCardsDistributors,
   summarizeUatDistributorTransactions,
 } from '../../modules/integrations-mcards/application/platform-distributor-links';
@@ -10,6 +11,14 @@ function distributor(index: number) {
     distributor_uuid: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     distributor_name: `Distributor ${index}`,
     distributor_operations_account: {},
+  };
+}
+
+function distributorCard(index: number) {
+  return {
+    distributor_card_uuid: `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    distributor_card_title: `Card ${index}`,
+    status: 'active',
   };
 }
 
@@ -49,6 +58,32 @@ describe('UAT mCards Distributor discovery', () => {
         pagination: { page, per_page: 100, total_count: 200 },
       }))
     ).rejects.toThrow(/ended early/i);
+  });
+
+  it('loads every card for the selected Distributor before mapping', async () => {
+    const all = Array.from({ length: 201 }, (_, index) =>
+      distributorCard(index)
+    );
+    const readPage = vi.fn(async (page: number, perPage: number) => ({
+      distributor_cards: all.slice(
+        (page - 1) * perPage,
+        page * perPage
+      ),
+      pagination: {
+        page,
+        per_page: perPage,
+        total_count: all.length,
+      },
+    }));
+
+    await expect(
+      collectAllMCardsDistributorCards(readPage)
+    ).resolves.toHaveLength(201);
+    expect(readPage.mock.calls).toEqual([
+      [1, 100],
+      [2, 100],
+      [3, 100],
+    ]);
   });
 
   it('groups global transactions by nested Distributor lineage and keeps the latest activity', () => {

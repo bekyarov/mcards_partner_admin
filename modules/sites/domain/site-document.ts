@@ -16,6 +16,7 @@ export const sitePublicationStatuses = [
   'published',
   'changes_pending',
   'in_review',
+  'approved',
   'publish_failed',
 ] as const;
 export type SitePublicationStatus =

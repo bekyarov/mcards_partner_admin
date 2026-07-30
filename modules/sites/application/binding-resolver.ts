@@ -4,6 +4,7 @@ import { withAuthorizedRequest } from '@/modules/identity-access/application/req
 import {
   configurationRoots,
   configurationVersions,
+  publishedConfigurationProjections,
 } from '@/modules/program-config/infrastructure/db/schema';
 import {
   parseConfigurationDocument,
@@ -65,6 +66,7 @@ function publicSnapshot(
       description: parsed.description,
       termsUrl: parsed.termsUrl,
       networkLabel: parsed.networkLabel,
+      providerStyling: parsed.providerStyling,
       presentation: parsed.presentation,
     };
   }
@@ -166,6 +168,67 @@ export function createPublicSiteBindingResolver(): PublicBindingResolver {
         ownerOrganizationId: input.ownerOrganizationId,
         binding: input.binding,
       });
+    },
+    async resolveProgramPresentation(transaction, input) {
+      if (input.siteType !== 'distributor') return undefined;
+      const rows = await transaction
+        .select({
+          kind: configurationRoots.kind,
+          versionId: configurationVersions.id,
+          schemaVersion: configurationVersions.schemaVersion,
+          document: configurationVersions.document,
+        })
+        .from(configurationRoots)
+        .innerJoin(
+          publishedConfigurationProjections,
+          eq(
+            publishedConfigurationProjections.rootId,
+            configurationRoots.id
+          )
+        )
+        .innerJoin(
+          configurationVersions,
+          eq(
+            configurationVersions.id,
+            publishedConfigurationProjections.versionId
+          )
+        )
+        .where(
+          and(
+            eq(
+              configurationRoots.distributorOrganizationId,
+              input.ownerOrganizationId
+            ),
+            inArray(configurationRoots.kind, [
+              'brand',
+              'card_product',
+              'app_composition',
+            ])
+          )
+        );
+      const presentation: NonNullable<
+        Awaited<
+          ReturnType<
+            NonNullable<PublicBindingResolver['resolveProgramPresentation']>
+          >
+        >
+      > = {};
+      for (const row of rows) {
+        const entry = {
+          sourceVersionId: row.versionId,
+          document: parseConfigurationDocument(
+            row.kind,
+            row.schemaVersion,
+            row.document
+          ) as Record<string, unknown>,
+        };
+        if (row.kind === 'brand') presentation.brand = entry;
+        if (row.kind === 'card_product') presentation.cardProduct = entry;
+        if (row.kind === 'app_composition') {
+          presentation.appComposition = entry;
+        }
+      }
+      return Object.keys(presentation).length ? presentation : undefined;
     },
   };
 }

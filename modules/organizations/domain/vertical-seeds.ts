@@ -1,4 +1,5 @@
 import type { VerticalDefinitionV1 } from './vertical';
+import { distributorSitePresetKeyForVertical } from '@/modules/sites/domain/presets';
 
 function definition(
   input: Omit<VerticalDefinitionV1, 'schemaVersion' | 'recommendations'> & {
@@ -11,6 +12,16 @@ function definition(
     recommendations: input.recommendations ?? {
       featureKeys: [],
       sitePreset: { key: 'distributor_general', version: 1 },
+    },
+  };
+}
+
+function sitePresetRecommendation(verticalKey: string) {
+  return {
+    featureKeys: [],
+    sitePreset: {
+      key: distributorSitePresetKeyForVertical(verticalKey),
+      version: 1 as const,
     },
   };
 }
@@ -70,6 +81,7 @@ export const initialVerticalDefinitions = {
       analytics: 'commerce',
       onboarding: 'commerce',
     },
+    recommendations: sitePresetRecommendation('retail'),
   }),
   hospitality: definition({
     presentation: {
@@ -96,6 +108,7 @@ export const initialVerticalDefinitions = {
       analytics: 'commerce',
       onboarding: 'commerce',
     },
+    recommendations: sitePresetRecommendation('hospitality'),
   }),
   membership: definition({
     presentation: {
@@ -122,6 +135,7 @@ export const initialVerticalDefinitions = {
       analytics: 'community',
       onboarding: 'community',
     },
+    recommendations: sitePresetRecommendation('membership'),
   }),
   nonprofit: definition({
     presentation: {
@@ -148,6 +162,7 @@ export const initialVerticalDefinitions = {
       analytics: 'giving',
       onboarding: 'giving',
     },
+    recommendations: sitePresetRecommendation('nonprofit'),
   }),
   celebrity: definition({
     presentation: {
@@ -176,6 +191,7 @@ export const initialVerticalDefinitions = {
       analytics: 'commerce',
       onboarding: 'fandom',
     },
+    recommendations: sitePresetRecommendation('celebrity'),
   }),
   church: definition({
     presentation: {
@@ -204,6 +220,7 @@ export const initialVerticalDefinitions = {
       analytics: 'giving',
       onboarding: 'giving',
     },
+    recommendations: sitePresetRecommendation('church'),
   }),
   school: definition({
     presentation: {
@@ -232,6 +249,7 @@ export const initialVerticalDefinitions = {
       analytics: 'community',
       onboarding: 'community',
     },
+    recommendations: sitePresetRecommendation('school'),
   }),
   sports_team: definition({
     presentation: {
@@ -260,6 +278,7 @@ export const initialVerticalDefinitions = {
       analytics: 'community',
       onboarding: 'fandom',
     },
+    recommendations: sitePresetRecommendation('sports_team'),
   }),
 } as const satisfies Record<string, VerticalDefinitionV1>;
 

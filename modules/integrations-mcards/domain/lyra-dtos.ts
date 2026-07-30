@@ -53,7 +53,7 @@ export const providerCardholderCardSchema = z
   .object({
     cardholder_card_uuid: providerUuidSchema,
     last_four: z.string().max(4).nullable().optional(),
-    status: z.enum(['active', 'inactive', 'disabled']),
+    status: z.string(),
     activated_at: z.string().datetime({ offset: true }).nullable().optional(),
     distributor_card: providerDistributorCardSummarySchema,
   })
@@ -64,7 +64,7 @@ export const providerCardholderSchema = z
     cardholder_uuid: providerUuidSchema,
     first_name: z.string().nullable(),
     last_name: z.string().nullable(),
-    email: z.string().email().nullable().optional(),
+    email: z.string().nullable().optional(),
     phone: z.string().nullable().optional(),
     joined_at: z.string().datetime({ offset: true }).nullable().optional(),
     status: z.string().nullable().optional(),
@@ -118,6 +118,9 @@ export const providerFeatureReferenceSchema = z
 
 export type ProviderCardholder = z.infer<typeof providerCardholderSchema>;
 export type ProviderDistributor = z.infer<typeof providerDistributorSchema>;
+export type ProviderDistributorCard = z.infer<
+  typeof providerDistributorCardSchema
+>;
 
 export type CardholderProjection = {
   id: string;
@@ -131,7 +134,7 @@ export type CardholderProjection = {
     programId: string;
     programTitle: string;
     lastFour: string | null;
-    status: 'active' | 'inactive' | 'disabled';
+    status: string;
   }[];
 };
 
@@ -139,6 +142,11 @@ function maskEmail(value: string | null | undefined) {
   if (!value) return null;
   const [name, domain] = value.split('@');
   return `${name.slice(0, 1)}***@${domain}`;
+}
+
+function normalizedEmail(value: string | null | undefined) {
+  if (!value) return null;
+  return z.string().email().safeParse(value).success ? value : null;
 }
 
 function maskPhone(value: string | null | undefined) {
@@ -150,7 +158,7 @@ export function projectCardholder(
   value: ProviderCardholder,
   pii: 'full' | 'masked'
 ): CardholderProjection {
-  const email = value.email ?? null;
+  const email = normalizedEmail(value.email);
   const phone = value.phone ?? null;
   return {
     id: value.cardholder_uuid.toLowerCase(),

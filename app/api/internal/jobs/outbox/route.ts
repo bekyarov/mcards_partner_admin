@@ -20,6 +20,7 @@ import {
   createSiteCacheInvalidationHandler,
   createSiteDomainReconciliationHandler,
   createSiteModerationNotificationHandler,
+  createSiteThumbnailCaptureHandler,
   createVercelSiteDomainProvider,
 } from '@/modules/sites';
 
@@ -89,14 +90,28 @@ export async function POST(request: Request) {
       ]),
       limit: 20,
     });
+    // Browser captures are intentionally claimed separately so the generic
+    // outbox concurrency cannot launch a large number of Chromium processes.
+    const thumbnailResult = await processOutboxJobs(db, {
+      workerId,
+      handlers: new Map([
+        [
+          'sites.thumbnail.capture',
+          createSiteThumbnailCaptureHandler(db),
+        ],
+      ]),
+      limit: 2,
+    });
+    const claimed = result.claimed + thumbnailResult.claimed;
     await recordServiceHeartbeat(db, {
       serviceName: 'jobs.outbox_http',
       instanceId: workerId,
       state: 'healthy',
-      details: { claimed: result.claimed },
+      details: { claimed },
     });
     return NextResponse.json({
-      ...result,
+      claimed,
+      results: [...result.results, ...thumbnailResult.results],
       maintenance,
       expiredExports: expiredExports.length,
     });

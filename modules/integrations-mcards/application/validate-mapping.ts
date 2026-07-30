@@ -2,7 +2,10 @@ import { and, eq } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import { appendAuditEvent } from '@/modules/governance-audit';
 import { withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
-import { MCardsIntegrationInvariantError } from '../domain/integration';
+import {
+  assertMappingResourceSet,
+  MCardsIntegrationInvariantError,
+} from '../domain/integration';
 import {
   externalConnections,
   externalMappings,
@@ -81,6 +84,16 @@ async function beginValidation(
         })
         .from(externalMappings)
         .where(eq(externalMappings.mappingSetId, input.mappingSetId));
+      assertMappingResourceSet(resources);
+      if (
+        !resources.some(
+          ({ resourceType }) => resourceType === 'distributor_card'
+        )
+      ) {
+        throw new MCardsIntegrationInvariantError(
+          'Select at least one mCards Distributor Card before validation'
+        );
+      }
       const validationRunId = crypto.randomUUID();
       const startedAt = new Date();
       await transaction.insert(mappingValidationRuns).values({

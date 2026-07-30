@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import { appendAuditEvent } from '@/modules/governance-audit';
 import { withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
@@ -258,6 +258,8 @@ export async function rotateMCardsConnectionCredential(
           .update(distributorLaunches)
           .set({
             state: 'suspended',
+            suspendedFromState: sql`${distributorLaunches.state}`,
+            suspensionSource: 'provider',
             readinessStatus: 'blocked',
             suspendedAt: rotatedAt,
             suspendedByUserId: input.userId,
@@ -265,11 +267,14 @@ export async function rotateMCardsConnectionCredential(
             updatedByUserId: input.userId,
           })
           .where(
-            inArray(
-              distributorLaunches.distributorOrganizationId,
-              affected.map(({ distributorOrganizationId }) =>
-                distributorOrganizationId
-              )
+            and(
+              inArray(
+                distributorLaunches.distributorOrganizationId,
+                affected.map(({ distributorOrganizationId }) =>
+                  distributorOrganizationId
+                )
+              ),
+              ne(distributorLaunches.state, 'suspended')
             )
           );
       }
