@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Activity, Building2, Clock, Plus } from 'lucide-react';
+import { Activity, Building2, Clock, Globe2, Plus } from 'lucide-react';
 import { AdminFrame, AdminSection } from '@/components/admin/admin-frame';
 import { Button } from '@/components/ui/button';
 import { MetricTile } from '@/components/shared/metric-tile';
@@ -22,16 +22,31 @@ export default async function PartnerAdminPage() {
   const suspended = model.distributors.filter(
     ({ status }) => status === 'suspended'
   );
+  const canReadSites = selectedWorkspace.permissionKeys.includes(
+    'partner.sites.read'
+  );
   return (
     <AdminFrame
       actions={
-        model.permissions.canProvision ? (
-          <Button asChild>
-            <Link href={routes.newDistributor}>
-              <Plus className="size-4" />
-              New Distributor
-            </Link>
-          </Button>
+        canReadSites || model.permissions.canProvision ? (
+          <div className="flex flex-wrap gap-2">
+            {canReadSites ? (
+              <Button asChild variant="outline">
+                <Link href={routes.networkLandingEditor}>
+                  <Globe2 className="size-4" />
+                  Open site builder
+                </Link>
+              </Button>
+            ) : null}
+            {model.permissions.canProvision ? (
+              <Button asChild>
+                <Link href={routes.newDistributor}>
+                  <Plus className="size-4" />
+                  New Distributor
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         ) : null
       }
       description="Live organization and governance status for this Agency workspace."

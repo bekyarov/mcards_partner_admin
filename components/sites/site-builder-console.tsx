@@ -49,6 +49,11 @@ import {
   SiteMediaPanel,
   SiteRoutesPanel,
 } from './site-builder-resource-panels';
+import {
+  SiteBuilderWorkspace,
+  SiteBuilderToolWorkspace,
+  type SiteBuilderTool,
+} from './site-builder-workspace';
 
 type SiteModel = {
   id: string;
@@ -64,19 +69,7 @@ type SiteModel = {
   };
 };
 
-type BuilderView =
-  | 'overview'
-  | 'pages'
-  | 'theme'
-  | 'seo'
-  | 'navigation'
-  | 'content'
-  | 'media'
-  | 'data'
-  | 'governance'
-  | 'routes'
-  | 'history'
-  | 'diagnostics';
+type BuilderView = 'editor' | SiteBuilderTool;
 
 type PreviewModel = {
   grant: {
@@ -109,15 +102,24 @@ export function SiteBuilderConsole({
   organizationId,
   siteType,
   governingAgencyOrganizationId,
+  capabilities,
 }: {
   organizationId: string;
   siteType: SiteType;
   governingAgencyOrganizationId?: string | null;
+  capabilities: {
+    preview: boolean;
+    publish: boolean;
+    write: boolean;
+  };
 }) {
   const [site, setSite] = useState<SiteModel | null>(null);
   const [document, setDocument] = useState<SiteDocument | null>(null);
   const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
-  const [view, setView] = useState<BuilderView>('overview');
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
+    null
+  );
+  const [view, setView] = useState<BuilderView>('editor');
   const [state, setState] = useState<
     | 'loading'
     | 'saved'
@@ -145,25 +147,35 @@ export function SiteBuilderConsole({
   const initialize = useCallback(async () => {
     setState('loading');
     try {
-      const model = (await responseJson(
-        await fetch('/api/v1/sites', {
+      const scope = new URLSearchParams({
+        ownerOrganizationId: organizationId,
+        siteType,
+      });
+      let response = await fetch(`/api/v1/sites?${scope}`, {
+        cache: 'no-store',
+      });
+      if (response.status === 404 && capabilities.write) {
+        response = await fetch('/api/v1/sites', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             ownerOrganizationId: organizationId,
             siteType,
           }),
-        })
-      )) as SiteModel;
+        });
+      }
+      const model = (await responseJson(response)) as SiteModel;
       setSite(model);
       setDocument(structuredClone(model.draft.document));
-      setSelectedPageId(model.draft.document.pages[0]?.id ?? null);
+      const firstPage = model.draft.document.pages[0];
+      setSelectedPageId(firstPage?.id ?? null);
+      setSelectedSectionId(firstPage?.sections[0]?.id ?? null);
       setState('saved');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to load site');
       setState('error');
     }
-  }, [organizationId, siteType]);
+  }, [capabilities.write, organizationId, siteType]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => void initialize());
@@ -171,7 +183,14 @@ export function SiteBuilderConsole({
   }, [initialize]);
 
   const save = useCallback(async () => {
-    if (!site || !document || state === 'saving') return;
+    if (
+      !capabilities.write ||
+      !site ||
+      !document ||
+      state === 'saving'
+    ) {
+      return;
+    }
     setState('saving');
     try {
       const draft = await responseJson(
@@ -204,7 +223,14 @@ export function SiteBuilderConsole({
             : 'Save failed'
       );
     }
-  }, [document, organizationId, site, siteType, state]);
+  }, [
+    capabilities.write,
+    document,
+    organizationId,
+    site,
+    siteType,
+    state,
+  ]);
 
   useEffect(() => {
     if (state !== 'dirty' && state !== 'dirty_immediate') return;
@@ -222,6 +248,7 @@ export function SiteBuilderConsole({
     change: (draft: SiteDocument) => void,
     immediate = false
   ) => {
+    if (!capabilities.write) return;
     setDocument((current) => {
       if (!current) return current;
       const next = structuredClone(current);
@@ -328,7 +355,7 @@ export function SiteBuilderConsole({
   };
 
   const publish = async () => {
-    if (!site || state !== 'saved') return;
+    if (!capabilities.publish || !site || state !== 'saved') return;
     if (!(await validate('publication'))) return;
     const idempotencyKey = crypto.randomUUID();
     const endpoint =
@@ -370,7 +397,7 @@ export function SiteBuilderConsole({
   };
 
   const openPreview = async () => {
-    if (!site || state !== 'saved') return;
+    if (!capabilities.preview || !site || state !== 'saved') return;
     setMessage('Creating exact-revision preview…');
     try {
       const grant = await responseJson(
@@ -489,9 +516,76 @@ export function SiteBuilderConsole({
     );
   }
 
+  if (view === 'editor') {
+    const activePage =
+      document.pages.find(({ id }) => id === selectedPageId) ??
+      document.pages[0];
+    return (
+      <>
+        <SiteBuilderWorkspace
+          document={document}
+          issues={issues}
+          canPreview={capabilities.preview}
+          canPublish={capabilities.publish}
+          canWrite={capabilities.write}
+          message={message}
+          onCancelReview={() => void cancelPendingReview()}
+          onChangeAvailability={(action) => void changeAvailability(action)}
+          onOpenPreview={() => void openPreview()}
+          onOpenTool={setView}
+          onPublish={() => void publish()}
+          onReload={() => void initialize()}
+          onSave={() => void save()}
+          onSelectPage={(pageId) => {
+            setSelectedPageId(pageId);
+            const page = document.pages.find(({ id }) => id === pageId);
+            setSelectedSectionId(page?.sections[0]?.id ?? null);
+          }}
+          onSelectSection={setSelectedSectionId}
+          onUpdateDocument={updateDocument}
+          onValidate={() => void validate('publication')}
+          organizationId={organizationId}
+          selectedPageId={activePage?.id ?? ''}
+          selectedSectionId={selectedSectionId}
+          site={site}
+          siteType={siteType}
+          state={state}
+        />
+        <ExactPreviewDialog
+          onClose={() => setPreview(null)}
+          onPathChange={setPreviewPath}
+          onWidthChange={setPreviewWidth}
+          organizationId={organizationId}
+          preview={preview}
+          previewPath={previewPath}
+          previewWidth={previewWidth}
+          siteId={site.id}
+          siteType={siteType}
+        />
+      </>
+    );
+  }
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-zinc-100">
-      <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b bg-white px-5 py-3">
+    <SiteBuilderToolWorkspace
+      activeTool={view}
+      canPreview={capabilities.preview}
+      canPublish={capabilities.publish}
+      canWrite={capabilities.write}
+      message={message}
+      onCancelReview={() => void cancelPendingReview()}
+      onChangeAvailability={(action) => void changeAvailability(action)}
+      onOpenPreview={() => void openPreview()}
+      onOpenTool={setView}
+      onPublish={() => void publish()}
+      onReload={() => void initialize()}
+      onSave={() => void save()}
+      site={site}
+      siteType={siteType}
+      state={state}
+    >
+    <div className="min-h-full bg-zinc-100">
+      <div className="hidden sticky top-0 z-30 flex-wrap items-center justify-between gap-3 border-b bg-white px-5 py-3">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-semibold">
@@ -506,6 +600,10 @@ export function SiteBuilderConsole({
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setView('editor')}>
+            <Monitor className="size-4" />
+            Visual editor
+          </Button>
           {state === 'conflict' ? (
             <Button variant="outline" onClick={() => void initialize()}>
               Reload draft
@@ -513,7 +611,11 @@ export function SiteBuilderConsole({
           ) : null}
           <Button
             variant="outline"
-            disabled={state === 'saving' || state === 'loading'}
+            disabled={
+              !capabilities.write ||
+              state === 'saving' ||
+              state === 'loading'
+            }
             onClick={() => void save()}
           >
             {state === 'saving' ? (
@@ -527,7 +629,7 @@ export function SiteBuilderConsole({
           </Button>
           <Button
             variant="outline"
-            disabled={state !== 'saved'}
+            disabled={!capabilities.preview || state !== 'saved'}
             onClick={() => void openPreview()}
           >
             <Eye className="size-4" />
@@ -548,7 +650,10 @@ export function SiteBuilderConsole({
               Restore
             </Button>
           ) : null}
-          <Button disabled={state !== 'saved'} onClick={() => void publish()}>
+          <Button
+            disabled={!capabilities.publish || state !== 'saved'}
+            onClick={() => void publish()}
+          >
             <Send className="size-4" />
             {siteType === 'agency' ? 'Publish' : 'Submit for review'}
           </Button>
@@ -564,10 +669,11 @@ export function SiteBuilderConsole({
         </div>
       </div>
 
-      <div className="grid min-h-[calc(100vh-8rem)] lg:grid-cols-[220px_minmax(0,1fr)_320px]">
-        <aside className="border-r bg-white p-3">
+      <div className="min-h-full">
+        <aside className="hidden border-r bg-white p-3">
           <nav className="space-y-1">
             {([
+              ['editor', Monitor, 'Visual editor'],
               ['overview', Globe2, 'Overview'],
               ['pages', FileText, 'Pages'],
               ['theme', Palette, 'Theme'],
@@ -1843,7 +1949,7 @@ export function SiteBuilderConsole({
           ) : null}
         </main>
 
-        <aside className="border-l bg-white p-5">
+        <aside className="hidden border-l bg-white p-5">
           <h2 className="font-semibold">Readiness</h2>
           <Button className="mt-3 w-full" variant="outline" onClick={() => void validate('publication')}>
             <Eye className="size-4" /> Check publication
@@ -1877,89 +1983,125 @@ export function SiteBuilderConsole({
           </div>
         </aside>
       </div>
-      {preview ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Exact revision preview"
-          className="fixed inset-0 z-50 flex flex-col bg-zinc-950/80 p-3 md:p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl bg-white px-4 py-3">
-            <div>
-              <p className="font-semibold">
-                Exact revision {preview.grant.draftRevision}
-              </p>
-              <p className="text-xs text-zinc-500">
-                noindex · expires{' '}
-                {new Date(preview.grant.expiresAt).toLocaleTimeString()}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Preview page"
-                className="h-9 rounded-md border px-2 text-sm"
-                value={previewPath}
-                onChange={(event) => setPreviewPath(event.target.value)}
-              >
-                {Object.entries(preview.bundle.pagesByPath).map(
-                  ([path, page]) => (
-                    <option key={path} value={path}>
-                      {page.name}
-                    </option>
-                  )
-                )}
-              </select>
-              {([
-                ['mobile', Smartphone],
-                ['tablet', Tablet],
-                ['desktop', Monitor],
-              ] as const).map(([width, Icon]) => (
-                <Button
-                  key={width}
-                  size="icon"
-                  variant={previewWidth === width ? 'default' : 'outline'}
-                  aria-label={`${width} preview`}
-                  onClick={() => setPreviewWidth(width)}
-                >
-                  <Icon className="size-4" />
-                </Button>
-              ))}
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label="Close preview"
-                onClick={() => setPreview(null)}
-              >
-                <X className="size-4" />
-              </Button>
-            </div>
-          </div>
-          <div className="min-h-0 flex-1 overflow-auto rounded-b-xl bg-zinc-200 p-3">
-            <div
-              className="mx-auto min-h-full overflow-hidden bg-white shadow-2xl transition-[max-width]"
-              style={{
-                maxWidth:
-                  previewWidth === 'mobile'
-                    ? 390
-                    : previewWidth === 'tablet'
-                      ? 768
-                      : 1440,
-              }}
-            >
-              <iframe
-                key={`${preview.grant.id}:${previewPath}`}
-                title={`Exact revision ${preview.grant.draftRevision} preview`}
-                className="min-h-[844px] w-full border-0"
-                src={`/sites/preview/${site.id}/${preview.grant.id}?organizationId=${encodeURIComponent(
-                  organizationId
-                )}&siteType=${siteType}&page=${encodeURIComponent(
-                  previewPath
-                )}`}
-              />
-            </div>
-          </div>
+      <ExactPreviewDialog
+        onClose={() => setPreview(null)}
+        onPathChange={setPreviewPath}
+        onWidthChange={setPreviewWidth}
+        organizationId={organizationId}
+        preview={preview}
+        previewPath={previewPath}
+        previewWidth={previewWidth}
+        siteId={site.id}
+        siteType={siteType}
+      />
+    </div>
+    </SiteBuilderToolWorkspace>
+  );
+}
+
+function ExactPreviewDialog({
+  onClose,
+  onPathChange,
+  onWidthChange,
+  organizationId,
+  preview,
+  previewPath,
+  previewWidth,
+  siteId,
+  siteType,
+}: {
+  onClose: () => void;
+  onPathChange: (path: string) => void;
+  onWidthChange: (width: 'mobile' | 'tablet' | 'desktop') => void;
+  organizationId: string;
+  preview: PreviewModel | null;
+  previewPath: string;
+  previewWidth: 'mobile' | 'tablet' | 'desktop';
+  siteId: string;
+  siteType: SiteType;
+}) {
+  if (!preview) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Exact revision preview"
+      className="fixed inset-0 z-50 flex flex-col bg-zinc-950/80 p-3 md:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl bg-white px-4 py-3">
+        <div>
+          <p className="font-semibold">
+            Exact revision {preview.grant.draftRevision}
+          </p>
+          <p className="text-xs text-zinc-500">
+            noindex · expires{' '}
+            {new Date(preview.grant.expiresAt).toLocaleTimeString()}
+          </p>
         </div>
-      ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Preview page"
+            className="h-9 rounded-md border px-2 text-sm"
+            value={previewPath}
+            onChange={(event) => onPathChange(event.target.value)}
+          >
+            {Object.entries(preview.bundle.pagesByPath).map(
+              ([path, page]) => (
+                <option key={path} value={path}>
+                  {page.name}
+                </option>
+              )
+            )}
+          </select>
+          {([
+            ['mobile', Smartphone],
+            ['tablet', Tablet],
+            ['desktop', Monitor],
+          ] as const).map(([width, Icon]) => (
+            <Button
+              key={width}
+              size="icon"
+              variant={previewWidth === width ? 'default' : 'outline'}
+              aria-label={`${width} preview`}
+              onClick={() => onWidthChange(width)}
+            >
+              <Icon className="size-4" />
+            </Button>
+          ))}
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label="Close preview"
+            onClick={onClose}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto rounded-b-xl bg-zinc-200 p-3">
+        <div
+          className="mx-auto min-h-full overflow-hidden bg-white shadow-2xl transition-[max-width]"
+          style={{
+            maxWidth:
+              previewWidth === 'mobile'
+                ? 390
+                : previewWidth === 'tablet'
+                  ? 768
+                  : 1440,
+          }}
+        >
+          <iframe
+            key={`${preview.grant.id}:${previewPath}`}
+            title={`Exact revision ${preview.grant.draftRevision} preview`}
+            className="min-h-[844px] w-full border-0"
+            src={`/sites/preview/${siteId}/${preview.grant.id}?organizationId=${encodeURIComponent(
+              organizationId
+            )}&siteType=${siteType}&page=${encodeURIComponent(
+              previewPath
+            )}`}
+          />
+        </div>
+      </div>
     </div>
   );
 }

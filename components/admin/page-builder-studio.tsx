@@ -32,13 +32,11 @@ import {
   GripVertical,
   ImageIcon,
   Italic,
-  Monitor,
   Palette,
   PanelRight,
   Plus,
   Redo2,
   Save,
-  Smartphone,
   Sparkles,
   Strikethrough,
   Type,
@@ -60,6 +58,10 @@ import {
   type SectionContent,
 } from "@/components/network-brand-page";
 import { Button } from "@/components/ui/button";
+import {
+  BuilderInspectorTabs,
+  BuilderViewportControls,
+} from "@/components/admin/builder-workspace-controls";
 import {
   Select,
   SelectContent,
@@ -677,56 +679,13 @@ function PreviewViewportControls({
   onPreviewSizeChange: (size: PreviewSize) => void;
   previewSize: PreviewSize;
 }) {
-  const handlePreviewSelectChange = (value: string) => {
-    onDesktopPreviewWidthChange(value as DesktopPreviewWidth);
-    onPreviewSizeChange("desktop");
-  };
-
   return (
-    <div className="flex items-center gap-2">
-      <div className="inline-flex rounded-md border border-black/10 bg-white p-1 shadow-sm">
-        <button
-          aria-label="Desktop preview"
-          className={cn("grid size-8 place-items-center rounded-md", previewSize === "desktop" ? "bg-white shadow-sm" : "text-black/45")}
-          onClick={() => onPreviewSizeChange("desktop")}
-          type="button"
-        >
-          <Monitor className="size-4" />
-        </button>
-        <button
-          aria-label="Mobile preview"
-          className={cn("grid size-8 place-items-center rounded-md", previewSize === "mobile" ? "bg-white shadow-sm" : "text-black/45")}
-          onClick={() => onPreviewSizeChange("mobile")}
-          type="button"
-        >
-          <Smartphone className="size-4" />
-        </button>
-      </div>
-      <div className="w-[220px]">
-        <Select value={desktopPreviewWidth} onValueChange={handlePreviewSelectChange}>
-          <SelectTrigger
-            aria-label="Preview size"
-            className="h-10 w-full border-black/10 px-3 text-sm font-bold text-black/70 opacity-100 shadow-sm data-[placeholder]:text-black/70"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent
-            align="end"
-            className="z-[100] min-w-[220px] border-black/10 bg-white text-black opacity-100 shadow-xl backdrop-blur-none"
-          >
-            {desktopPreviewWidthOptions.map((option) => (
-              <SelectItem
-                className="font-semibold text-black focus:bg-[#2a2927] focus:text-white data-[highlighted]:bg-[#2a2927] data-[highlighted]:text-white"
-                key={option.id}
-                value={option.id}
-              >
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
+    <BuilderViewportControls
+      desktopWidth={desktopPreviewWidth}
+      device={previewSize}
+      onDesktopWidthChange={onDesktopPreviewWidthChange}
+      onDeviceChange={onPreviewSizeChange}
+    />
   );
 }
 
@@ -813,21 +772,10 @@ function BuilderSidePanel({
           </SelectContent>
         </Select>
 
-        <div className="grid grid-cols-3 rounded-md border border-black/10 bg-[#f6f6f3] p-1">
-          {(["sections", "content", "theme"] as BuilderSidePanelTab[]).map((item) => (
-            <button
-              key={item}
-              className={cn(
-                "h-8 rounded-md text-xs font-bold capitalize",
-                activeTab === item ? "bg-white text-black shadow-sm" : "text-black/45 hover:text-black",
-              )}
-              onClick={() => onTabChange(item)}
-              type="button"
-            >
-              {item}
-            </button>
-          ))}
-        </div>
+        <BuilderInspectorTabs
+          activeTab={activeTab}
+          onChange={onTabChange}
+        />
       </div>
 
       {activeTab === "sections" ? (

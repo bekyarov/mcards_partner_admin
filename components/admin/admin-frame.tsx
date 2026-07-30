@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
@@ -38,6 +38,12 @@ import type { Role } from "@/lib/network-builder/types";
 import type { PermissionKey } from "@/modules/identity-access/domain/catalog";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "@/components/auth/account-menu";
+import {
+  AdminWorkspaceChromeProvider,
+  adminWorkspaceInspectorSlotId,
+  adminWorkspaceToolbarSlotId,
+  type AdminWorkspaceChrome,
+} from "@/components/admin/immersive-workspace";
 
 export type AdminIcon =
   | "activity"
@@ -103,6 +109,14 @@ export function AdminShell({
   scope,
 }: AdminShellProps) {
   const pathname = usePathname();
+  const [workspaceChrome, setWorkspaceChrome] =
+    useState<AdminWorkspaceChrome | null>(null);
+  const handleWorkspaceChromeChange = useCallback(
+    (chrome: AdminWorkspaceChrome | null) => {
+      setWorkspaceChrome(chrome);
+    },
+    []
+  );
   const workspaceContext = useWorkspace();
   const visibleNavItems = workspaceContext
     ? navItems
@@ -137,9 +151,27 @@ export function AdminShell({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">
-      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="border-b border-[var(--app-border)] bg-[var(--app-sidebar-bg)] text-[var(--app-sidebar-text)] lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
+    <AdminWorkspaceChromeProvider
+      onChromeChange={handleWorkspaceChromeChange}
+    >
+      <div className="min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]">
+        <div
+          className={cn(
+            "grid lg:grid-cols-[260px_minmax(0,1fr)]",
+            workspaceChrome &&
+              "lg:h-screen lg:grid-rows-[64px_minmax(0,1fr)] lg:overflow-hidden",
+            workspaceChrome?.inspectorWidth === "normal" &&
+              "lg:grid-cols-[260px_minmax(0,1fr)_420px]",
+            workspaceChrome?.inspectorWidth === "wide" &&
+              "lg:grid-cols-[260px_minmax(0,1fr)_560px]"
+          )}
+        >
+        <aside
+          className={cn(
+            "border-b border-[var(--app-border)] bg-[var(--app-sidebar-bg)] text-[var(--app-sidebar-text)] lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r",
+            workspaceChrome && "lg:row-span-2"
+          )}
+        >
           <div className="flex h-full min-h-0 flex-col">
             {!isNetworkAdmin ? (
               <Link
@@ -202,11 +234,32 @@ export function AdminShell({
           </div>
         </aside>
 
-        <main className="min-w-0 bg-[var(--app-bg)] px-4 py-6 lg:col-start-2 lg:px-8">
+        <header
+          className={cn(
+            "min-w-0 border-b border-[var(--app-border)] bg-white lg:col-start-2 lg:items-center lg:justify-end lg:px-4",
+            workspaceChrome
+              ? "flex overflow-x-auto px-2 lg:col-span-2"
+              : "hidden"
+          )}
+        >
+          <div
+            className="flex min-h-16 w-full items-center justify-end"
+            id={adminWorkspaceToolbarSlotId}
+          />
+        </header>
+
+        <main
+          className={cn(
+            "min-w-0 bg-[var(--app-bg)] px-4 py-6 lg:col-start-2 lg:px-8",
+            workspaceChrome &&
+              "overflow-hidden p-0 lg:row-start-2 lg:p-0"
+          )}
+        >
           <div
             className={cn(
               "mx-auto w-full",
-              isNetworkAdmin && "max-w-[1440px]"
+              isNetworkAdmin && !workspaceChrome && "max-w-[1440px]",
+              workspaceChrome && "h-full max-w-none"
             )}
           >
             {supportElevated ? (
@@ -222,8 +275,21 @@ export function AdminShell({
             {children}
           </div>
         </main>
+
+        <aside
+          className={cn(
+            "hidden min-w-0 border-l border-[var(--app-border)] bg-white lg:col-start-3 lg:row-start-2",
+            workspaceChrome && "lg:block"
+          )}
+        >
+          <div
+            className="h-full min-h-0"
+            id={adminWorkspaceInspectorSlotId}
+          />
+        </aside>
+        </div>
       </div>
-    </div>
+    </AdminWorkspaceChromeProvider>
   );
 }
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ApiError, apiHandler, requestIdFor } from '@/lib/api/handler';
 import { getSession } from '@/lib/auth/get-session';
 import { db } from '@/lib/db';
-import { createSite, siteTypes } from '@/modules/sites';
+import { createSite, getSiteForOwner, siteTypes } from '@/modules/sites';
 
 const createSiteSchema = z
   .object({
@@ -31,5 +31,26 @@ export const POST = apiHandler(async (request) => {
       ...parsed.data,
     }),
     { status: 201, headers: { 'cache-control': 'no-store' } }
+  );
+});
+
+export const GET = apiHandler(async (request) => {
+  const session = await getSession();
+  if (!session) throw ApiError.unauthorized();
+  const parsed = createSiteSchema.safeParse({
+    ownerOrganizationId: request.nextUrl.searchParams.get(
+      'ownerOrganizationId'
+    ),
+    siteType: request.nextUrl.searchParams.get('siteType'),
+  });
+  if (!parsed.success) throw ApiError.validation(parsed.error);
+  return NextResponse.json(
+    await getSiteForOwner(db, {
+      userId: session.user.id,
+      ownerOrganizationId: parsed.data.ownerOrganizationId,
+      siteType: parsed.data.siteType,
+      requestId: requestIdFor(request),
+    }),
+    { headers: { 'cache-control': 'no-store' } }
   );
 });

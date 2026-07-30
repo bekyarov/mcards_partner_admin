@@ -16,6 +16,7 @@ import {
   createSiteDomainReconciliationHandler,
   decideSiteModerationSubmission,
   getSite,
+  getSiteForOwner,
   listSiteVersions,
   listGovernedSitePackages,
   listSiteContentEntries,
@@ -133,6 +134,18 @@ describe('NS01 site lifecycle', () => {
       publicationStatus: 'unpublished',
       preset: { key: 'agency_acquisition', version: 1 },
       draft: { revision: 1, schemaVersion: 1 },
+    });
+    await expect(
+      getSiteForOwner(database, {
+        userId: id.agencyOwner,
+        ownerOrganizationId: id.agency,
+        siteType: 'agency',
+        requestId: 'norma-read-agency-builder',
+      })
+    ).resolves.toMatchObject({
+      id: agency.id,
+      ownerOrganizationId: id.agency,
+      siteType: 'agency',
     });
 
     const distributor = await createSite(database, {

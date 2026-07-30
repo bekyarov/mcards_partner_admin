@@ -20,6 +20,17 @@ export default async function DistributorLandingPage({
   }
   return (
     <SiteBuilderConsole
+      capabilities={{
+        preview: selectedWorkspace.permissionKeys.includes(
+          'distributor.sites.preview'
+        ),
+        publish: selectedWorkspace.permissionKeys.includes(
+          'distributor.sites.submit'
+        ),
+        write: selectedWorkspace.permissionKeys.includes(
+          'distributor.sites.write'
+        ),
+      }}
       organizationId={organizationId}
       siteType="distributor"
       governingAgencyOrganizationId={

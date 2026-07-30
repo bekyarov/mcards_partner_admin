@@ -710,6 +710,7 @@ function Section({
       id={section.appearance.anchorId}
       data-section-type={section.type}
       data-section-variant={section.variant}
+      data-site-section-id={section.id}
       style={
         backgroundSource
           ? {
@@ -839,6 +840,7 @@ export function PublicSite({
                   key={item.id}
                   href={destinationHref(item.destination, bundle, basePath)}
                   aria-current={target?.id === page.id ? 'page' : undefined}
+                  data-site-page-id={target?.id}
                 >
                   {item.label}
                 </a>

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Activity, UsersRound, WalletCards } from 'lucide-react';
+import { Activity, Globe2, UsersRound, WalletCards } from 'lucide-react';
 import { AdminFrame } from '@/components/admin/admin-frame';
 import { Button } from '@/components/ui/button';
 import { MetricTile } from '@/components/shared/metric-tile';
@@ -34,6 +34,16 @@ export default async function DistributorAdminPage({
   });
   return (
     <AdminFrame
+      actions={
+        selectedWorkspace.permissionKeys.includes('distributor.sites.read') ? (
+          <Button asChild>
+            <Link href={routes.distributorLandingEditor(organizationId)}>
+              <Globe2 className="size-4" />
+              Open site builder
+            </Link>
+          </Button>
+        ) : null
+      }
       description="Live identity, access, governance, and launch context for this Distributor organization."
       navItems={distributorAdminNav(organizationId)}
       role="network_admin"
@@ -72,12 +82,14 @@ export default async function DistributorAdminPage({
         />
       </section>
       <div className="mt-6 rounded-lg border bg-white p-6 shadow-sm">
-        <h2 className="font-semibold">Amber administration is production-backed</h2>
+        <h2 className="font-semibold">
+          Amber administration is production-backed
+        </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
-          Identity, team access, governance history, and organization settings
-          are locally authoritative. Provider mappings and launch state are
-          managed by platform operations. Program, card, site, and engagement
-          modules stay gated until their later persisted slices are connected.
+          Identity, team access, governance history, organization settings,
+          program configuration, and the public site builder use durable local
+          state. Provider mappings and provider-side launch operations remain
+          controlled by platform governance.
         </p>
         <div className="mt-5 flex gap-3">
           {selectedWorkspace.permissionKeys.includes(

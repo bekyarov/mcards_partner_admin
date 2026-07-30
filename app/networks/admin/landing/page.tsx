@@ -6,6 +6,14 @@ export default async function PartnerLandingBuilderPage() {
   if (!selectedWorkspace) return null;
   return (
     <SiteBuilderConsole
+      capabilities={{
+        preview:
+          selectedWorkspace.permissionKeys.includes('partner.sites.preview'),
+        publish:
+          selectedWorkspace.permissionKeys.includes('partner.sites.publish'),
+        write:
+          selectedWorkspace.permissionKeys.includes('partner.sites.write'),
+      }}
       organizationId={selectedWorkspace.organizationId}
       siteType="agency"
     />
