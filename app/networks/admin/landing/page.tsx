@@ -15,6 +15,7 @@ export default async function PartnerLandingBuilderPage() {
           selectedWorkspace.permissionKeys.includes('partner.sites.write'),
       }}
       organizationId={selectedWorkspace.organizationId}
+      organizationName={selectedWorkspace.name}
       siteType="agency"
     />
   );

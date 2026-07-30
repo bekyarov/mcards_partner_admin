@@ -22,6 +22,7 @@ import {
   Loader2,
   MoreHorizontal,
   Plus,
+  RefreshCw,
   Save,
   Send,
   Settings2,
@@ -123,6 +124,7 @@ export function SiteBuilderWorkspace({
   site,
   siteType,
   state,
+  onApplyStarterContent,
   onCancelReview,
   onChangeAvailability,
   onOpenPreview,
@@ -153,6 +155,7 @@ export function SiteBuilderWorkspace({
   site: SiteSummary;
   siteType: SiteType;
   state: SaveState;
+  onApplyStarterContent: () => void;
   onCancelReview: () => void;
   onChangeAvailability: (action: "suspend" | "restore") => void;
   onOpenPreview: () => void;
@@ -186,6 +189,11 @@ export function SiteBuilderWorkspace({
     selectedPage?.sections.find(
       (section) => section.id === selectedSectionId
     ) ?? null;
+  const hasLegacyStarterBlockers = issues.some(
+    ({ code }) =>
+      code === "site.publication.placeholder_content" ||
+      code === "site.publication.signup_handoff_missing"
+  );
 
   const selectSection = (sectionId: string) => {
     setFocusedIssuePath(null);
@@ -467,6 +475,24 @@ export function SiteBuilderWorkspace({
             >
               Check publication
             </Button>
+            {canWrite && hasLegacyStarterBlockers ? (
+              <div className="rounded-md border border-blue-200 bg-blue-50 p-2.5">
+                <p className="text-xs text-blue-950">
+                  This draft uses the previous setup content. Replace it with
+                  the complete publication-ready starter, then make only the
+                  edits your organization needs.
+                </p>
+                <Button
+                  className="mt-2 w-full"
+                  onClick={onApplyStarterContent}
+                  size="sm"
+                  type="button"
+                >
+                  <RefreshCw className="size-4" />
+                  Use ready starter content
+                </Button>
+              </div>
+            ) : null}
             <div className="max-h-72 space-y-2 overflow-y-auto">
               {issues.map((issue, index) => (
                 <button

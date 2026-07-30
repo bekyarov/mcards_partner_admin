@@ -28,6 +28,13 @@ export const POST = apiHandler(async (request) => {
     await createSite(db, {
       userId: session.user.id,
       requestId: requestIdFor(request),
+      signupHandoffUrl:
+        request.nextUrl.protocol === 'https:'
+          ? new URL(
+              '/networks/sign-up',
+              request.nextUrl.origin
+            ).toString()
+          : undefined,
       ...parsed.data,
     }),
     { status: 201, headers: { 'cache-control': 'no-store' } }

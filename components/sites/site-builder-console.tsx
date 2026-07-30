@@ -103,11 +103,13 @@ async function responseJson(response: Response) {
 
 export function SiteBuilderConsole({
   organizationId,
+  organizationName,
   siteType,
   governingAgencyOrganizationId,
   capabilities,
 }: {
   organizationId: string;
+  organizationName: string;
   siteType: SiteType;
   governingAgencyOrganizationId?: string | null;
   capabilities: {
@@ -275,11 +277,10 @@ export function SiteBuilderConsole({
           ? sitePresets.agency_acquisition
           : sitePresets.distributor_general,
         {
-          organizationName:
-            siteType === 'agency' ? 'Agency' : 'Distributor',
+          organizationName,
         }
       ),
-    [siteType]
+    [organizationName, siteType]
   );
   const bindingTargets = useMemo(
     () =>
@@ -337,6 +338,12 @@ export function SiteBuilderConsole({
         }
       }
     }, true);
+    if (mode === 'replace') {
+      const firstPage = presetDocument.pages[0];
+      setSelectedPageId(firstPage?.id ?? null);
+      setSelectedSectionId(firstPage?.sections[0]?.id ?? null);
+      setIssues([]);
+    }
   };
 
   const validate = async (mode: 'draft' | 'publication') => {
@@ -616,6 +623,7 @@ export function SiteBuilderConsole({
           canWrite={capabilities.write}
           message={message}
           onCancelReview={() => void cancelPendingReview()}
+          onApplyStarterContent={() => applyPreset('replace')}
           onChangeAvailability={(action) => void changeAvailability(action)}
           onOpenPreview={() => void openPreview()}
           onOpenTool={setView}

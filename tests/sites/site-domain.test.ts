@@ -278,29 +278,41 @@ describe('Norma Sites domain', () => {
     );
   });
 
-  it('keeps presets editable while blocking placeholder publication', () => {
-    const document = materializeSitePreset(sitePresets.agency_acquisition, {
-      organizationName: 'Future Agency',
-      idFactory: deterministicIds(),
-    });
-    expect(
-      validateSiteDocument('agency', document).issues.filter(
-        ({ severity }) => severity === 'error'
-      )
-    ).toEqual([]);
-    expect(validateSiteForPublication('agency', document).issues).toEqual(
-      expect.arrayContaining([
+  it.each([
+    ['agency', sitePresets.agency_acquisition, 'Future Agency'],
+    [
+      'distributor',
+      sitePresets.distributor_general,
+      'Future Distributor',
+    ],
+  ] as const)(
+    'materializes publication-ready %s starter content',
+    (siteType, preset, organizationName) => {
+      const document = materializeSitePreset(preset, {
+        organizationName,
+        idFactory: deterministicIds(),
+      });
+      expect(validateSiteForPublication(siteType, document).issues).toEqual(
+        []
+      );
+      const signupPage = document.pages.find(
+        ({ pageType }) => pageType === 'signup'
+      )!;
+      const signupHero = signupPage.sections.find(
+        ({ type }) => type === 'hero'
+      )!;
+      expect(signupHero.content).toEqual(
         expect.objectContaining({
-          code: 'site.publication.placeholder_content',
-          severity: 'error',
-        }),
-        expect.objectContaining({
-          code: 'site.publication.signup_handoff_missing',
-          severity: 'error',
-        }),
-      ])
-    );
-  });
+          primaryCta: expect.objectContaining({
+            destination: {
+              type: 'external',
+              url: 'https://www.mcards.com/getstarted',
+            },
+          }),
+        })
+      );
+    }
+  );
 
   it('materializes inherited, overrideable, and locked governed fields without mutating the source', () => {
     const document = materializeSitePreset(

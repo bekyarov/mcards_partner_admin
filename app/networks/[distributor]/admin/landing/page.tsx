@@ -32,6 +32,7 @@ export default async function DistributorLandingPage({
         ),
       }}
       organizationId={organizationId}
+      organizationName={selectedWorkspace.name}
       siteType="distributor"
       governingAgencyOrganizationId={
         selectedWorkspace.governingPartnerOrganizationId

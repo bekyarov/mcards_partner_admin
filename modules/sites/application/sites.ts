@@ -176,6 +176,7 @@ export async function createSite(
     ownerOrganizationId: string;
     siteType: SiteType;
     presetKey?: string;
+    signupHandoffUrl?: string;
     requestId: string;
   }
 ) {
@@ -216,6 +217,7 @@ export async function createSite(
 
       const document = materializeSitePreset(preset, {
         organizationName: context.selectedOrganization.name,
+        signupHandoffUrl: input.signupHandoffUrl,
       });
       const contentHash = await canonicalSha256(document);
       const now = new Date();

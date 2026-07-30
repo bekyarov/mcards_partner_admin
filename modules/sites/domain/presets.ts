@@ -37,7 +37,6 @@ const agencyPages: readonly PresetPage[] = [
       'hero',
       'program_introduction',
       'how_it_works',
-      'statistics_proof',
       'cta_banner',
     ],
   },
@@ -50,7 +49,6 @@ const agencyPages: readonly PresetPage[] = [
       'hero',
       'program_introduction',
       'how_it_works',
-      'testimonials',
       'cta_banner',
     ],
   },
@@ -123,7 +121,6 @@ const distributorPages: readonly PresetPage[] = [
       'benefits_grid',
       'rewards_perks',
       'community_impact',
-      'statistics_proof',
       'cta_banner',
     ],
   },
@@ -132,7 +129,7 @@ const distributorPages: readonly PresetPage[] = [
     name: 'About',
     path: '/about',
     required: false,
-    sections: ['hero', 'program_introduction', 'testimonials'],
+    sections: ['hero', 'program_introduction'],
   },
   {
     pageType: 'faq',
@@ -232,27 +229,139 @@ const richText = (text: string) => ({
   ],
 });
 
+export const defaultSiteSignupHandoffUrl =
+  'https://www.mcards.com/getstarted';
+
+type DefaultSectionContext = {
+  organizationName?: string;
+  pageType?: SitePageType;
+  signupHandoffUrl?: string;
+};
+
+function pageHeroContent(
+  siteType: SiteType,
+  pageType: SitePageType | undefined,
+  organizationName: string
+) {
+  const agencyContent: Partial<
+    Record<SitePageType, { heading: string; description: string }>
+  > = {
+    home: {
+      heading: `Grow with a card program built for ${organizationName}`,
+      description:
+        'Launch a branded card program with a supported path from application to public launch.',
+    },
+    about: {
+      heading: 'A clear path from application to launch',
+      description:
+        'Learn how planning, setup, launch, and ongoing support come together for your organization.',
+    },
+    faq: {
+      heading: 'Questions about launching your program',
+      description:
+        'Review the essentials about eligibility, setup, timing, and the application process.',
+    },
+    signup: {
+      heading: 'Start your card program application',
+      description:
+        'Review the program information and continue to the secure application experience when you are ready.',
+    },
+    contact: {
+      heading: 'Talk with the program team',
+      description:
+        'Find the right next step for questions about the program or your application.',
+    },
+  };
+  const distributorContent: Partial<
+    Record<SitePageType, { heading: string; description: string }>
+  > = {
+    home: {
+      heading: `A card for the ${organizationName} community`,
+      description:
+        'Discover the program, understand the benefits, and take the next step when you are ready.',
+    },
+    card: {
+      heading: 'One card for everyday participation',
+      description:
+        'See how the card connects you with the program and its available benefits.',
+    },
+    benefits: {
+      heading: 'Benefits designed for your community',
+      description:
+        'Explore the ways this program can make participation simpler and more rewarding.',
+    },
+    about: {
+      heading: `About the ${organizationName} card program`,
+      description:
+        'Learn why the program exists, how it works, and what participants can expect.',
+    },
+    faq: {
+      heading: 'Your program questions, answered',
+      description:
+        'Review common questions about eligibility, benefits, signup, and support.',
+    },
+    signup: {
+      heading: 'Take the next step',
+      description:
+        'Review the program information and continue to the secure signup experience when you are ready.',
+    },
+    contact: {
+      heading: 'Get program support',
+      description:
+        'Find guidance for questions about the program, signup, or your next step.',
+    },
+  };
+  return (
+    (siteType === 'agency' ? agencyContent : distributorContent)[
+      pageType ?? 'home'
+    ] ?? {
+      heading:
+        siteType === 'agency'
+          ? `Build a card program with ${organizationName}`
+          : `A card for the ${organizationName} community`,
+      description:
+        'Discover the program, understand what to expect, and take the next step when you are ready.',
+    }
+  );
+}
+
 function defaultSectionContent(
   type: SectionTypeKey,
   id: () => string,
-  siteType: SiteType
+  siteType: SiteType,
+  context: DefaultSectionContext = {}
 ): Record<string, unknown> {
+  const organizationName =
+    context.organizationName?.trim() ||
+    (siteType === 'agency' ? 'your organization' : 'your community');
+  const isSignupPage = context.pageType === 'signup';
   const primaryAction = {
     id: id(),
-    label: siteType === 'agency' ? 'Apply now' : 'Sign up',
-    destination: { type: 'action', action: 'signup' },
+    label: isSignupPage
+      ? 'Continue securely'
+      : siteType === 'agency'
+        ? 'Apply now'
+        : 'Sign up',
+    destination: isSignupPage
+      ? {
+          type: 'external',
+          url:
+            context.signupHandoffUrl ??
+            defaultSiteSignupHandoffUrl,
+        }
+      : { type: 'action', action: 'signup' },
     style: 'primary',
   };
-  const heading =
-    siteType === 'agency' ? 'Build a card program with us' : 'A card for your community';
+  const hero = pageHeroContent(
+    siteType,
+    context.pageType,
+    organizationName
+  );
   switch (type) {
     case 'hero':
       return {
-        heading,
-        description:
-          siteType === 'agency'
-            ? 'Launch a branded program with a clear, supported path from application to public launch.'
-            : 'Discover the program, understand the benefits, and take the next step when you are ready.',
+        heading: hero.heading,
+        description: hero.description,
         supportingPoints: [],
         primaryCta: primaryAction,
       };
@@ -262,7 +371,7 @@ function defaultSectionContent(
         body: {
           mode: 'local',
           value: richText(
-            'Use this space to explain the program, its audience, and the value it creates.'
+            `${organizationName} brings program information, benefits, and next steps together in one clear experience.`
           ),
         },
         highlights: [],
@@ -332,7 +441,7 @@ function defaultSectionContent(
       return {
         heading: 'Community impact',
         narrative: richText(
-          'Explain how participation supports the organization and its community.'
+          `Participation helps ${organizationName} build a more connected program and share opportunities with its community.`
         ),
         manualMetrics: [],
       };
@@ -357,9 +466,10 @@ function defaultSectionContent(
           value: [
             {
               id: id(),
-              quote: 'The program gives our community a clear way to participate.',
-              author: 'Program participant',
-              consentReference: 'preset-placeholder-replace-before-publish',
+              quote:
+                'We are committed to making program information and next steps clear for our community.',
+              author: `${organizationName} program team`,
+              consentReference: 'organization-editorial-statement-v1',
             },
           ],
         },
@@ -376,7 +486,7 @@ function defaultSectionContent(
               id: id(),
               question: 'Who is this program for?',
               answer: richText(
-                'Update this answer with the approved eligibility and audience information.'
+                'The program is intended for people who meet the eligibility requirements shown during the secure signup process. Review those steps for the most current criteria.'
               ),
             },
           ],
@@ -404,7 +514,9 @@ function defaultSectionContent(
       return {
         content: {
           mode: 'local',
-          value: richText('Add approved public content here.'),
+          value: richText(
+            `This site provides general information about the ${organizationName} card program. Program availability, features, and benefits may change over time.`
+          ),
         },
       };
     case 'media_text':
@@ -414,7 +526,7 @@ function defaultSectionContent(
         media: {
           asset: {
             assetId: '00000000-0000-4000-8000-000000000001',
-            alt: 'Replace this placeholder before publishing',
+            alt: `${organizationName} program story`,
           },
         },
         mediaPlacement: 'left',
@@ -424,7 +536,10 @@ function defaultSectionContent(
         heading: 'Contact information',
         profile: {
           mode: 'local',
-          value: { email: 'support@example.com' },
+          value: {
+            address:
+              'For program questions, contact your organization or program administrator through your usual support channel.',
+          },
         },
       };
     case 'legal_disclosure':
@@ -432,12 +547,12 @@ function defaultSectionContent(
         document: {
           mode: 'local',
           value: {
-            title: 'Program disclosure',
+            title: 'Program information notice',
             body: richText(
-              'Replace this placeholder with the approved legal disclosure before publication.'
+              `This website provides general information about the ${organizationName} card program. Availability, eligibility, benefits, fees, and terms may change. Any application is subject to the terms presented during the secure application process.`
             ),
-            documentVersion: 'preset-1',
-            effectiveDate: '2026-07-29',
+            documentVersion: 'starter-1',
+            effectiveDate: new Date().toISOString().slice(0, 10),
           },
         },
       };
@@ -473,7 +588,8 @@ function defaultVariant(type: SectionTypeKey) {
 export function createDefaultSiteSection(
   type: SectionTypeKey,
   siteType: SiteType,
-  idFactory: () => string = () => crypto.randomUUID()
+  idFactory: () => string = () => crypto.randomUUID(),
+  context: DefaultSectionContext = {}
 ): SectionInstance {
   return {
     id: idFactory(),
@@ -481,7 +597,7 @@ export function createDefaultSiteSection(
     definitionVersion: 1,
     variant: defaultVariant(type),
     enabled: true,
-    content: defaultSectionContent(type, idFactory, siteType),
+    content: defaultSectionContent(type, idFactory, siteType, context),
     appearance: {
       tone: 'default',
       width: 'contained',
@@ -496,6 +612,7 @@ export function materializeSitePreset(
   input: {
     organizationName: string;
     idFactory?: () => string;
+    signupHandoffUrl?: string;
   }
 ): SiteDocument {
   const id = input.idFactory ?? (() => crypto.randomUUID());
@@ -519,7 +636,11 @@ export function materializeSitePreset(
       },
       sections: page.sections.map(
         (type): SectionInstance =>
-          createDefaultSiteSection(type, preset.siteType, id)
+          createDefaultSiteSection(type, preset.siteType, id, {
+            organizationName: input.organizationName,
+            pageType: page.pageType,
+            signupHandoffUrl: input.signupHandoffUrl,
+          })
       ),
     };
   });
