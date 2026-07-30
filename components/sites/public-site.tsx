@@ -247,7 +247,7 @@ function Cards({
   render: (item: JsonRecord, index: number) => ReactNode;
 }) {
   return (
-    <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-5 @3xl:grid-cols-2 @5xl:grid-cols-3">
       {items(values).map((item, index) => (
         <article
           key={string(record(item).id, String(index))}
@@ -296,7 +296,7 @@ function Section({
   const description = string(content.description);
   const standardHeading = heading ? (
     <div className="mb-8 max-w-3xl">
-      <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
+      <h2 className="text-3xl font-bold tracking-tight @3xl:text-4xl">
         {heading}
       </h2>
       {description ? (
@@ -312,14 +312,14 @@ function Section({
     case 'hero': {
       const media = record(content.media);
       body = (
-        <div className="grid items-center gap-10 lg:grid-cols-2">
+        <div className="grid items-center gap-10 @5xl:grid-cols-2">
           <div>
             {string(content.eyebrow) ? (
               <p className="mb-4 font-semibold uppercase tracking-widest text-[var(--site-primary)]">
                 {string(content.eyebrow)}
               </p>
             ) : null}
-            <h1 className="text-4xl font-bold tracking-tight md:text-6xl">
+            <h1 className="text-4xl font-bold tracking-tight @3xl:text-6xl">
               {heading}
             </h1>
             <p className="mt-6 max-w-2xl text-xl leading-8 text-[var(--site-muted)]">
@@ -439,7 +439,7 @@ function Section({
       body = (
         <>
           {standardHeading}
-          <div className="grid gap-8 md:grid-cols-2">
+          <div className="grid gap-8 @3xl:grid-cols-2">
             {[
               ['Requirements', content.requirements],
               ['Important exceptions', content.exclusions],
@@ -501,7 +501,7 @@ function Section({
       body = (
         <>
           {standardHeading}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-4">
             {items(content.items).map((value, index) => {
               const item = record(value);
               return (
@@ -607,7 +607,7 @@ function Section({
     }
     case 'cta_banner':
       body = (
-        <div className="rounded-[var(--site-radius)] bg-[var(--site-secondary)] p-8 text-white md:p-12">
+        <div className="rounded-[var(--site-radius)] bg-[var(--site-secondary)] p-8 text-white @3xl:p-12">
           <h2 className="text-3xl font-bold">{heading}</h2>
           {string(content.body) ? <p className="mt-4 text-lg">{string(content.body)}</p> : null}
           <div className="mt-7 flex flex-wrap gap-4">
@@ -627,7 +627,7 @@ function Section({
     case 'media_text': {
       const media = record(content.media);
       body = (
-        <div className="grid items-center gap-10 lg:grid-cols-2">
+        <div className="grid items-center gap-10 @5xl:grid-cols-2">
           <SiteImage
             reference={media.asset}
             className="aspect-[4/3] w-full rounded-[var(--site-radius)] object-cover"
@@ -678,14 +678,14 @@ function Section({
       : section.appearance.spacing === 'compact'
         ? 'py-8'
         : section.appearance.spacing === 'spacious'
-          ? 'py-20 md:py-28'
+          ? 'py-20 @3xl:py-28'
           : bundle.theme.spacing.density === 'compact'
-            ? 'py-8 md:py-12'
+            ? 'py-8 @3xl:py-12'
             : bundle.theme.spacing.density === 'spacious'
-              ? 'py-16 md:py-24'
+              ? 'py-16 @3xl:py-24'
               : section.type === 'hero'
-                ? 'py-16 md:py-24'
-                : 'py-12 md:py-20';
+                ? 'py-16 @3xl:py-24'
+                : 'py-12 @3xl:py-20';
   const widthClass =
     section.appearance.width === 'full'
       ? 'max-w-none'
@@ -721,7 +721,7 @@ function Section({
           : undefined
       }
       className={[
-        'mx-auto px-5 md:px-8',
+        'mx-auto px-5 @3xl:px-8',
         spacingClass,
         widthClass,
         toneClass,
@@ -810,11 +810,11 @@ export function PublicSite({
   return (
     <div
       style={style}
-      className="compiled-site min-h-screen bg-[var(--site-background)] text-[var(--site-text)]"
+      className="@container compiled-site min-h-screen bg-[var(--site-background)] text-[var(--site-text)]"
     >
       <style>{`.compiled-site h1,.compiled-site h2,.compiled-site h3,.compiled-site h4{font-family:var(--site-heading-font)}`}</style>
       <header className="sticky top-0 z-40 border-b border-[var(--site-border)] bg-[color:var(--site-background)]/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-6 px-5 md:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-start gap-5 px-5 py-4 @3xl:min-h-16 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:px-8 @3xl:py-0">
           <a href={basePath} className="font-bold tracking-tight">
             {bundle.theme.logos.primary ? (
               <SiteImage
@@ -828,7 +828,10 @@ export function PublicSite({
               'mCards'
             )}
           </a>
-          <nav aria-label="Primary navigation" className="flex flex-wrap items-center justify-end gap-5 text-sm font-medium">
+          <nav
+            aria-label="Primary navigation"
+            className="grid w-full grid-cols-2 gap-x-4 gap-y-3 text-sm font-medium @2xl:grid-cols-3 @3xl:flex @3xl:w-auto @3xl:flex-wrap @3xl:items-center @3xl:justify-end @3xl:gap-5"
+          >
             {bundle.navigation.map((item) => {
               const target =
                 item.destination.type === 'page'
@@ -873,14 +876,14 @@ export function PublicSite({
         ))}
       </main>
       <footer className="border-t border-[var(--site-border)]">
-        <div className="mx-auto grid max-w-7xl gap-6 px-5 py-10 text-sm md:grid-cols-2 md:px-8">
+        <div className="mx-auto grid max-w-7xl gap-6 px-5 py-10 text-sm @3xl:grid-cols-2 @3xl:px-8">
           <div>
             <p>{bundle.footer.copyrightText}</p>
             <p className="mt-2 text-[var(--site-muted)]">
               {bundle.footer.attribution}
             </p>
           </div>
-          <nav aria-label="Legal navigation" className="flex flex-wrap gap-5 md:justify-end">
+          <nav aria-label="Legal navigation" className="flex flex-wrap gap-5 @3xl:justify-end">
             {bundle.footer.legalPageIds.map((pageId) => {
               const legalPage = pagesById.get(pageId);
               return legalPage ? (

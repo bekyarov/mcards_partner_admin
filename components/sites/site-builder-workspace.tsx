@@ -82,6 +82,8 @@ type SaveState =
   | "conflict"
   | "error";
 
+type PublicationActionState = "idle" | "validating" | "submitting";
+
 type SiteSummary = {
   id: string;
   status: string;
@@ -115,6 +117,7 @@ export function SiteBuilderWorkspace({
   issues,
   message,
   organizationId,
+  publicationAction,
   selectedPageId,
   selectedSectionId,
   site,
@@ -144,6 +147,7 @@ export function SiteBuilderWorkspace({
   }>;
   message: string;
   organizationId: string;
+  publicationAction: PublicationActionState;
   selectedPageId: string;
   selectedSectionId: string | null;
   site: SiteSummary;
@@ -172,6 +176,9 @@ export function SiteBuilderWorkspace({
   const [draggedSectionId, setDraggedSectionId] = useState<string | null>(
     null
   );
+  const [focusedIssuePath, setFocusedIssuePath] = useState<string | null>(
+    null
+  );
   const selectedPage =
     document.pages.find((page) => page.id === selectedPageId) ??
     document.pages[0];
@@ -181,7 +188,39 @@ export function SiteBuilderWorkspace({
     ) ?? null;
 
   const selectSection = (sectionId: string) => {
+    setFocusedIssuePath(null);
     onSelectSection(sectionId);
+    setActiveTab("content");
+  };
+
+  const focusIssue = (path: string) => {
+    setFocusedIssuePath(path);
+    if (path.startsWith("theme.")) {
+      setActiveTab("theme");
+      return;
+    }
+    if (path.startsWith("navigation") || path.startsWith("footer.")) {
+      onOpenTool("navigation");
+      return;
+    }
+    const match = /^pages\.(\d+)(?:\.sections\.(\d+))?/.exec(path);
+    if (!match) {
+      onOpenTool("pages");
+      return;
+    }
+    const page = document.pages[Number(match[1])];
+    if (!page) return;
+    onSelectPage(page.id);
+    const sectionIndex =
+      match[2] === undefined ? null : Number(match[2]);
+    const section =
+      sectionIndex === null ? null : page.sections[sectionIndex] ?? null;
+    if (!section) {
+      onSelectSection(null);
+      onOpenTool("pages");
+      return;
+    }
+    onSelectSection(section.id);
     setActiveTab("content");
   };
 
@@ -262,11 +301,27 @@ export function SiteBuilderWorkspace({
           Preview
         </Button>
         <Button
-          disabled={!canPublish || state !== "saved"}
+          disabled={
+            !canPublish ||
+            state !== "saved" ||
+            publicationAction !== "idle"
+          }
           onClick={onPublish}
         >
-          <Send className="size-4" />
-          {siteType === "agency" ? "Publish" : "Submit for review"}
+          {publicationAction === "idle" ? (
+            <Send className="size-4" />
+          ) : (
+            <Loader2 className="size-4 animate-spin" />
+          )}
+          {publicationAction === "validating"
+            ? "Checking…"
+            : publicationAction === "submitting"
+              ? siteType === "agency"
+                ? "Publishing…"
+                : "Submitting…"
+              : siteType === "agency"
+                ? "Publish"
+                : "Submit for review"}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -366,6 +421,7 @@ export function SiteBuilderWorkspace({
               onUpdateDocument={onUpdateDocument}
               pageId={selectedPage.id}
               readOnly={!canWrite}
+              focusedIssuePath={focusedIssuePath}
               section={selectedSection}
             />
           ) : (
@@ -385,7 +441,10 @@ export function SiteBuilderWorkspace({
         ) : null}
       </div>
       <div className="shrink-0 border-t border-zinc-200 p-3">
-        <details className="mb-2 rounded-lg border border-zinc-200">
+        <details
+          className="mb-2 rounded-lg border border-zinc-200"
+          open={issues.length > 0 || undefined}
+        >
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-semibold">
             <span className="flex items-center gap-2">
               {issues.some(({ severity }) => severity === "error") ? (
@@ -408,20 +467,29 @@ export function SiteBuilderWorkspace({
             >
               Check publication
             </Button>
-            {issues.slice(0, 4).map((issue, index) => (
-              <div
-                className={cn(
-                  "rounded-md p-2 text-xs",
-                  issue.severity === "error"
-                    ? "bg-red-50 text-red-900"
-                    : "bg-amber-50 text-amber-900"
-                )}
-                key={`${issue.code}:${issue.path}:${index}`}
-              >
-                <p className="font-medium">{issue.message}</p>
-                <p className="mt-0.5 opacity-60">{issue.path}</p>
-              </div>
-            ))}
+            <div className="max-h-72 space-y-2 overflow-y-auto">
+              {issues.map((issue, index) => (
+                <button
+                  className={cn(
+                    "block w-full min-w-0 rounded-md p-2 text-left text-xs transition hover:ring-2 hover:ring-current/20",
+                    issue.severity === "error"
+                      ? "bg-red-50 text-red-900"
+                      : "bg-amber-50 text-amber-900"
+                  )}
+                  key={`${issue.code}:${issue.path}:${index}`}
+                  onClick={() => focusIssue(issue.path)}
+                  type="button"
+                >
+                  <p className="font-medium">{issue.message}</p>
+                  <p className="mt-0.5 break-words opacity-60 [overflow-wrap:anywhere]">
+                    {issue.path}
+                  </p>
+                  <span className="mt-1.5 block font-medium underline underline-offset-2">
+                    Open affected content
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </details>
         <Button
@@ -466,6 +534,7 @@ export function SiteBuilderToolWorkspace({
   canWrite,
   children,
   message,
+  publicationAction,
   site,
   siteType,
   state,
@@ -483,6 +552,7 @@ export function SiteBuilderToolWorkspace({
   canWrite: boolean;
   children: ReactNode;
   message: string;
+  publicationAction: PublicationActionState;
   site: SiteSummary;
   siteType: SiteType;
   state: SaveState;
@@ -546,11 +616,27 @@ export function SiteBuilderToolWorkspace({
           Preview
         </Button>
         <Button
-          disabled={!canPublish || state !== "saved"}
+          disabled={
+            !canPublish ||
+            state !== "saved" ||
+            publicationAction !== "idle"
+          }
           onClick={onPublish}
         >
-          <Send className="size-4" />
-          {siteType === "agency" ? "Publish" : "Submit for review"}
+          {publicationAction === "idle" ? (
+            <Send className="size-4" />
+          ) : (
+            <Loader2 className="size-4 animate-spin" />
+          )}
+          {publicationAction === "validating"
+            ? "Checking…"
+            : publicationAction === "submitting"
+              ? siteType === "agency"
+                ? "Publishing…"
+                : "Submitting…"
+              : siteType === "agency"
+                ? "Publish"
+                : "Submit for review"}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -901,6 +987,7 @@ function SectionsInspector({
 }
 
 function SectionContentInspector({
+  focusedIssuePath,
   onOpenData,
   onOpenGovernance,
   onOpenMedia,
@@ -909,6 +996,7 @@ function SectionContentInspector({
   readOnly,
   section,
 }: {
+  focusedIssuePath: string | null;
   onOpenData: () => void;
   onOpenGovernance: () => void;
   onOpenMedia: () => void;
@@ -955,6 +1043,14 @@ function SectionContentInspector({
           by your workspace permissions.
         </div>
       )}
+      {focusedIssuePath ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+          <p className="font-semibold">Publication blocker</p>
+          <p className="mt-1 break-words text-xs opacity-70 [overflow-wrap:anywhere]">
+            {focusedIssuePath}
+          </p>
+        </div>
+      ) : null}
       <fieldset className="space-y-5" disabled={readOnly}>
       <label className="block text-sm font-medium">
         Variant
@@ -981,7 +1077,10 @@ function SectionContentInspector({
           value={section.content}
         />
       </div>
-      <details className="rounded-xl border border-zinc-200">
+      <details
+        className="rounded-xl border border-zinc-200"
+        open={focusedIssuePath ? true : undefined}
+      >
         <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
           Advanced structured content
         </summary>

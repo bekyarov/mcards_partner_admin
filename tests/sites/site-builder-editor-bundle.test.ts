@@ -47,6 +47,8 @@ describe("site builder editor bundle", () => {
     );
     expect(html).toContain("data-site-section-id=");
     expect(html).toContain("Unsaved canvas heading");
+    expect(html).toContain("@container compiled-site");
+    expect(html).toContain("@3xl:flex-row");
   });
 
   it("keeps hidden pages editable but excludes them from sitemap metadata", () => {

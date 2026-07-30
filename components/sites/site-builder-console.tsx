@@ -24,6 +24,7 @@ import {
   Tablet,
   X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   createDefaultSiteSection,
   materializeSitePreset,
@@ -80,6 +81,8 @@ type PreviewModel = {
   };
   bundle: PublishedSiteBundle;
 };
+
+type PublicationActionState = 'idle' | 'validating' | 'submitting';
 
 async function responseJson(response: Response) {
   const body = await response.json().catch(() => ({}));
@@ -142,6 +145,8 @@ export function SiteBuilderConsole({
   const [previewWidth, setPreviewWidth] = useState<'mobile' | 'tablet' | 'desktop'>(
     'desktop'
   );
+  const [publicationAction, setPublicationAction] =
+    useState<PublicationActionState>('idle');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const initialize = useCallback(async () => {
@@ -335,28 +340,88 @@ export function SiteBuilderConsole({
   };
 
   const validate = async (mode: 'draft' | 'publication') => {
-    if (!site || !document) return false;
-    const result = await responseJson(
-      await fetch(`/api/v1/sites/${site.id}/validate`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ organizationId, siteType, document, mode }),
-      })
-    );
-    setIssues(result.issues);
-    setMessage(
-      result.valid
-        ? mode === 'publication'
-          ? 'Ready to publish'
-          : 'Draft is valid'
-        : 'Resolve the highlighted issues'
-    );
-    return Boolean(result.valid);
+    if (!site || !document) return null;
+    try {
+      const result = (await responseJson(
+        await fetch(`/api/v1/sites/${site.id}/validate`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ organizationId, siteType, document, mode }),
+        })
+      )) as {
+        valid: boolean;
+        issues: Array<{
+          code: string;
+          severity: string;
+          path: string;
+          message: string;
+        }>;
+      };
+      setIssues(result.issues);
+      setMessage(
+        result.valid
+          ? mode === 'publication'
+            ? 'Ready to publish'
+            : 'Draft is valid'
+          : `${result.issues.length} publication ${
+              result.issues.length === 1 ? 'issue needs' : 'issues need'
+            } attention`
+      );
+      return result;
+    } catch (error) {
+      const detail =
+        error instanceof Error
+          ? error.message
+          : 'Publication validation failed';
+      setMessage(detail);
+      toast.error('The publication check could not be completed', {
+        description: detail,
+      });
+      return null;
+    }
   };
 
   const publish = async () => {
-    if (!capabilities.publish || !site || state !== 'saved') return;
-    if (!(await validate('publication'))) return;
+    if (
+      !capabilities.publish ||
+      !site ||
+      state !== 'saved' ||
+      publicationAction !== 'idle'
+    ) {
+      return;
+    }
+    setPublicationAction('validating');
+    const notificationId = toast.loading(
+      siteType === 'agency'
+        ? 'Checking the site before publication…'
+        : 'Checking the site before review submission…'
+    );
+    const validation = await validate('publication');
+    if (!validation?.valid) {
+      const count = validation?.issues.length ?? 0;
+      toast.error(
+        count
+          ? `Submission blocked by ${count} publication ${
+              count === 1 ? 'issue' : 'issues'
+            }`
+          : 'Submission could not be checked',
+        {
+          id: notificationId,
+          description: count
+            ? 'Open Publication readiness to review every required change.'
+            : 'Try the publication check again.',
+        }
+      );
+      setPublicationAction('idle');
+      return;
+    }
+    setPublicationAction('submitting');
+    toast.loading(
+      siteType === 'agency'
+        ? 'Publishing the exact saved revision…'
+        : 'Submitting the exact saved revision for Agency review…',
+      { id: notificationId }
+    );
     const idempotencyKey = crypto.randomUUID();
     const endpoint =
       siteType === 'agency'
@@ -390,9 +455,30 @@ export function SiteBuilderConsole({
           ? 'Site published'
           : 'Submitted to your Agency for review'
       );
+      toast.success(
+        siteType === 'agency'
+          ? 'Site published'
+          : 'Site submitted to your Agency for review',
+        {
+          id: notificationId,
+          description: `Revision ${site.draft.revision} is now ${
+            siteType === 'agency' ? 'public' : 'locked for review'
+          }.`,
+        }
+      );
       await initialize();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Publication failed');
+      const detail =
+        error instanceof Error ? error.message : 'Publication failed';
+      setMessage(detail);
+      toast.error(
+        siteType === 'agency'
+          ? 'Publication failed'
+          : 'Review submission failed',
+        { id: notificationId, description: detail }
+      );
+    } finally {
+      setPublicationAction('idle');
     }
   };
 
@@ -545,6 +631,7 @@ export function SiteBuilderConsole({
           onUpdateDocument={updateDocument}
           onValidate={() => void validate('publication')}
           organizationId={organizationId}
+          publicationAction={publicationAction}
           selectedPageId={activePage?.id ?? ''}
           selectedSectionId={selectedSectionId}
           site={site}
@@ -580,6 +667,7 @@ export function SiteBuilderConsole({
       onPublish={() => void publish()}
       onReload={() => void initialize()}
       onSave={() => void save()}
+      publicationAction={publicationAction}
       site={site}
       siteType={siteType}
       state={state}
