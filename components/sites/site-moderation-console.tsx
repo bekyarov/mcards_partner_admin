@@ -27,7 +27,6 @@ export function SiteModerationConsole({
 }) {
   const router = useRouter();
   const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<{
     submissionId: string;
     decision: 'approve' | 'request_changes';
@@ -43,23 +42,6 @@ export function SiteModerationConsole({
     decision: 'approve' | 'request_changes'
   ) => {
     const reason = reasons[item.submissionId]?.trim() ?? '';
-    if (reason.length < 8) {
-      const detail = 'Enter an actionable reason with at least 8 characters.';
-      setFieldErrors((current) => ({
-        ...current,
-        [item.submissionId]: detail,
-      }));
-      setMessage(detail);
-      toast.error('A decision reason is required', {
-        description: detail,
-      });
-      return;
-    }
-    setFieldErrors((current) => {
-      const next = { ...current };
-      delete next[item.submissionId];
-      return next;
-    });
     setBusy({ submissionId: item.submissionId, decision });
     const requestId = crypto.randomUUID();
     const notificationId = toast.loading(
@@ -98,7 +80,7 @@ export function SiteModerationConsole({
           body: JSON.stringify({
             distributorOrganizationId: item.distributorOrganizationId,
             decision,
-            reason,
+            ...(reason ? { reason } : {}),
           }),
         }
       );
@@ -223,43 +205,26 @@ export function SiteModerationConsole({
             {canDecide ? (
               <div className="p-5">
                 <label className="text-sm font-medium">
-                  Decision reason
+                  Decision note <span className="text-zinc-500">(optional)</span>
                   <textarea
                     aria-describedby={`reason-help-${item.submissionId}`}
-                    aria-invalid={
-                      fieldErrors[item.submissionId] ? true : undefined
-                    }
-                    className="mt-2 min-h-20 w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 aria-invalid:border-red-400 aria-invalid:ring-red-100"
+                    className="mt-2 min-h-20 w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
                     maxLength={2_000}
                     value={reasons[item.submissionId] ?? ''}
-                    onChange={(event) => {
+                    onChange={(event) =>
                       setReasons((current) => ({
                         ...current,
                         [item.submissionId]: event.target.value,
-                      }));
-                      if (fieldErrors[item.submissionId]) {
-                        setFieldErrors((current) => {
-                          const next = { ...current };
-                          delete next[item.submissionId];
-                          return next;
-                        });
-                      }
-                    }}
-                    placeholder="Explain why this snapshot is approved or what must change."
+                      }))
+                    }
+                    placeholder="Add context for the Distributor or audit history."
                   />
                 </label>
                 <div
-                  className={`mt-1 flex justify-between gap-3 text-xs ${
-                    fieldErrors[item.submissionId]
-                      ? 'text-red-700'
-                      : 'text-zinc-500'
-                  }`}
+                  className="mt-1 flex justify-between gap-3 text-xs text-zinc-500"
                   id={`reason-help-${item.submissionId}`}
                 >
-                  <span>
-                    {fieldErrors[item.submissionId] ??
-                      'Required for the durable moderation audit.'}
-                  </span>
+                  <span>The decision can be submitted without a note.</span>
                   <span>
                     {(reasons[item.submissionId] ?? '').trim().length}/2000
                   </span>

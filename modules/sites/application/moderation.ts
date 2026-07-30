@@ -496,12 +496,13 @@ export async function decideSiteModerationSubmission(
     siteId: string;
     submissionId: string;
     decision: 'approve' | 'request_changes';
-    reason: string;
+    reason?: string;
     requestId: string;
     idempotencyKey: string;
     bindingResolver?: PublicBindingResolver;
   }
 ) {
+  const reason = input.reason?.trim() || null;
   return withAuthorizedRequest(
     database,
     {
@@ -529,7 +530,7 @@ export async function decideSiteModerationSubmission(
           siteId: input.siteId,
           submissionId: input.submissionId,
           decision: input.decision,
-          reason: input.reason,
+          reason,
         },
         expiresAt: new Date(Date.now() + idempotencyWindowMs),
       });
@@ -602,7 +603,7 @@ export async function decideSiteModerationSubmission(
             status: 'changes_requested',
             decidedAt: now,
             decidedByUserId: input.userId,
-            decisionReason: input.reason.trim(),
+            decisionReason: reason,
           })
           .where(eq(siteModerationSubmissions.id, submission.id));
         await transaction.insert(siteModerationEvents).values({
@@ -610,7 +611,7 @@ export async function decideSiteModerationSubmission(
           submissionId: submission.id,
           fromStatus: 'pending',
           toStatus: 'changes_requested',
-          reason: input.reason.trim(),
+          reason,
           actorUserId: input.userId,
           occurredAt: now,
         });
@@ -631,7 +632,7 @@ export async function decideSiteModerationSubmission(
           targetId: submission.id,
           action: 'site.review_changes_requested',
           requestId: input.requestId,
-          afterMetadata: { reason: input.reason.trim() },
+          afterMetadata: reason ? { reason } : {},
         });
         await enqueueModerationNotification(transaction, {
           siteId: site.id,
@@ -658,7 +659,7 @@ export async function decideSiteModerationSubmission(
             status: 'changes_requested',
             decidedAt: now.toISOString(),
             decidedByUserId: input.userId,
-            decisionReason: input.reason.trim(),
+            decisionReason: reason,
           },
         };
       }
@@ -712,7 +713,7 @@ export async function decideSiteModerationSubmission(
           schemaVersion: bundle.schemaVersion,
           contentHash: bundle.contentHash,
           bundle,
-          publishReason: input.reason.trim(),
+          publishReason: reason,
           createdAt: now,
           createdByUserId: input.userId,
           publishedAt: now,
@@ -732,7 +733,7 @@ export async function decideSiteModerationSubmission(
           status: 'approved',
           decidedAt: now,
           decidedByUserId: input.userId,
-          decisionReason: input.reason.trim(),
+          decisionReason: reason,
         })
         .where(eq(siteModerationSubmissions.id, submission.id));
       await transaction.insert(siteModerationEvents).values({
@@ -740,7 +741,7 @@ export async function decideSiteModerationSubmission(
         submissionId: submission.id,
         fromStatus: 'pending',
         toStatus: 'approved',
-        reason: input.reason.trim(),
+        reason,
         actorUserId: input.userId,
         occurredAt: now,
       });
@@ -779,6 +780,7 @@ export async function decideSiteModerationSubmission(
           sourceDraftRevision: submission.sourceDraftRevision,
           versionNumber,
           contentHash: bundle.contentHash,
+          ...(reason ? { reason } : {}),
         },
       });
       await enqueueModerationNotification(transaction, {
@@ -808,7 +810,7 @@ export async function decideSiteModerationSubmission(
           status: 'approved',
           decidedAt: now.toISOString(),
           decidedByUserId: input.userId,
-          decisionReason: input.reason.trim(),
+          decisionReason: reason,
         },
         version: serializeSiteVersion(createdVersions[0]!),
       };

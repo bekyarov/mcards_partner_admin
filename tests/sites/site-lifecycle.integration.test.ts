@@ -1088,14 +1088,14 @@ describe('NS01 site lifecycle', () => {
       siteId: current.id,
       submissionId: submitted.submission.id,
       decision: 'approve',
-      reason: 'Approved submitted revision',
       requestId: 'norma-moderation-approve',
       idempotencyKey: 'f9400000-0000-4000-8000-000000000006',
     });
     expect(approved).toMatchObject({
       replayed: false,
-      submission: { status: 'approved' },
+      submission: { status: 'approved', decisionReason: null },
       version: {
+        publishReason: null,
         sourceDraftRevision: submittedDraft.draft.revision,
         bundle: {
           provenance: {

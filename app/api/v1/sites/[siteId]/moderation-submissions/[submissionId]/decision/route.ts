@@ -12,7 +12,7 @@ const bodySchema = z
   .object({
     distributorOrganizationId: z.uuid(),
     decision: z.enum(['approve', 'request_changes']),
-    reason: z.string().trim().min(1).max(2_000),
+    reason: z.string().trim().max(2_000).optional(),
   })
   .strict();
 
