@@ -189,6 +189,9 @@ export function SiteBuilderWorkspace({
     selectedPage?.sections.find(
       (section) => section.id === selectedSectionId
     ) ?? null;
+  const reviewPending =
+    siteType === "distributor" &&
+    site.publicationStatus === "in_review";
   const hasLegacyStarterBlockers = issues.some(
     ({ code }) =>
       code === "site.publication.placeholder_content" ||
@@ -312,16 +315,21 @@ export function SiteBuilderWorkspace({
           disabled={
             !canPublish ||
             state !== "saved" ||
-            publicationAction !== "idle"
+            publicationAction !== "idle" ||
+            reviewPending
           }
           onClick={onPublish}
         >
-          {publicationAction === "idle" ? (
+          {publicationAction === "idle" && !reviewPending ? (
             <Send className="size-4" />
+          ) : reviewPending ? (
+            <ShieldCheck className="size-4" />
           ) : (
             <Loader2 className="size-4 animate-spin" />
           )}
-          {publicationAction === "validating"
+          {reviewPending
+            ? "In review"
+            : publicationAction === "validating"
             ? "Checking…"
             : publicationAction === "submitting"
               ? siteType === "agency"
@@ -645,16 +653,28 @@ export function SiteBuilderToolWorkspace({
           disabled={
             !canPublish ||
             state !== "saved" ||
-            publicationAction !== "idle"
+            publicationAction !== "idle" ||
+            (siteType === "distributor" &&
+              site.publicationStatus === "in_review")
           }
           onClick={onPublish}
         >
-          {publicationAction === "idle" ? (
+          {publicationAction === "idle" &&
+          !(
+            siteType === "distributor" &&
+            site.publicationStatus === "in_review"
+          ) ? (
             <Send className="size-4" />
+          ) : siteType === "distributor" &&
+            site.publicationStatus === "in_review" ? (
+            <ShieldCheck className="size-4" />
           ) : (
             <Loader2 className="size-4 animate-spin" />
           )}
-          {publicationAction === "validating"
+          {siteType === "distributor" &&
+          site.publicationStatus === "in_review"
+            ? "In review"
+            : publicationAction === "validating"
             ? "Checking…"
             : publicationAction === "submitting"
               ? siteType === "agency"

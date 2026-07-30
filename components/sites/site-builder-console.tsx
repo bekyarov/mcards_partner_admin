@@ -388,12 +388,40 @@ export function SiteBuilderConsole({
     }
   };
 
+  const reviewSubmissionExists = async () => {
+    if (!site || siteType !== 'distributor') return false;
+    try {
+      const result = (await responseJson(
+        await fetch(
+          `/api/v1/sites/${site.id}/moderation-submissions?organizationId=${organizationId}&audience=distributor`,
+          { cache: 'no-store' }
+        )
+      )) as {
+        items: Array<{
+          status: string;
+          sourceDraftRevision: number;
+          contentHash: string;
+        }>;
+      };
+      return result.items.some(
+        (submission) =>
+          submission.status === 'pending' &&
+          submission.sourceDraftRevision === site.draft.revision &&
+          submission.contentHash === site.draft.contentHash
+      );
+    } catch {
+      return false;
+    }
+  };
+
   const publish = async () => {
     if (
       !capabilities.publish ||
       !site ||
       state !== 'saved' ||
-      publicationAction !== 'idle'
+      publicationAction !== 'idle' ||
+      (siteType === 'distributor' &&
+        site.publicationStatus === 'in_review')
     ) {
       return;
     }
@@ -453,6 +481,7 @@ export function SiteBuilderConsole({
           headers: {
             'content-type': 'application/json',
             'idempotency-key': idempotencyKey,
+            'x-request-id': idempotencyKey,
           },
           body: JSON.stringify(body),
         })
@@ -475,6 +504,16 @@ export function SiteBuilderConsole({
       );
       await initialize();
     } catch (error) {
+      if (await reviewSubmissionExists()) {
+        const detail = `Revision ${site.draft.revision} is safely pending Agency review. The submission was confirmed after its response was interrupted.`;
+        setMessage(detail);
+        toast.success('Site submitted to your Agency for review', {
+          id: notificationId,
+          description: detail,
+        });
+        await initialize();
+        return;
+      }
       const detail =
         error instanceof Error ? error.message : 'Publication failed';
       setMessage(detail);

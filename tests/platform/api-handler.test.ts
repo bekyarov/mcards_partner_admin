@@ -26,15 +26,18 @@ describe('API handler contract', () => {
   });
 
   it('adds the correlation ID to successful responses', async () => {
-    const handler = apiHandler(async () => NextResponse.json({ ok: true }));
+    let operationRequestId = '';
+    const handler = apiHandler(async (request) => {
+      operationRequestId = requestIdFor(request);
+      return NextResponse.json({ ok: true });
+    });
     const response = await handler(
-      new NextRequest('https://app.example.test/api/test', {
-        headers: { 'x-request-id': 'request-123' },
-      }),
+      new NextRequest('https://app.example.test/api/test'),
       { params: Promise.resolve({}) }
     );
     expect(response.status).toBe(200);
-    expect(response.headers.get('x-request-id')).toBe('request-123');
+    expect(response.headers.get('x-request-id')).toBe(operationRequestId);
+    expect(operationRequestId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('returns structured field-level validation errors', async () => {

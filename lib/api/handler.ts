@@ -65,12 +65,17 @@ type RouteHandler = (
 ) => Promise<Response>;
 
 const requestIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const resolvedRequestIds = new WeakMap<Request, string>();
 
 export function requestIdFor(request: Request): string {
+  const resolved = resolvedRequestIds.get(request);
+  if (resolved) return resolved;
   const supplied = request.headers.get('x-request-id')?.trim();
-  return supplied && requestIdPattern.test(supplied)
+  const requestId = supplied && requestIdPattern.test(supplied)
     ? supplied
     : crypto.randomUUID();
+  resolvedRequestIds.set(request, requestId);
+  return requestId;
 }
 
 export function apiHandler(handler: RouteHandler): RouteHandler {

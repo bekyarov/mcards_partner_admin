@@ -118,12 +118,24 @@ export default async function ModerationPage() {
       scope={selectedWorkspace.name}
       title="Moderation"
     >
-      <ConfigurationModerationConsole
-        canDecide={selectedWorkspace.permissionKeys.includes(
-          'distributor.moderation.decide'
-        )}
-        items={items}
-      />
+      {items.length > 0 ? (
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold">
+              Distributor configuration reviews
+            </h2>
+            <p className="text-sm text-zinc-500">
+              Pending configuration revisions requiring an Agency decision.
+            </p>
+          </div>
+          <ConfigurationModerationConsole
+            canDecide={selectedWorkspace.permissionKeys.includes(
+              'distributor.moderation.decide'
+            )}
+            items={items}
+          />
+        </section>
+      ) : null}
       <SiteModerationConsole
         canDecide={selectedWorkspace.permissionKeys.includes(
           'partner.sites.review'
