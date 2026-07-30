@@ -6,8 +6,10 @@
 - Product scope: [Architecture-Aligned Maximum mCards Capability Scope](../architecture-aligned-mcards-capability-scope-2026-07-23.md)
 - Baseline commit: `0f780c9`
 - Implementation branch: `feature/partner-admin-implementation`
-- Current phase: Amber and Lyra complete; Mensa and Norma are outside the
-  current requested implementation scope
+- Current phase: focused Norma N02–N03 / NS00–NS09 implementation is active.
+  NS00–NS01 are complete; durable builder, preview, publication, moderation,
+  route, renderer, and domain paths are implemented with remaining
+  content/asset, operational, and closure gates recorded in `progress.md`.
 
 This directory is the persistent control plane for the implementation program. It is intentionally smaller and more operational than the architecture and product documents.
 

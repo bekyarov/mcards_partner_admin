@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getSession } from '@/lib/auth/get-session';
 import { db } from '@/lib/db';
-import { createMCardsMappingSet } from '@/modules/integrations-mcards';
+import {
+  createMCardsMappingSet,
+  providerUuidSchema,
+} from '@/modules/integrations-mcards';
 import {
   idempotencyKey,
   integrationErrorResponse,
@@ -23,12 +26,12 @@ const createSchema = z.object({
           'currency_provider',
           'gateway',
         ]),
-        externalId: z.uuid(),
+        externalId: providerUuidSchema,
         isPrimary: z.boolean().optional(),
         label: z.string().trim().max(160).nullable().optional(),
       })
     )
-    .min(2)
+    .min(1)
     .max(50),
 });
 

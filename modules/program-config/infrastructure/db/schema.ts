@@ -16,13 +16,21 @@ import { users } from '@/lib/db/schema/auth';
 import { organizations } from '@/modules/organizations/infrastructure/db/schema';
 import { appSchema } from '@/platform/db/schemas';
 import type {
+  ConfigurationKind,
+  ConfigurationVersionStatus,
+  ModerationMode,
+  ModerationSubmissionStatus,
+} from '../../domain/configuration';
+import type {
   EffectiveEntitlementStatus,
+  EntitlementConstraints,
+  EntitlementEffect,
   EntitlementGrantStatus,
   EntitlementSourceKind,
   EntitlementTransferBehavior,
 } from '../../domain/entitlement';
 
-type EntitlementConstraints = Record<string, unknown>;
+type ConfigurationJson = Record<string, unknown>;
 
 export const featureCatalog = appSchema.table(
   'feature_catalog',
@@ -82,6 +90,11 @@ export const entitlementGrants = appSchema.table(
       { onDelete: 'restrict' }
     ),
     sourceReference: varchar('source_reference', { length: 240 }).notNull(),
+    effect: varchar('effect', { length: 16 })
+      .$type<EntitlementEffect>()
+      .notNull()
+      .default('allow'),
+    priority: integer('priority').notNull().default(0),
     status: varchar('status', { length: 24 })
       .$type<EntitlementGrantStatus>()
       .notNull()
@@ -122,6 +135,14 @@ export const entitlementGrants = appSchema.table(
     check(
       'entitlement_grants_source_shape_check',
       sql`(${table.sourceKind} = 'platform') = (${table.sourceOrganizationId} is null)`
+    ),
+    check(
+      'entitlement_grants_effect_check',
+      sql`${table.effect} in ('allow', 'deny')`
+    ),
+    check(
+      'entitlement_grants_priority_check',
+      sql`${table.priority} between -100000 and 100000`
     ),
     check(
       'entitlement_grants_status_check',
@@ -212,6 +233,10 @@ export const effectiveEntitlements = appSchema.table(
     sourceRevision: varchar('source_revision', { length: 64 }).notNull(),
     evaluatedAt: timestamp('evaluated_at', { withTimezone: true }).notNull(),
     nextRecomputeAt: timestamp('next_recompute_at', { withTimezone: true }),
+    effectiveConstraints: jsonb('effective_constraints')
+      .$type<EntitlementConstraints>()
+      .notNull()
+      .default({}),
   },
   (table) => [
     primaryKey({
@@ -285,5 +310,335 @@ export const distributorFeatures = appSchema.table(
       name: 'distributor_features_pk',
       columns: [table.distributorOrganizationId, table.featureKey],
     }),
+  ]
+);
+
+export const configurationRoots = appSchema.table(
+  'configuration_roots',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    kind: varchar('kind', { length: 40 })
+      .$type<ConfigurationKind>()
+      .notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('configuration_roots_distributor_kind_unique').on(
+      table.distributorOrganizationId,
+      table.kind
+    ),
+    check(
+      'configuration_roots_kind_check',
+      sql`${table.kind} in ('brand', 'card_product', 'app_composition', 'benefit_program', 'currency_display', 'operational_settings')`
+    ),
+    index('configuration_roots_distributor_idx').on(
+      table.distributorOrganizationId,
+      table.kind
+    ),
+  ]
+);
+
+export const configurationDrafts = appSchema.table(
+  'configuration_drafts',
+  {
+    rootId: uuid('root_id')
+      .primaryKey()
+      .references(() => configurationRoots.id, { onDelete: 'restrict' }),
+    revision: integer('revision').notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    document: jsonb('document').$type<ConfigurationJson>().notNull(),
+    provenance: jsonb('provenance')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    check(
+      'configuration_drafts_revision_check',
+      sql`${table.revision} > 0 and ${table.schemaVersion} > 0`
+    ),
+    check(
+      'configuration_drafts_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+  ]
+);
+
+export const configurationVersions = appSchema.table(
+  'configuration_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    rootId: uuid('root_id')
+      .notNull()
+      .references(() => configurationRoots.id, { onDelete: 'restrict' }),
+    version: integer('version').notNull(),
+    sourceDraftRevision: integer('source_draft_revision').notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    document: jsonb('document').$type<ConfigurationJson>().notNull(),
+    provenance: jsonb('provenance')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    status: varchar('status', { length: 24 })
+      .$type<ConfigurationVersionStatus>()
+      .notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('configuration_versions_root_version_unique').on(
+      table.rootId,
+      table.version
+    ),
+    check(
+      'configuration_versions_numbers_check',
+      sql`${table.version} > 0 and ${table.sourceDraftRevision} > 0 and ${table.schemaVersion} > 0`
+    ),
+    check(
+      'configuration_versions_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'configuration_versions_status_check',
+      sql`${table.status} in ('pending_review', 'approved', 'rejected', 'published', 'superseded')`
+    ),
+    index('configuration_versions_root_status_idx').on(
+      table.rootId,
+      table.status,
+      table.version
+    ),
+  ]
+);
+
+export const moderationPolicies = appSchema.table(
+  'moderation_policies',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    configurationKind: varchar('configuration_kind', { length: 40 })
+      .$type<ConfigurationKind | 'all'>()
+      .notNull()
+      .default('all'),
+    mode: varchar('mode', { length: 24 })
+      .$type<ModerationMode>()
+      .notNull(),
+    revision: integer('revision').notNull().default(1),
+    validFrom: timestamp('valid_from', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    validUntil: timestamp('valid_until', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('moderation_policies_organization_kind_revision_unique').on(
+      table.organizationId,
+      table.configurationKind,
+      table.revision
+    ),
+    check(
+      'moderation_policies_kind_check',
+      sql`${table.configurationKind} in ('all', 'brand', 'card_product', 'app_composition', 'benefit_program', 'currency_display', 'operational_settings')`
+    ),
+    check(
+      'moderation_policies_mode_check',
+      sql`${table.mode} in ('direct', 'review_required')`
+    ),
+    check(
+      'moderation_policies_validity_check',
+      sql`${table.revision} > 0 and (${table.validUntil} is null or ${table.validUntil} > ${table.validFrom})`
+    ),
+    index('moderation_policies_resolution_idx').on(
+      table.organizationId,
+      table.configurationKind,
+      table.validFrom,
+      table.validUntil
+    ),
+  ]
+);
+
+export const moderationSubmissions = appSchema.table(
+  'moderation_submissions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    rootId: uuid('root_id')
+      .notNull()
+      .references(() => configurationRoots.id, { onDelete: 'restrict' }),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => configurationVersions.id, { onDelete: 'restrict' }),
+    policyId: uuid('policy_id').references(() => moderationPolicies.id, {
+      onDelete: 'restrict',
+    }),
+    policyMode: varchar('policy_mode', { length: 24 })
+      .$type<ModerationMode>()
+      .notNull(),
+    status: varchar('status', { length: 24 })
+      .$type<ModerationSubmissionStatus>()
+      .notNull(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    submittedByUserId: uuid('submitted_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedByUserId: uuid('decided_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    decisionReason: text('decision_reason'),
+  },
+  (table) => [
+    unique('moderation_submissions_version_unique').on(table.versionId),
+    check(
+      'moderation_submissions_policy_mode_check',
+      sql`${table.policyMode} in ('direct', 'review_required')`
+    ),
+    check(
+      'moderation_submissions_status_check',
+      sql`${table.status} in ('pending', 'approved', 'rejected', 'superseded')`
+    ),
+    check(
+      'moderation_submissions_decision_check',
+      sql`(${table.status} in ('approved', 'rejected')) = (${table.decidedAt} is not null and ${table.decidedByUserId} is not null)`
+    ),
+    index('moderation_submissions_root_status_idx').on(
+      table.rootId,
+      table.status,
+      table.submittedAt
+    ),
+  ]
+);
+
+export const moderationSubmissionEvents = appSchema.table(
+  'moderation_submission_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    submissionId: uuid('submission_id')
+      .notNull()
+      .references(() => moderationSubmissions.id, { onDelete: 'restrict' }),
+    fromStatus: varchar('from_status', { length: 24 })
+      .$type<ModerationSubmissionStatus>(),
+    toStatus: varchar('to_status', { length: 24 })
+      .$type<ModerationSubmissionStatus>()
+      .notNull(),
+    actorUserId: uuid('actor_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    reason: text('reason'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'moderation_submission_events_from_status_check',
+      sql`${table.fromStatus} is null or ${table.fromStatus} in ('pending', 'approved', 'rejected', 'superseded')`
+    ),
+    check(
+      'moderation_submission_events_to_status_check',
+      sql`${table.toStatus} in ('pending', 'approved', 'rejected', 'superseded')`
+    ),
+    index('moderation_submission_events_submission_idx').on(
+      table.submissionId,
+      table.occurredAt
+    ),
+  ]
+);
+
+export const configurationPublications = appSchema.table(
+  'configuration_publications',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    rootId: uuid('root_id')
+      .notNull()
+      .references(() => configurationRoots.id, { onDelete: 'restrict' }),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => configurationVersions.id, { onDelete: 'restrict' }),
+    publicationNumber: integer('publication_number').notNull(),
+    reason: text('reason'),
+    providerPublicationStatus: varchar('provider_publication_status', {
+      length: 24,
+    }).notNull().default('not_requested'),
+    publishedAt: timestamp('published_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    publishedByUserId: uuid('published_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('configuration_publications_root_number_unique').on(
+      table.rootId,
+      table.publicationNumber
+    ),
+    check(
+      'configuration_publications_number_check',
+      sql`${table.publicationNumber} > 0`
+    ),
+    check(
+      'configuration_publications_provider_status_check',
+      sql`${table.providerPublicationStatus} in ('not_requested', 'pending', 'succeeded', 'failed', 'ambiguous')`
+    ),
+    index('configuration_publications_root_time_idx').on(
+      table.rootId,
+      table.publishedAt
+    ),
+  ]
+);
+
+export const publishedConfigurationProjections = appSchema.table(
+  'published_configuration_projections',
+  {
+    rootId: uuid('root_id')
+      .primaryKey()
+      .references(() => configurationRoots.id, { onDelete: 'restrict' }),
+    publicationId: uuid('publication_id')
+      .notNull()
+      .references(() => configurationPublications.id, {
+        onDelete: 'restrict',
+      }),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => configurationVersions.id, { onDelete: 'restrict' }),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('published_configuration_publication_unique').on(
+      table.publicationId
+    ),
   ]
 );

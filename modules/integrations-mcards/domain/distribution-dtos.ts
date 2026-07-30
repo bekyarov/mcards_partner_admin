@@ -14,13 +14,45 @@ export const adminReferenceSchema = z
 export const adminFeatureSchema = z
   .object({
     feature_uuid: z.string().uuid(),
-    display_title: z.string(),
+    display_title: z.string().nullable(),
+    display_subtitle: z.string().nullable().optional(),
+    display_description: z.string().nullable().optional(),
     status: z.string().nullable().optional(),
     category: z.string().nullable().optional(),
     type: z.string().nullable().optional(),
+    subtype: z.string().nullable().optional(),
+    sort_order: z.number().int().nullable().optional(),
+    unrestricted: z.boolean().optional(),
+    display_icon_url: z.string().url().nullable().optional(),
+    secondary_display_icon_url: z.string().url().nullable().optional(),
+    display_icon_bg_color: z.string().nullable().optional(),
+    display_icon_to_use: z.string().nullable().optional(),
+    feature_campaign_image_url: z.string().url().nullable().optional(),
+    display_activation_toggle_title: z.string().nullable().optional(),
     distribution_mode: z.string().nullable().optional(),
     marketer_assignment_mode: z.string().nullable().optional(),
+    info_page_url: z.string().url().nullable().optional(),
+    external_api_url: z.string().url().nullable().optional(),
+    redirect_url: z.string().url().nullable().optional(),
+    offer_type: z.string().nullable().optional(),
+    url: z.string().url().nullable().optional(),
+    webkit_url: z.string().url().nullable().optional(),
+    include_fm_token: z.union([z.string(), z.boolean()]).nullable().optional(),
+    sso_aud: z.string().nullable().optional(),
+    free_money_enabled: z.boolean().nullable().optional(),
+    banner_images: z
+      .array(
+        z
+          .object({
+            uuid: z.string().uuid(),
+            url: z.string().url(),
+          })
+          .passthrough()
+      )
+      .optional(),
     marketer_uuid: z.string().uuid().nullable().optional(),
+    created_at: z.string().datetime({ offset: true }).nullable().optional(),
+    updated_at: z.string().datetime({ offset: true }).nullable().optional(),
   })
   .passthrough();
 

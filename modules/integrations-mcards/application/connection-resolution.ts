@@ -111,6 +111,36 @@ export async function resolveMappedProviderContext(
   };
 }
 
+export async function resolveActiveProviderConnection(
+  database: DatabaseExecutor,
+  input: { connectionId: string; operationKey: string }
+): Promise<ProviderConnection> {
+  const [row] = await database
+    .select({
+      id: externalConnections.id,
+      environment: externalConnections.environment,
+      apiBaseUrl: externalConnections.apiBaseUrl,
+      credentialReference: externalConnections.credentialReference,
+      capabilities: externalConnections.capabilities,
+    })
+    .from(externalConnections)
+    .where(
+      and(
+        eq(externalConnections.id, input.connectionId),
+        eq(externalConnections.status, 'active')
+      )
+    )
+    .limit(1);
+  if (!row) {
+    throw new MCardsProviderError({
+      code: 'connection_unavailable',
+      message: 'The requested provider connection is not active.',
+      evidence: evidence(input.operationKey, input.connectionId),
+    });
+  }
+  return row;
+}
+
 export function assertMappingUsesConnection(
   mappedConnectionId: string,
   requestedConnectionId: string,

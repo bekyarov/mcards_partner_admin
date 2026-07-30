@@ -114,12 +114,17 @@ let currencyClient: MCardsCurrencyClient | null = null;
 
 export function getCurrencyClient(): MCardsCurrencyClient {
   if (!currencyClient) {
-    const baseUrl = process.env.MCARDS_CURRENCY_API_URL;
-    const hmacKey = process.env.MCARDS_CURRENCY_HMAC_KEY;
-    const hmacSecret = process.env.MCARDS_CURRENCY_HMAC_SECRET;
+    const baseUrl =
+      process.env.MCARDS_CURRENCY_API_URL || process.env.MCARDS_API_URL;
+    const hmacKey =
+      process.env.MCARDS_CURRENCY_HMAC_KEY || process.env.MCARDS_HMAC_KEY;
+    const hmacSecret =
+      process.env.MCARDS_CURRENCY_HMAC_SECRET || process.env.MCARDS_HMAC_SECRET;
 
     if (!baseUrl || !hmacKey || !hmacSecret) {
-      throw new Error('Missing MCARDS_CURRENCY_API_URL, MCARDS_CURRENCY_HMAC_KEY, or MCARDS_CURRENCY_HMAC_SECRET');
+      throw new Error(
+        'Missing shared or Currency-specific mCards API URL and HMAC credentials'
+      );
     }
 
     currencyClient = new MCardsCurrencyClient({ baseUrl, hmacKey, hmacSecret });

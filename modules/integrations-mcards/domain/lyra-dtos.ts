@@ -1,5 +1,18 @@
 import { z } from 'zod';
 
+/**
+ * mCards UAT contains legacy identifiers that use the canonical UUID text
+ * shape but predate RFC variant/version bit enforcement. PostgreSQL's uuid
+ * type accepts these values, so provider IDs validate their shape here while
+ * local application IDs continue to use z.uuid().
+ */
+export const providerUuidSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    'Invalid provider UUID'
+  );
+
 export const providerPaginationSchema = z.object({
   page: z.number().int().min(1),
   per_page: z.number().int().min(1).max(100),
@@ -8,13 +21,13 @@ export const providerPaginationSchema = z.object({
 });
 
 export const providerMarketerSummarySchema = z.object({
-  marketer_uuid: z.string().uuid(),
+  marketer_uuid: providerUuidSchema,
   name: z.string().nullable(),
 });
 
 export const providerDistributorSchema = z
   .object({
-    distributor_uuid: z.string().uuid(),
+    distributor_uuid: providerUuidSchema,
     distributor_name: z.string(),
     marketer: providerMarketerSummarySchema.nullable().optional(),
     distributor_operations_account: z.record(z.string(), z.unknown()),
@@ -23,12 +36,12 @@ export const providerDistributorSchema = z
 
 export const providerDistributorCardSummarySchema = z
   .object({
-    distributor_card_uuid: z.string().uuid(),
+    distributor_card_uuid: providerUuidSchema,
     distributor_card_title: z.string(),
     distributor_card_image_url: z.string().url().nullable().optional(),
     distributor: z
       .object({
-        distributor_uuid: z.string().uuid(),
+        distributor_uuid: providerUuidSchema,
         distributor_name: z.string(),
         marketer: providerMarketerSummarySchema.nullable().optional(),
       })
@@ -38,7 +51,7 @@ export const providerDistributorCardSummarySchema = z
 
 export const providerCardholderCardSchema = z
   .object({
-    cardholder_card_uuid: z.string().uuid(),
+    cardholder_card_uuid: providerUuidSchema,
     last_four: z.string().max(4).nullable().optional(),
     status: z.enum(['active', 'inactive', 'disabled']),
     activated_at: z.string().datetime({ offset: true }).nullable().optional(),
@@ -48,7 +61,7 @@ export const providerCardholderCardSchema = z
 
 export const providerCardholderSchema = z
   .object({
-    cardholder_uuid: z.string().uuid(),
+    cardholder_uuid: providerUuidSchema,
     first_name: z.string().nullable(),
     last_name: z.string().nullable(),
     email: z.string().email().nullable().optional(),
@@ -94,7 +107,7 @@ export const providerFlexiblePaginationSchema = z
   .passthrough();
 export const providerFeatureReferenceSchema = z
   .object({
-    feature_uuid: z.string().uuid(),
+    feature_uuid: providerUuidSchema,
     display_title: z.string(),
     display_subtitle: z.string().nullable().optional(),
     display_description: z.string().nullable().optional(),
@@ -104,6 +117,7 @@ export const providerFeatureReferenceSchema = z
   .passthrough();
 
 export type ProviderCardholder = z.infer<typeof providerCardholderSchema>;
+export type ProviderDistributor = z.infer<typeof providerDistributorSchema>;
 
 export type CardholderProjection = {
   id: string;

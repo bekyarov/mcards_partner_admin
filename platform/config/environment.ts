@@ -169,7 +169,9 @@ export function loadAllowedProviderHosts(
       ? 'MCARDS_PRODUCTION_ALLOWED_API_HOSTS'
       : 'MCARDS_UAT_ALLOWED_API_HOSTS';
   const fallback =
-    providerEnvironment === 'production' ? 'mcards.com' : 'staging-us.mcards.com';
+    providerEnvironment === 'production'
+      ? 'mcards.com'
+      : 'staging-us.mcards.com,uat-us.mcards.com';
   const values = (environment[variable]?.trim() || fallback)
     .split(',')
     .map((host) => host.trim().toLowerCase());

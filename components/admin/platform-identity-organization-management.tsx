@@ -49,9 +49,11 @@ type UserModel = {
 export function PlatformIdentityOrganizationManagement({
   organizations,
   model,
+  distributorConnections,
 }: {
   organizations: Organization[];
   model: UserModel;
+  distributorConnections?: React.ReactNode;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -146,6 +148,8 @@ export function PlatformIdentityOrganizationManagement({
           <Button asChild><Link href="/platform/organizations/new"><Building2 className="size-4" />Create Agency</Link></Button>
         </div>
       </section>
+
+      {distributorConnections}
 
       <section className="grid gap-4 rounded-xl border bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2"><MailPlus className="size-5 text-teal-700" /><h2 className="text-lg font-semibold">Create user access</h2></div>

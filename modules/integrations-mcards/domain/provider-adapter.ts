@@ -82,6 +82,19 @@ export type ProviderOperation<T> = {
   responseSchema: z.ZodType<T>;
 };
 
+export type ProviderWriteOperation<TRequest, TResponse> = {
+  key: string;
+  family: MCardsApiFamily;
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  pathTemplate: string;
+  capability: string;
+  environments: readonly MCardsEnvironment[];
+  requestSchema: z.ZodType<TRequest>;
+  responseSchema: z.ZodType<TResponse>;
+  requestEncoding: 'json' | 'multipart' | 'none';
+  successStatuses: readonly number[];
+};
+
 export type ProviderConnection = {
   id: string;
   environment: MCardsEnvironment;

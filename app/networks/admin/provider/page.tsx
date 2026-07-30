@@ -22,6 +22,9 @@ export default async function PartnerProviderPage() {
       title="Provider distribution"
     >
       <AgencyDistributionConsole
+        canRequest={selectedWorkspace.permissionKeys.includes(
+          'partner.integrations.manage'
+        )}
         organizationId={selectedWorkspace.organizationId}
       />
     </AdminFrame>

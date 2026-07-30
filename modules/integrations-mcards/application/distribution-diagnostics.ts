@@ -24,6 +24,7 @@ import {
 } from '../infrastructure/db/schema';
 import { distributionOperations } from '../infrastructure/http/distribution-operations';
 import { createMCardsProviderPorts } from '../infrastructure/http/provider-ports';
+import type { MCardsProviderPorts } from '../infrastructure/http/provider-ports';
 
 function safeEvidence(value: ProviderRequestEvidence) {
   return {
@@ -61,7 +62,8 @@ export async function loadAgencyDistributionDiagnostics(
     featureId?: string;
     syndicationId?: string;
     assignmentId?: string;
-  }
+  },
+  dependencies: { ports?: MCardsProviderPorts } = {}
 ) {
   return withAuthorizedRequest(
     database,
@@ -137,6 +139,9 @@ export async function loadAgencyDistributionDiagnostics(
       const resourceRows = organizationIds.length
         ? await transaction
             .select({
+              distributorOrganizationId:
+                mCardsMappingSets.distributorOrganizationId,
+              mappingSetId: mCardsMappingSets.id,
               resourceType: externalMappings.resourceType,
               externalId: externalMappings.externalId,
             })
@@ -167,7 +172,8 @@ export async function loadAgencyDistributionDiagnostics(
           .map(({ externalId }) => externalId.toLowerCase())
       );
       const { page: pageNumber, perPage } = page(input.page, input.perPage);
-      const port = createMCardsProviderPorts().marketer;
+      const port =
+        (dependencies.ports ?? createMCardsProviderPorts()).marketer;
       const [marketers, distributors, cards, features] = await Promise.all([
         port.read(distributionOperations.marketers, {
           connection,
@@ -341,6 +347,24 @@ export async function loadAgencyDistributionDiagnostics(
         },
         distributors: scopedDistributors,
         programs: scopedCards,
+        governedMappings: organizationIds.map((organizationId) => {
+          const rows = resourceRows.filter(
+            ({ distributorOrganizationId }) =>
+              distributorOrganizationId === organizationId
+          );
+          return {
+            distributorOrganizationId: organizationId,
+            mappingSetId: rows[0]?.mappingSetId ?? null,
+            providerDistributorId:
+              rows.find(({ resourceType }) => resourceType === 'distributor')
+                ?.externalId ?? null,
+            providerCardIds: rows
+              .filter(
+                ({ resourceType }) => resourceType === 'distributor_card'
+              )
+              .map(({ externalId }) => externalId),
+          };
+        }),
         features: features.data.features,
         selectedFeature,
         coverage: {

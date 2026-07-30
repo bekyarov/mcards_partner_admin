@@ -184,6 +184,114 @@ function mapApiError(error: unknown): ApiError {
         invalid ? 400 : notFound ? 404 : 409
       );
     }
+    if (error.name === 'ConfigurationValidationError') {
+      return new ApiError(
+        'invalid_configuration',
+        'The configuration document is invalid',
+        400,
+        {
+          fields:
+            'issues' in error && Array.isArray(error.issues)
+              ? error.issues
+              : [],
+        }
+      );
+    }
+    if (
+      error.name === 'ConfigurationInvariantError'
+      || error.name === 'EntitlementInvariantError'
+    ) {
+      const code =
+        'code' in error && typeof error.code === 'string'
+          ? error.code
+          : 'configuration_conflict';
+      return new ApiError(
+        code,
+        code.endsWith('_not_found')
+          ? 'The configuration resource was not found'
+          : 'The configuration request conflicts with current state',
+        code.endsWith('_not_found') ? 404 : 409
+      );
+    }
+    if (error.name === 'SiteValidationError') {
+      return new ApiError(
+        'invalid_site_document',
+        'The site document is invalid',
+        400,
+        {
+          fields:
+            'issues' in error && Array.isArray(error.issues)
+              ? error.issues
+              : [],
+        }
+      );
+    }
+    if (error.name === 'SiteInvariantError') {
+      const code =
+        'code' in error && typeof error.code === 'string'
+          ? error.code
+          : 'site_conflict';
+      const serviceUnavailable = new Set([
+        'site_asset_scanner_unavailable',
+        'site_asset_storage_unavailable',
+        'site_binding_adapter_unavailable',
+        'site_domain_provider_unavailable',
+      ]).has(code);
+      const invalid =
+        code.endsWith('_invalid') ||
+        code === 'site_asset_decode_failed' ||
+        code === 'site_asset_integrity_failed';
+      return new ApiError(
+        code,
+        serviceUnavailable
+          ? 'A required site service is temporarily unavailable'
+          : invalid
+            ? 'The site request is invalid'
+            : code.endsWith('_not_found')
+          ? 'The site resource was not found'
+          : 'The site request conflicts with current state',
+        serviceUnavailable
+          ? 503
+          : invalid
+            ? 400
+            : code.endsWith('_not_found')
+              ? 404
+              : 409
+      );
+    }
+    if (error.name === 'ProviderCommandInvariantError') {
+      const code =
+        'code' in error && typeof error.code === 'string'
+          ? error.code
+          : 'provider_command_conflict';
+      const status =
+        code === 'provider_command_disabled'
+        || code.startsWith('provider_contract_gate_')
+        || code.endsWith('_unavailable')
+          ? 503
+          : code === 'configuration_asset_invalid'
+            || code.endsWith('_invalid')
+            || code === 'provider_command_reconciliation_invalid'
+            ? 400
+          : code.endsWith('_not_found')
+            ? 404
+            : 409;
+      return new ApiError(
+        code,
+        status === 503
+          ? 'Provider commands are temporarily unavailable'
+          : status === 404
+            ? 'The provider command resource was not found'
+            : 'The provider command conflicts with current state',
+        status
+      );
+    }
+    if (error.name === 'ProviderWritesBlockedError') {
+      return ApiError.conflict(
+        'provider_writes_blocked',
+        'Provider writes are blocked pending governance reconciliation'
+      );
+    }
     if (error.message === 'Unauthorized') {
       return ApiError.unauthorized();
     }

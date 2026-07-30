@@ -181,9 +181,9 @@ export function assertMappingResourceSet(
       'A mapping set requires exactly one mCards Distributor'
     );
   }
-  if (cards.length === 0 || primaryCards.length !== 1) {
+  if (cards.length > 0 && primaryCards.length !== 1) {
     throw new MCardsIntegrationInvariantError(
-      'A mapping set requires at least one card and exactly one primary card'
+      'A mapping set with cards requires exactly one primary card'
     );
   }
   for (const resourceType of singularTypes) {

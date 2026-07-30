@@ -28,7 +28,7 @@ describe('mCards integration invariants', () => {
     expect(() => normalizeCredentialReference('env:DATABASE_URL')).toThrow();
   });
 
-  it('requires one Distributor and exactly one primary card', () => {
+  it('requires one Distributor and a primary card whenever cards are mapped', () => {
     expect(() =>
       assertMappingResourceSet([
         {
@@ -47,6 +47,18 @@ describe('mCards integration invariants', () => {
         {
           resourceType: 'distributor',
           externalId: '11111111-1111-4111-8111-111111111111',
+        },
+      ])
+    ).not.toThrow();
+    expect(() =>
+      assertMappingResourceSet([
+        {
+          resourceType: 'distributor',
+          externalId: '11111111-1111-4111-8111-111111111111',
+        },
+        {
+          resourceType: 'distributor_card',
+          externalId: '22222222-2222-4222-8222-222222222222',
         },
       ])
     ).toThrow(/primary card/i);

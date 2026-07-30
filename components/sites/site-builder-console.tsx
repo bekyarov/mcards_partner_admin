@@ -1,0 +1,1965 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  FileText,
+  Globe2,
+  History,
+  Images,
+  Loader2,
+  Menu,
+  Monitor,
+  Palette,
+  RefreshCw,
+  Save,
+  Send,
+  ShieldCheck,
+  Smartphone,
+  TableProperties,
+  Tablet,
+  X,
+} from 'lucide-react';
+import {
+  createDefaultSiteSection,
+  materializeSitePreset,
+  sitePresets,
+} from '@/modules/sites/domain/presets';
+import {
+  sectionTypeKeys,
+  type DataBinding,
+  type DataBindingType,
+  type SectionTypeKey,
+  type SiteDocument,
+  type SiteType,
+} from '@/modules/sites/domain/site-document';
+import type { PublishedSiteBundle } from '@/modules/sites/domain/compiler';
+import { sectionRegistry } from '@/modules/sites/domain/registry';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  SiteContentPanel,
+  SiteDataPanel,
+  SiteGovernancePanel,
+  SiteHistoryPanel,
+  SiteMediaPanel,
+  SiteRoutesPanel,
+} from './site-builder-resource-panels';
+
+type SiteModel = {
+  id: string;
+  siteType: SiteType;
+  status: string;
+  publicationStatus: string;
+  publishedVersionId: string | null;
+  preset: { key: string; version: number } | null;
+  draft: {
+    revision: number;
+    contentHash: string;
+    document: SiteDocument;
+  };
+};
+
+type BuilderView =
+  | 'overview'
+  | 'pages'
+  | 'theme'
+  | 'seo'
+  | 'navigation'
+  | 'content'
+  | 'media'
+  | 'data'
+  | 'governance'
+  | 'routes'
+  | 'history'
+  | 'diagnostics';
+
+type PreviewModel = {
+  grant: {
+    id: string;
+    draftRevision: number;
+    contentHash: string;
+    expiresAt: string;
+  };
+  bundle: PublishedSiteBundle;
+};
+
+async function responseJson(response: Response) {
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const requestId = body?.error?.requestId;
+    const error = new Error(
+      `${
+        body?.error?.message ??
+        body?.message ??
+        'The site request failed'
+      }${requestId ? ` (request ${requestId})` : ''}`
+    );
+    Object.assign(error, { body, status: response.status });
+    throw error;
+  }
+  return body;
+}
+
+export function SiteBuilderConsole({
+  organizationId,
+  siteType,
+  governingAgencyOrganizationId,
+}: {
+  organizationId: string;
+  siteType: SiteType;
+  governingAgencyOrganizationId?: string | null;
+}) {
+  const [site, setSite] = useState<SiteModel | null>(null);
+  const [document, setDocument] = useState<SiteDocument | null>(null);
+  const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
+  const [view, setView] = useState<BuilderView>('overview');
+  const [state, setState] = useState<
+    | 'loading'
+    | 'saved'
+    | 'dirty'
+    | 'dirty_immediate'
+    | 'saving'
+    | 'conflict'
+    | 'error'
+  >('loading');
+  const [message, setMessage] = useState('');
+  const [issues, setIssues] = useState<
+    Array<{ code: string; severity: string; path: string; message: string }>
+  >([]);
+  const [sectionJson, setSectionJson] = useState<Record<string, string>>({});
+  const [settingsJson, setSettingsJson] = useState<Record<string, string>>(
+    {}
+  );
+  const [preview, setPreview] = useState<PreviewModel | null>(null);
+  const [previewPath, setPreviewPath] = useState('/');
+  const [previewWidth, setPreviewWidth] = useState<'mobile' | 'tablet' | 'desktop'>(
+    'desktop'
+  );
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const initialize = useCallback(async () => {
+    setState('loading');
+    try {
+      const model = (await responseJson(
+        await fetch('/api/v1/sites', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            ownerOrganizationId: organizationId,
+            siteType,
+          }),
+        })
+      )) as SiteModel;
+      setSite(model);
+      setDocument(structuredClone(model.draft.document));
+      setSelectedPageId(model.draft.document.pages[0]?.id ?? null);
+      setState('saved');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to load site');
+      setState('error');
+    }
+  }, [organizationId, siteType]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => void initialize());
+    return () => window.cancelAnimationFrame(frame);
+  }, [initialize]);
+
+  const save = useCallback(async () => {
+    if (!site || !document || state === 'saving') return;
+    setState('saving');
+    try {
+      const draft = await responseJson(
+        await fetch(`/api/v1/sites/${site.id}/draft`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            organizationId,
+            siteType,
+            expectedRevision: site.draft.revision,
+            document,
+          }),
+        })
+      );
+      setSite((current) => (current ? { ...current, draft } : current));
+      setDocument(structuredClone(draft.document));
+      setState('saved');
+      setMessage('All changes saved');
+    } catch (error) {
+      const status =
+        typeof error === 'object' && error !== null && 'status' in error
+          ? error.status
+          : null;
+      setState(status === 409 ? 'conflict' : 'error');
+      setMessage(
+        status === 409
+          ? 'This draft changed elsewhere. Reload before continuing.'
+          : error instanceof Error
+            ? error.message
+            : 'Save failed'
+      );
+    }
+  }, [document, organizationId, site, siteType, state]);
+
+  useEffect(() => {
+    if (state !== 'dirty' && state !== 'dirty_immediate') return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(
+      () => void save(),
+      state === 'dirty_immediate' ? 0 : 1_000
+    );
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [save, state]);
+
+  const updateDocument = (
+    change: (draft: SiteDocument) => void,
+    immediate = false
+  ) => {
+    setDocument((current) => {
+      if (!current) return current;
+      const next = structuredClone(current);
+      change(next);
+      return next;
+    });
+    setState(immediate ? 'dirty_immediate' : 'dirty');
+    setMessage('Saving changes…');
+  };
+
+  const selectedPage = useMemo(
+    () => document?.pages.find(({ id }) => id === selectedPageId) ?? null,
+    [document, selectedPageId]
+  );
+  const presetDocument = useMemo(
+    () =>
+      materializeSitePreset(
+        siteType === 'agency'
+          ? sitePresets.agency_acquisition
+          : sitePresets.distributor_general,
+        {
+          organizationName:
+            siteType === 'agency' ? 'Agency' : 'Distributor',
+        }
+      ),
+    [siteType]
+  );
+  const bindingTargets = useMemo(
+    () =>
+      document?.pages.flatMap((page) =>
+        page.sections.map((section) => ({
+          sectionId: section.id,
+          label: `${page.name} — ${section.type.replaceAll('_', ' ')}`,
+          supportedBindings:
+            sectionRegistry[section.type].supportedBindings,
+          bindings: section.bindings ?? {},
+        }))
+      ) ?? [],
+    [document]
+  );
+
+  const applyPreset = (mode: 'replace' | 'merge_missing') => {
+    if (
+      mode === 'replace' &&
+      !window.confirm(
+        'Replace the complete draft with a fresh preset? Existing editorial content and references will be removed from the draft.'
+      )
+    ) {
+      return;
+    }
+    updateDocument((draft) => {
+      if (mode === 'replace') {
+        Object.assign(draft, structuredClone(presetDocument));
+        return;
+      }
+      for (const presetPage of presetDocument.pages) {
+        const existing = draft.pages.find(
+          ({ pageType }) => pageType === presetPage.pageType
+        );
+        if (!existing) {
+          draft.pages.push(structuredClone(presetPage));
+          const nav = presetDocument.navigation.find(
+            (item) =>
+              item.destination.type === 'page' &&
+              item.destination.pageId === presetPage.id
+          );
+          if (nav) draft.navigation.push(structuredClone(nav));
+          if (presetPage.pageType === 'legal') {
+            draft.footer.legalPageIds.push(presetPage.id);
+          }
+          continue;
+        }
+        for (const presetSection of presetPage.sections) {
+          if (
+            !existing.sections.some(
+              ({ type }) => type === presetSection.type
+            )
+          ) {
+            existing.sections.push(structuredClone(presetSection));
+          }
+        }
+      }
+    }, true);
+  };
+
+  const validate = async (mode: 'draft' | 'publication') => {
+    if (!site || !document) return false;
+    const result = await responseJson(
+      await fetch(`/api/v1/sites/${site.id}/validate`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ organizationId, siteType, document, mode }),
+      })
+    );
+    setIssues(result.issues);
+    setMessage(
+      result.valid
+        ? mode === 'publication'
+          ? 'Ready to publish'
+          : 'Draft is valid'
+        : 'Resolve the highlighted issues'
+    );
+    return Boolean(result.valid);
+  };
+
+  const publish = async () => {
+    if (!site || state !== 'saved') return;
+    if (!(await validate('publication'))) return;
+    const idempotencyKey = crypto.randomUUID();
+    const endpoint =
+      siteType === 'agency'
+        ? `/api/v1/sites/${site.id}/publish`
+        : `/api/v1/sites/${site.id}/moderation-submissions`;
+    const body =
+      siteType === 'agency'
+        ? {
+            organizationId,
+            siteType,
+            expectedDraftRevision: site.draft.revision,
+            reason: 'Published from the site builder',
+          }
+        : {
+            organizationId,
+            expectedDraftRevision: site.draft.revision,
+          };
+    try {
+      await responseJson(
+        await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'idempotency-key': idempotencyKey,
+          },
+          body: JSON.stringify(body),
+        })
+      );
+      setMessage(
+        siteType === 'agency'
+          ? 'Site published'
+          : 'Submitted to your Agency for review'
+      );
+      await initialize();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Publication failed');
+    }
+  };
+
+  const openPreview = async () => {
+    if (!site || state !== 'saved') return;
+    setMessage('Creating exact-revision preview…');
+    try {
+      const grant = await responseJson(
+        await fetch(`/api/v1/sites/${site.id}/preview-grants`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            organizationId,
+            siteType,
+            expectedDraftRevision: site.draft.revision,
+            lifetimeMinutes: 30,
+          }),
+        })
+      );
+      const resolved = (await responseJson(
+        await fetch(
+          `/api/v1/sites/${site.id}/preview-grants/${grant.id}?organizationId=${organizationId}&siteType=${siteType}`,
+          {
+            headers: { 'preview-token': grant.token },
+            cache: 'no-store',
+          }
+        )
+      )) as PreviewModel;
+      setPreview(resolved);
+      setPreviewPath(
+        resolved.bundle.pagesByPath['/']
+          ? '/'
+          : Object.keys(resolved.bundle.pagesByPath)[0] ?? '/'
+      );
+      setMessage(`Previewing exact revision ${resolved.grant.draftRevision}`);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : 'Preview could not be created'
+      );
+    }
+  };
+
+  const changeAvailability = async (action: 'suspend' | 'restore') => {
+    if (!site) return;
+    const reason =
+      action === 'suspend'
+        ? 'Suspended from the site builder'
+        : 'Restored from the site builder';
+    try {
+      await responseJson(
+        await fetch(`/api/v1/sites/${site.id}/availability`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            organizationId,
+            siteType,
+            action,
+            reason,
+          }),
+        })
+      );
+      await initialize();
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Site availability update failed'
+      );
+    }
+  };
+
+  const cancelPendingReview = async () => {
+    if (!site || siteType !== 'distributor') return;
+    try {
+      const submissions = await responseJson(
+        await fetch(
+          `/api/v1/sites/${site.id}/moderation-submissions?organizationId=${organizationId}&audience=distributor`,
+          { cache: 'no-store' }
+        )
+      );
+      const pending = submissions.items.find(
+        (submission: { status: string }) =>
+          submission.status === 'pending'
+      );
+      if (!pending) {
+        setMessage('No pending review submission remains');
+        await initialize();
+        return;
+      }
+      await responseJson(
+        await fetch(
+          `/api/v1/sites/${site.id}/moderation-submissions/${pending.id}/cancel`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ organizationId }),
+          }
+        )
+      );
+      setMessage('Pending review submission cancelled');
+      await initialize();
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Review cancellation failed'
+      );
+    }
+  };
+
+  if (!site || !document) {
+    return (
+      <div className="grid min-h-[60vh] place-items-center">
+        <div className="text-center">
+          <Loader2 className="mx-auto size-6 animate-spin" />
+          <p className="mt-3 text-sm text-zinc-600">
+            {state === 'error' ? message : 'Opening the site builder…'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-[calc(100vh-4rem)] bg-zinc-100">
+      <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b bg-white px-5 py-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="font-semibold">
+              {siteType === 'agency' ? 'Agency site' : 'Distributor site'}
+            </h1>
+            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs">
+              {site.publicationStatus.replaceAll('_', ' ')}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Revision {site.draft.revision} · {message || 'Durable shared draft'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {state === 'conflict' ? (
+            <Button variant="outline" onClick={() => void initialize()}>
+              Reload draft
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            disabled={state === 'saving' || state === 'loading'}
+            onClick={() => void save()}
+          >
+            {state === 'saving' ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : state === 'saved' ? (
+              <Check className="size-4" />
+            ) : (
+              <Save className="size-4" />
+            )}
+            Save
+          </Button>
+          <Button
+            variant="outline"
+            disabled={state !== 'saved'}
+            onClick={() => void openPreview()}
+          >
+            <Eye className="size-4" />
+            Preview
+          </Button>
+          {site.status === 'active' ? (
+            <Button
+              variant="outline"
+              onClick={() => void changeAvailability('suspend')}
+            >
+              Suspend
+            </Button>
+          ) : site.status === 'suspended' ? (
+            <Button
+              variant="outline"
+              onClick={() => void changeAvailability('restore')}
+            >
+              Restore
+            </Button>
+          ) : null}
+          <Button disabled={state !== 'saved'} onClick={() => void publish()}>
+            <Send className="size-4" />
+            {siteType === 'agency' ? 'Publish' : 'Submit for review'}
+          </Button>
+          {siteType === 'distributor' &&
+          site.publicationStatus === 'in_review' ? (
+            <Button
+              variant="outline"
+              onClick={() => void cancelPendingReview()}
+            >
+              Cancel review
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid min-h-[calc(100vh-8rem)] lg:grid-cols-[220px_minmax(0,1fr)_320px]">
+        <aside className="border-r bg-white p-3">
+          <nav className="space-y-1">
+            {([
+              ['overview', Globe2, 'Overview'],
+              ['pages', FileText, 'Pages'],
+              ['theme', Palette, 'Theme'],
+              ['navigation', Menu, 'Navigation & footer'],
+              ['seo', Eye, 'SEO & social'],
+              ['content', TableProperties, 'Content library'],
+              ['media', Images, 'Media'],
+              ['data', TableProperties, 'Data bindings'],
+              ['governance', ShieldCheck, 'Governance'],
+              ['routes', Globe2, 'Routes & domains'],
+              ['history', History, 'History'],
+              ['diagnostics', AlertCircle, 'Diagnostics'],
+            ] as const).map(([key, Icon, label]) => (
+              <button
+                key={key}
+                onClick={() => setView(key)}
+                className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${
+                  view === key ? 'bg-zinc-900 text-white' : 'hover:bg-zinc-100'
+                }`}
+              >
+                <Icon className="size-4" />
+                {label}
+              </button>
+            ))}
+          </nav>
+          {view === 'pages' ? (
+            <div className="mt-5 border-t pt-4">
+              <p className="px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                Site pages
+              </p>
+              <div className="mt-2 space-y-1">
+                {document.pages.map((page) => (
+                  <button
+                    key={page.id}
+                    onClick={() => setSelectedPageId(page.id)}
+                    className={`w-full rounded-lg px-3 py-2 text-left text-sm ${
+                      page.id === selectedPageId
+                        ? 'bg-blue-50 font-medium text-blue-800'
+                        : 'hover:bg-zinc-50'
+                    }`}
+                  >
+                    {page.name}
+                    {!page.enabled ? (
+                      <span className="ml-2 text-xs text-zinc-400">Hidden</span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+              <Button
+                className="mt-3 w-full"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  updateDocument((draft) => {
+                    const pageId = crypto.randomUUID();
+                    const suffix = draft.pages.filter(
+                      ({ pageType }) => pageType === 'content'
+                    ).length + 1;
+                    draft.pages.push({
+                      id: pageId,
+                      pageType: 'content',
+                      name: `Content ${suffix}`,
+                      path: `/content-${suffix}`,
+                      enabled: true,
+                      includeInNavigation: false,
+                      navigationLabel: `Content ${suffix}`,
+                      seo: {
+                        title: `Content ${suffix}`,
+                        description: `Content ${suffix} information.`,
+                        indexable: true,
+                      },
+                      sections: [
+                        createDefaultSiteSection('rich_content', siteType),
+                      ],
+                    });
+                    setSelectedPageId(pageId);
+                  }, true)
+                }
+              >
+                Add content page
+              </Button>
+            </div>
+          ) : null}
+        </aside>
+
+        <main className="p-5 md:p-8">
+          {view === 'overview' ? (
+            <div className="mx-auto max-w-4xl space-y-5">
+              <section className="rounded-xl border bg-white p-6">
+                <h2 className="text-lg font-semibold">Site overview</h2>
+                <p className="mt-1 text-sm text-zinc-600">
+                  Durable authoring and immutable public delivery for this
+                  exact {siteType} organization.
+                </p>
+                <dl className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    ['Site state', site.status],
+                    ['Publication', site.publicationStatus],
+                    ['Draft revision', String(site.draft.revision)],
+                    [
+                      'Public version',
+                      site.publishedVersionId ?? 'Not published',
+                    ],
+                    [
+                      'Preset',
+                      site.preset
+                        ? `${site.preset.key} v${site.preset.version}`
+                        : 'None',
+                    ],
+                    ['Draft hash', site.draft.contentHash.slice(0, 16)],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg bg-zinc-50 p-4">
+                      <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                        {label}
+                      </dt>
+                      <dd className="mt-1 break-all text-sm font-semibold">
+                        {value.replaceAll('_', ' ')}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setView('routes')}
+                  >
+                    Public origins
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => setView('history')}
+                  >
+                    Version history
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => void validate('publication')}
+                  >
+                    Publication readiness
+                  </Button>
+                </div>
+              </section>
+            </div>
+          ) : null}
+
+          {view === 'pages' && selectedPage ? (
+            <div className="mx-auto max-w-3xl space-y-6">
+              <section className="rounded-xl border bg-white p-5">
+                <details>
+                  <summary className="cursor-pointer font-semibold">
+                    Preset comparison and recovery
+                  </summary>
+                  <p className="mt-3 text-sm text-zinc-600">
+                    Current: {document.pages.length} pages · preset:{' '}
+                    {presetDocument.pages.length} pages. Merge adds only
+                    missing page and section types. Replace is explicit and
+                    destructive to this draft only.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => applyPreset('merge_missing')}
+                    >
+                      Merge missing
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => applyPreset('replace')}
+                    >
+                      Replace draft
+                    </Button>
+                  </div>
+                </details>
+              </section>
+              <section className="rounded-xl border bg-white p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="font-semibold">Page settings</h2>
+                  <div className="flex gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Move page up"
+                      disabled={
+                        document.pages.findIndex(
+                          ({ id }) => id === selectedPage.id
+                        ) === 0
+                      }
+                      onClick={() =>
+                        updateDocument((draft) => {
+                          const index = draft.pages.findIndex(
+                            ({ id }) => id === selectedPage.id
+                          );
+                          [draft.pages[index - 1], draft.pages[index]] = [
+                            draft.pages[index]!,
+                            draft.pages[index - 1]!,
+                          ];
+                        }, true)
+                      }
+                    >
+                      <ChevronUp className="size-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Move page down"
+                      disabled={
+                        document.pages.findIndex(
+                          ({ id }) => id === selectedPage.id
+                        ) ===
+                        document.pages.length - 1
+                      }
+                      onClick={() =>
+                        updateDocument((draft) => {
+                          const index = draft.pages.findIndex(
+                            ({ id }) => id === selectedPage.id
+                          );
+                          [draft.pages[index], draft.pages[index + 1]] = [
+                            draft.pages[index + 1]!,
+                            draft.pages[index]!,
+                          ];
+                        }, true)
+                      }
+                    >
+                      <ChevronDown className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <label className="text-sm">
+                    <span className="mb-1 block text-zinc-600">Name</span>
+                    <Input
+                      value={selectedPage.name}
+                      onChange={(event) =>
+                        updateDocument((draft) => {
+                          draft.pages.find(({ id }) => id === selectedPage.id)!.name =
+                            event.target.value;
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block text-zinc-600">Public path</span>
+                    <Input
+                      disabled={selectedPage.pageType === 'home'}
+                      value={selectedPage.path}
+                      onChange={(event) =>
+                        updateDocument((draft) => {
+                          draft.pages.find(({ id }) => id === selectedPage.id)!.path =
+                            event.target.value;
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <label className="mt-4 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={selectedPage.enabled}
+                    onChange={(event) =>
+                      updateDocument((draft) => {
+                        draft.pages.find(({ id }) => id === selectedPage.id)!.enabled =
+                          event.target.checked;
+                      }, true)
+                    }
+                  />
+                  Publicly enabled
+                </label>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selectedPage.includeInNavigation}
+                      onChange={(event) =>
+                        updateDocument((draft) => {
+                          draft.pages.find(
+                            ({ id }) => id === selectedPage.id
+                          )!.includeInNavigation = event.target.checked;
+                        })
+                      }
+                    />
+                    Mark for primary navigation
+                  </label>
+                  <label className="text-sm">
+                    <span className="mb-1 block text-zinc-600">
+                      Navigation label
+                    </span>
+                    <Input
+                      value={selectedPage.navigationLabel ?? ''}
+                      onChange={(event) =>
+                        updateDocument((draft) => {
+                          draft.pages.find(
+                            ({ id }) => id === selectedPage.id
+                          )!.navigationLabel = event.target.value;
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <details className="mt-5 border-t pt-4">
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    Page SEO and social
+                  </summary>
+                  <div className="mt-4 space-y-4">
+                    <label className="block text-sm">
+                      <span className="mb-1 block text-zinc-600">
+                        Search title
+                      </span>
+                      <Input
+                        value={selectedPage.seo.title ?? ''}
+                        onChange={(event) =>
+                          updateDocument((draft) => {
+                            draft.pages.find(
+                              ({ id }) => id === selectedPage.id
+                            )!.seo.title = event.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block text-zinc-600">
+                        Search description
+                      </span>
+                      <textarea
+                        className="min-h-20 w-full rounded-md border px-3 py-2 text-sm"
+                        value={selectedPage.seo.description ?? ''}
+                        onChange={(event) =>
+                          updateDocument((draft) => {
+                            draft.pages.find(
+                              ({ id }) => id === selectedPage.id
+                            )!.seo.description = event.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={selectedPage.seo.indexable}
+                        onChange={(event) =>
+                          updateDocument((draft) => {
+                            draft.pages.find(
+                              ({ id }) => id === selectedPage.id
+                            )!.seo.indexable = event.target.checked;
+                          })
+                        }
+                      />
+                      Allow search indexing after publication
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block text-zinc-600">
+                        Social image reference
+                      </span>
+                      <textarea
+                        className="min-h-24 w-full rounded-md border px-3 py-2 font-mono text-xs"
+                        placeholder='{"assetId":"…","alt":"Preview","decorative":false}'
+                        value={
+                          settingsJson[`page-social:${selectedPage.id}`] ??
+                          (selectedPage.seo.socialImage
+                            ? JSON.stringify(
+                                selectedPage.seo.socialImage,
+                                null,
+                                2
+                              )
+                            : '')
+                        }
+                        onChange={(event) =>
+                          setSettingsJson((current) => ({
+                            ...current,
+                            [`page-social:${selectedPage.id}`]:
+                              event.target.value,
+                          }))
+                        }
+                        onBlur={() => {
+                          const key = `page-social:${selectedPage.id}`;
+                          const value = settingsJson[key];
+                          if (value === undefined) return;
+                          try {
+                            updateDocument((draft) => {
+                              const seo = draft.pages.find(
+                                ({ id }) => id === selectedPage.id
+                              )!.seo;
+                              if (value.trim()) {
+                                seo.socialImage = JSON.parse(value);
+                              } else {
+                                delete seo.socialImage;
+                              }
+                            });
+                          } catch {
+                            setMessage(
+                              'Social image reference must be valid JSON'
+                            );
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </details>
+                {selectedPage.pageType === 'content' ? (
+                  <Button
+                    className="mt-4"
+                    variant="outline"
+                    onClick={() =>
+                      updateDocument((draft) => {
+                        draft.pages = draft.pages.filter(
+                          ({ id }) => id !== selectedPage.id
+                        );
+                        draft.navigation = draft.navigation.filter(
+                          ({ destination }) =>
+                            destination.type !== 'page' ||
+                            destination.pageId !== selectedPage.id
+                        );
+                        setSelectedPageId(draft.pages[0]?.id ?? null);
+                      }, true)
+                    }
+                  >
+                    Remove page
+                  </Button>
+                ) : null}
+              </section>
+
+              <section className="rounded-xl border bg-white p-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-semibold">Sections</h2>
+                    <p className="text-sm text-zinc-500">
+                      Reorder, disable, add, or edit typed section content.
+                    </p>
+                  </div>
+                  <select
+                    className="h-9 rounded-md border px-2 text-sm"
+                    value=""
+                    onChange={(event) => {
+                      if (!event.target.value) return;
+                      updateDocument((draft) => {
+                        draft.pages
+                          .find(({ id }) => id === selectedPage.id)!
+                          .sections.push(
+                            createDefaultSiteSection(
+                              event.target.value as SectionTypeKey,
+                              siteType
+                            )
+                          );
+                      }, true);
+                    }}
+                  >
+                    <option value="">Add section…</option>
+                    {sectionTypeKeys
+                      .filter((key) => {
+                        const registration = sectionRegistry[key];
+                        return (
+                          registration.allowedSiteTypes.includes(siteType) &&
+                          registration.allowedPageTypes.includes(
+                            selectedPage.pageType
+                          ) &&
+                          (registration.maximumPerPage === undefined ||
+                            selectedPage.sections.filter(
+                              ({ type }) => type === key
+                            ).length <
+                              registration.maximumPerPage)
+                        );
+                      })
+                      .map((key) => (
+                      <option key={key} value={key}>
+                        {key.replaceAll('_', ' ')}
+                      </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {selectedPage.sections.map((section, index) => (
+                    <div key={section.id} className="rounded-lg border p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="font-medium capitalize">
+                            {section.type.replaceAll('_', ' ')}
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            {section.variant} · definition {section.definitionVersion}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            aria-label="Move section up"
+                            disabled={index === 0}
+                            className="rounded p-2 hover:bg-zinc-100 disabled:opacity-30"
+                            onClick={() =>
+                              updateDocument((draft) => {
+                                const sections = draft.pages.find(
+                                  ({ id }) => id === selectedPage.id
+                                )!.sections;
+                                [sections[index - 1], sections[index]] = [
+                                  sections[index]!,
+                                  sections[index - 1]!,
+                                ];
+                              }, true)
+                            }
+                          >
+                            <ChevronUp className="size-4" />
+                          </button>
+                          <button
+                            aria-label="Move section down"
+                            disabled={index === selectedPage.sections.length - 1}
+                            className="rounded p-2 hover:bg-zinc-100 disabled:opacity-30"
+                            onClick={() =>
+                              updateDocument((draft) => {
+                                const sections = draft.pages.find(
+                                  ({ id }) => id === selectedPage.id
+                                )!.sections;
+                                [sections[index], sections[index + 1]] = [
+                                  sections[index + 1]!,
+                                  sections[index]!,
+                                ];
+                              }, true)
+                            }
+                          >
+                            <ChevronDown className="size-4" />
+                          </button>
+                          <label className="ml-2 text-xs">
+                            <input
+                              className="mr-1"
+                              type="checkbox"
+                              checked={section.enabled}
+                              onChange={(event) =>
+                                updateDocument((draft) => {
+                                  draft.pages
+                                    .find(({ id }) => id === selectedPage.id)!
+                                    .sections.find(({ id }) => id === section.id)!.enabled =
+                                    event.target.checked;
+                                }, true)
+                              }
+                            />
+                            Enabled
+                          </label>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={
+                              sectionRegistry[section.type].maximumPerPage !==
+                                undefined &&
+                              selectedPage.sections.filter(
+                                ({ type }) => type === section.type
+                              ).length >=
+                                sectionRegistry[section.type].maximumPerPage!
+                            }
+                            onClick={() =>
+                              updateDocument((draft) => {
+                                const sections = draft.pages.find(
+                                  ({ id }) => id === selectedPage.id
+                                )!.sections;
+                                const copy = structuredClone(sections[index]!);
+                                copy.id = crypto.randomUUID();
+                                sections.splice(index + 1, 0, copy);
+                              }, true)
+                            }
+                          >
+                            Duplicate
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              updateDocument((draft) => {
+                                draft.pages.find(
+                                  ({ id }) => id === selectedPage.id
+                                )!.sections.splice(index, 1);
+                              }, true)
+                            }
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      </div>
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm font-medium text-blue-700">
+                          Design and visibility
+                        </summary>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          <label className="text-xs">
+                            <span className="mb-1 block">Variant</span>
+                            <select
+                              className="h-9 w-full rounded-md border px-2"
+                              value={section.variant}
+                              onChange={(event) =>
+                                updateDocument((draft) => {
+                                  draft.pages
+                                    .find(
+                                      ({ id }) => id === selectedPage.id
+                                    )!
+                                    .sections.find(
+                                      ({ id }) => id === section.id
+                                    )!.variant = event.target.value;
+                                }, true)
+                              }
+                            >
+                              {sectionRegistry[section.type].variants.map(
+                                (variant) => (
+                                  <option key={variant} value={variant}>
+                                    {variant.replaceAll('_', ' ')}
+                                  </option>
+                                )
+                              )}
+                            </select>
+                          </label>
+                          {([
+                            [
+                              'tone',
+                              ['default', 'subtle', 'brand', 'contrast', 'image'],
+                            ],
+                            ['width', ['contained', 'wide', 'full']],
+                            [
+                              'spacing',
+                              ['none', 'compact', 'normal', 'spacious'],
+                            ],
+                            ['alignment', ['left', 'center']],
+                          ] as const).map(([field, options]) => (
+                            <label key={field} className="text-xs">
+                              <span className="mb-1 block capitalize">
+                                {field}
+                              </span>
+                              <select
+                                className="h-9 w-full rounded-md border px-2"
+                                value={section.appearance[field] ?? ''}
+                                onChange={(event) =>
+                                  updateDocument((draft) => {
+                                    const target = draft.pages
+                                      .find(
+                                        ({ id }) => id === selectedPage.id
+                                      )!
+                                      .sections.find(
+                                        ({ id }) => id === section.id
+                                      )!;
+                                    if (event.target.value) {
+                                      Object.assign(target.appearance, {
+                                        [field]: event.target.value,
+                                      });
+                                    } else {
+                                      delete target.appearance[field];
+                                    }
+                                  })
+                                }
+                              >
+                                <option value="">Theme default</option>
+                                {options.map((option) => (
+                                  <option key={option} value={option}>
+                                    {option}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          ))}
+                          <label className="text-xs sm:col-span-2">
+                            <span className="mb-1 block">Anchor ID</span>
+                            <Input
+                              value={section.appearance.anchorId ?? ''}
+                              onChange={(event) =>
+                                updateDocument((draft) => {
+                                  const target = draft.pages
+                                    .find(
+                                      ({ id }) => id === selectedPage.id
+                                    )!
+                                    .sections.find(
+                                      ({ id }) => id === section.id
+                                    )!;
+                                  if (event.target.value) {
+                                    target.appearance.anchorId =
+                                      event.target.value;
+                                  } else {
+                                    delete target.appearance.anchorId;
+                                  }
+                                })
+                              }
+                            />
+                          </label>
+                        </div>
+                      </details>
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm font-medium text-blue-700">
+                          Edit structured content
+                        </summary>
+                        <textarea
+                          className="mt-3 min-h-52 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
+                          value={
+                            sectionJson[section.id] ??
+                            JSON.stringify(section.content, null, 2)
+                          }
+                          onChange={(event) =>
+                            setSectionJson((current) => ({
+                              ...current,
+                              [section.id]: event.target.value,
+                            }))
+                          }
+                          onBlur={() => {
+                            const value = sectionJson[section.id];
+                            if (!value) return;
+                            try {
+                              const content = JSON.parse(value);
+                              updateDocument((draft) => {
+                                draft.pages
+                                  .find(({ id }) => id === selectedPage.id)!
+                                  .sections.find(({ id }) => id === section.id)!.content =
+                                  content;
+                              });
+                              setIssues((current) =>
+                                current.filter(
+                                  ({ path }) => !path.includes(section.id)
+                                )
+                              );
+                            } catch {
+                              setMessage('Section content must be valid JSON');
+                            }
+                          }}
+                        />
+                      </details>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          ) : null}
+
+          {view === 'theme' ? (
+            <div className="mx-auto max-w-3xl rounded-xl border bg-white p-6">
+              <h2 className="text-lg font-semibold">Semantic theme</h2>
+              <label className="mt-5 block text-sm">
+                <span className="mb-1 block">
+                  Logo asset references
+                </span>
+                <textarea
+                  className="min-h-32 w-full rounded-md border p-3 font-mono text-xs"
+                  value={
+                    settingsJson['theme-logos'] ??
+                    JSON.stringify(document.theme.logos, null, 2)
+                  }
+                  onChange={(event) =>
+                    setSettingsJson((current) => ({
+                      ...current,
+                      'theme-logos': event.target.value,
+                    }))
+                  }
+                  onBlur={() => {
+                    const value = settingsJson['theme-logos'];
+                    if (value === undefined) return;
+                    try {
+                      updateDocument((draft) => {
+                        draft.theme.logos = JSON.parse(value);
+                      });
+                    } catch {
+                      setMessage('Logo references must be valid JSON');
+                    }
+                  }}
+                />
+              </label>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {Object.entries(document.theme.colors).map(([key, value]) => (
+                  <label key={key} className="flex items-center gap-3 rounded-lg border p-3 text-sm capitalize">
+                    <input
+                      type="color"
+                      value={value}
+                      onChange={(event) =>
+                        updateDocument((draft) => {
+                          (draft.theme.colors as Record<string, string>)[key] =
+                            event.target.value;
+                        })
+                      }
+                    />
+                    {key.replaceAll(/([A-Z])/g, ' $1')}
+                  </label>
+                ))}
+              </div>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                {([
+                  ['headingFont', 'Heading font'],
+                  ['bodyFont', 'Body font'],
+                ] as const).map(([field, label]) => (
+                  <label key={field} className="text-sm">
+                    <span className="mb-1 block">{label}</span>
+                    <select
+                      className="h-9 w-full rounded-md border px-3"
+                      value={document.theme.typography[field]}
+                      onChange={(event) =>
+                        updateDocument((draft) => {
+                          draft.theme.typography[field] =
+                            event.target.value;
+                        })
+                      }
+                    >
+                      <option value="inter">Inter</option>
+                      <option value="geist">Geist</option>
+                      <option value="source_sans_3">Source Sans 3</option>
+                      <option value="merriweather">Merriweather</option>
+                    </select>
+                  </label>
+                ))}
+                <label className="text-sm">
+                  <span className="mb-1 block">Typography scale</span>
+                  <select
+                    className="h-9 w-full rounded-md border px-3"
+                    value={document.theme.typography.scale}
+                    onChange={(event) =>
+                      updateDocument((draft) => {
+                        draft.theme.typography.scale = event.target.value as
+                          | 'compact'
+                          | 'default'
+                          | 'expressive';
+                      })
+                    }
+                  >
+                    <option value="compact">Compact</option>
+                    <option value="default">Default</option>
+                    <option value="expressive">Expressive</option>
+                  </select>
+                </label>
+                <label className="text-sm">
+                  <span className="mb-1 block">Corner radius</span>
+                  <select
+                    className="h-9 w-full rounded-md border px-3"
+                    value={document.theme.shape.radius}
+                    onChange={(event) =>
+                      updateDocument((draft) => {
+                        draft.theme.shape.radius = event.target.value as
+                          | 'none'
+                          | 'small'
+                          | 'medium'
+                          | 'large';
+                      })
+                    }
+                  >
+                    <option value="none">None</option>
+                    <option value="small">Small</option>
+                    <option value="medium">Medium</option>
+                    <option value="large">Large</option>
+                  </select>
+                </label>
+                <label className="text-sm">
+                  <span className="mb-1 block">Button shape</span>
+                  <select
+                    className="h-9 w-full rounded-md border px-3"
+                    value={document.theme.shape.buttonStyle}
+                    onChange={(event) =>
+                      updateDocument((draft) => {
+                        draft.theme.shape.buttonStyle = event.target.value as
+                          | 'square'
+                          | 'rounded'
+                          | 'pill';
+                      })
+                    }
+                  >
+                    <option value="square">Square</option>
+                    <option value="rounded">Rounded</option>
+                    <option value="pill">Pill</option>
+                  </select>
+                </label>
+                <label className="text-sm">
+                  <span className="mb-1 block">Card style</span>
+                  <select
+                    className="h-9 w-full rounded-md border px-3"
+                    value={document.theme.shape.cardStyle}
+                    onChange={(event) =>
+                      updateDocument((draft) => {
+                        draft.theme.shape.cardStyle = event.target.value as
+                          | 'flat'
+                          | 'bordered'
+                          | 'elevated';
+                      })
+                    }
+                  >
+                    <option value="flat">Flat</option>
+                    <option value="bordered">Bordered</option>
+                    <option value="elevated">Elevated</option>
+                  </select>
+                </label>
+                <label className="text-sm">
+                  <span className="mb-1 block">Content density</span>
+                  <select
+                    className="h-9 w-full rounded-md border px-3"
+                    value={document.theme.spacing.density}
+                    onChange={(event) =>
+                      updateDocument((draft) => {
+                        draft.theme.spacing.density = event.target.value as
+                          | 'compact'
+                          | 'comfortable'
+                          | 'spacious';
+                      })
+                    }
+                  >
+                    <option value="compact">Compact</option>
+                    <option value="comfortable">Comfortable</option>
+                    <option value="spacious">Spacious</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          ) : null}
+
+          {view === 'navigation' ? (
+            <div className="mx-auto max-w-3xl space-y-5">
+              <section className="rounded-xl border bg-white p-6">
+                <h2 className="text-lg font-semibold">Primary navigation</h2>
+                <div className="mt-4 space-y-3">
+                  {document.navigation.map((item, index) => (
+                    <div
+                      key={item.id}
+                      className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_auto_auto_auto]"
+                    >
+                      <Input
+                        aria-label={`Navigation label ${index + 1}`}
+                        value={item.label}
+                        onChange={(event) =>
+                          updateDocument((draft) => {
+                            draft.navigation[index]!.label =
+                              event.target.value;
+                          })
+                        }
+                      />
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Move ${item.label} up`}
+                        disabled={index === 0}
+                        onClick={() =>
+                          updateDocument((draft) => {
+                            [
+                              draft.navigation[index - 1],
+                              draft.navigation[index],
+                            ] = [
+                              draft.navigation[index]!,
+                              draft.navigation[index - 1]!,
+                            ];
+                          }, true)
+                        }
+                      >
+                        <ChevronUp className="size-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Move ${item.label} down`}
+                        disabled={index === document.navigation.length - 1}
+                        onClick={() =>
+                          updateDocument((draft) => {
+                            [
+                              draft.navigation[index],
+                              draft.navigation[index + 1],
+                            ] = [
+                              draft.navigation[index + 1]!,
+                              draft.navigation[index]!,
+                            ];
+                          }, true)
+                        }
+                      >
+                        <ChevronDown className="size-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() =>
+                          updateDocument((draft) => {
+                            draft.navigation.splice(index, 1);
+                          }, true)
+                        }
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <select
+                  className="mt-4 h-9 rounded-md border px-3 text-sm"
+                  value=""
+                  onChange={(event) => {
+                    const page = document.pages.find(
+                      ({ id }) => id === event.target.value
+                    );
+                    if (!page) return;
+                    updateDocument((draft) => {
+                      draft.navigation.push({
+                        id: crypto.randomUUID(),
+                        label: page.navigationLabel ?? page.name,
+                        destination: { type: 'page', pageId: page.id },
+                      });
+                    }, true);
+                  }}
+                >
+                  <option value="">Add page link…</option>
+                  {document.pages
+                    .filter(
+                      (page) =>
+                        !document.navigation.some(
+                          ({ destination }) =>
+                            destination.type === 'page' &&
+                            destination.pageId === page.id
+                        )
+                    )
+                    .map((page) => (
+                      <option key={page.id} value={page.id}>
+                        {page.name}
+                      </option>
+                    ))}
+                </select>
+              </section>
+              <section className="rounded-xl border bg-white p-6">
+                <h2 className="text-lg font-semibold">Footer</h2>
+                <label className="mt-4 block text-sm">
+                  <span className="mb-1 block">Attribution</span>
+                  <Input
+                    value={document.footer.attribution ?? ''}
+                    onChange={(event) =>
+                      updateDocument((draft) => {
+                        draft.footer.attribution = event.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <label className="mt-4 block text-sm">
+                  <span className="mb-1 block">Copyright</span>
+                  <Input
+                    value={document.footer.copyrightText ?? ''}
+                    onChange={(event) =>
+                      updateDocument((draft) => {
+                        draft.footer.copyrightText = event.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <fieldset className="mt-5">
+                  <legend className="text-sm font-medium">
+                    Legal footer links
+                  </legend>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {document.pages.map((page) => (
+                      <label
+                        key={page.id}
+                        className="flex items-center gap-2 rounded-md border p-3 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={document.footer.legalPageIds.includes(
+                            page.id
+                          )}
+                          onChange={(event) =>
+                            updateDocument((draft) => {
+                              draft.footer.legalPageIds = event.target.checked
+                                ? [
+                                    ...new Set([
+                                      ...draft.footer.legalPageIds,
+                                      page.id,
+                                    ]),
+                                  ]
+                                : draft.footer.legalPageIds.filter(
+                                    (pageId) => pageId !== page.id
+                                  );
+                            }, true)
+                          }
+                        />
+                        {page.name}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </section>
+            </div>
+          ) : null}
+
+          {view === 'seo' ? (
+            <div className="mx-auto max-w-3xl space-y-4 rounded-xl border bg-white p-6">
+              <h2 className="text-lg font-semibold">SEO and social defaults</h2>
+              <label className="block text-sm">
+                <span className="mb-1 block">Title template</span>
+                <Input
+                  value={document.seo.titleTemplate ?? ''}
+                  onChange={(event) =>
+                    updateDocument((draft) => {
+                      draft.seo.titleTemplate = event.target.value;
+                    })
+                  }
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block">
+                  Default social image reference
+                </span>
+                <textarea
+                  className="min-h-24 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs"
+                  value={
+                    settingsJson['default-social'] ??
+                    (document.seo.defaultSocialImage
+                      ? JSON.stringify(
+                          document.seo.defaultSocialImage,
+                          null,
+                          2
+                        )
+                      : '')
+                  }
+                  onChange={(event) =>
+                    setSettingsJson((current) => ({
+                      ...current,
+                      'default-social': event.target.value,
+                    }))
+                  }
+                  onBlur={() => {
+                    const value = settingsJson['default-social'];
+                    if (value === undefined) return;
+                    try {
+                      updateDocument((draft) => {
+                        if (value.trim()) {
+                          draft.seo.defaultSocialImage =
+                            JSON.parse(value);
+                        } else {
+                          delete draft.seo.defaultSocialImage;
+                        }
+                      });
+                    } catch {
+                      setMessage(
+                        'Default social image reference must be valid JSON'
+                      );
+                    }
+                  }}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block">Default description</span>
+                <textarea
+                  className="min-h-24 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+                  value={document.seo.defaultDescription ?? ''}
+                  onChange={(event) =>
+                    updateDocument((draft) => {
+                      draft.seo.defaultDescription = event.target.value;
+                    })
+                  }
+                />
+              </label>
+              <Button variant="outline" onClick={() => void validate('draft')}>
+                Validate metadata
+              </Button>
+            </div>
+          ) : null}
+
+          {view === 'routes' ? (
+            <SiteRoutesPanel
+              siteId={site.id}
+              organizationId={organizationId}
+              siteType={siteType}
+            />
+          ) : null}
+
+          {view === 'content' ? (
+            <SiteContentPanel
+              siteId={site.id}
+              organizationId={organizationId}
+              siteType={siteType}
+            />
+          ) : null}
+
+          {view === 'media' ? (
+            <SiteMediaPanel
+              siteId={site.id}
+              organizationId={organizationId}
+              siteType={siteType}
+            />
+          ) : null}
+
+          {view === 'data' ? (
+            <SiteDataPanel
+              siteId={site.id}
+              organizationId={organizationId}
+              siteType={siteType}
+              targets={bindingTargets}
+              onBind={(
+                sectionId,
+                bindingType,
+                sourceId,
+                emptyState
+              ) =>
+                updateDocument((draft) => {
+                  const section = draft.pages
+                    .flatMap(({ sections }) => sections)
+                    .find(({ id }) => id === sectionId);
+                  if (!section) return;
+                  section.bindings ??= {};
+                  const binding: DataBinding | null =
+                    bindingType === 'card_product'
+                      ? {
+                          type: 'card_product' as const,
+                          configurationVersionId: sourceId,
+                          emptyState,
+                        }
+                      : bindingType === 'published_benefits'
+                        ? {
+                            type: 'published_benefits' as const,
+                            programConfigurationVersionId: sourceId,
+                            sort: 'priority',
+                            emptyState,
+                          }
+                        : null;
+                  if (binding) {
+                    section.bindings[
+                      bindingType as DataBindingType
+                    ] = binding;
+                  }
+                }, true)
+              }
+            />
+          ) : null}
+
+          {view === 'governance' ? (
+            <SiteGovernancePanel
+              siteId={site.id}
+              organizationId={organizationId}
+              siteType={siteType}
+              governingAgencyOrganizationId={
+                governingAgencyOrganizationId
+              }
+              draftRevision={site.draft.revision}
+              fieldOwnership={document.fieldOwnership}
+              onChanged={initialize}
+            />
+          ) : null}
+
+          {view === 'history' ? (
+            <SiteHistoryPanel
+              siteId={site.id}
+              organizationId={organizationId}
+              siteType={siteType}
+              draftRevision={site.draft.revision}
+              onChanged={initialize}
+            />
+          ) : null}
+
+          {view === 'diagnostics' ? (
+            <div className="mx-auto max-w-4xl rounded-xl border bg-white p-6">
+              <h2 className="text-lg font-semibold">
+                Safe recovery diagnostics
+              </h2>
+              <p className="mt-1 text-sm text-zinc-600">
+                These identifiers are safe for support. Preview tokens,
+                signed URLs, provider credentials, and private object keys
+                are intentionally absent.
+              </p>
+              <dl className="mt-6 space-y-3 text-sm">
+                {[
+                  ['Site ID', site.id],
+                  ['Organization ID', organizationId],
+                  ['Site state', site.status],
+                  ['Publication state', site.publicationStatus],
+                  ['Draft revision', String(site.draft.revision)],
+                  ['Draft content hash', site.draft.contentHash],
+                  [
+                    'Published version ID',
+                    site.publishedVersionId ?? 'Not published',
+                  ],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="grid gap-1 rounded-lg bg-zinc-50 p-3 sm:grid-cols-[180px_1fr]"
+                  >
+                    <dt className="font-medium text-zinc-600">{label}</dt>
+                    <dd className="break-all font-mono text-xs">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => void initialize()}>
+                  <RefreshCw className="size-4" />
+                  Refresh safe state
+                </Button>
+                <Button variant="outline" onClick={() => setView('routes')}>
+                  Inspect route/domain retries
+                </Button>
+                <Button variant="outline" onClick={() => setView('history')}>
+                  Inspect last good version
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </main>
+
+        <aside className="border-l bg-white p-5">
+          <h2 className="font-semibold">Readiness</h2>
+          <Button className="mt-3 w-full" variant="outline" onClick={() => void validate('publication')}>
+            <Eye className="size-4" /> Check publication
+          </Button>
+          <div className="mt-5 space-y-2">
+            {issues.length ? (
+              issues.map((issue, index) => (
+                <div
+                  key={`${issue.code}:${issue.path}:${index}`}
+                  className={`rounded-lg border p-3 text-xs ${
+                    issue.severity === 'error'
+                      ? 'border-red-200 bg-red-50 text-red-900'
+                      : 'border-amber-200 bg-amber-50 text-amber-900'
+                  }`}
+                >
+                  <div className="flex gap-2">
+                    <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                    <div>
+                      <p className="font-medium">{issue.message}</p>
+                      <p className="mt-1 opacity-70">{issue.path}</p>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-zinc-500">
+                Run publication validation to see legal, flow, asset, SEO, and
+                accessibility blockers.
+              </p>
+            )}
+          </div>
+        </aside>
+      </div>
+      {preview ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Exact revision preview"
+          className="fixed inset-0 z-50 flex flex-col bg-zinc-950/80 p-3 md:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl bg-white px-4 py-3">
+            <div>
+              <p className="font-semibold">
+                Exact revision {preview.grant.draftRevision}
+              </p>
+              <p className="text-xs text-zinc-500">
+                noindex · expires{' '}
+                {new Date(preview.grant.expiresAt).toLocaleTimeString()}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Preview page"
+                className="h-9 rounded-md border px-2 text-sm"
+                value={previewPath}
+                onChange={(event) => setPreviewPath(event.target.value)}
+              >
+                {Object.entries(preview.bundle.pagesByPath).map(
+                  ([path, page]) => (
+                    <option key={path} value={path}>
+                      {page.name}
+                    </option>
+                  )
+                )}
+              </select>
+              {([
+                ['mobile', Smartphone],
+                ['tablet', Tablet],
+                ['desktop', Monitor],
+              ] as const).map(([width, Icon]) => (
+                <Button
+                  key={width}
+                  size="icon"
+                  variant={previewWidth === width ? 'default' : 'outline'}
+                  aria-label={`${width} preview`}
+                  onClick={() => setPreviewWidth(width)}
+                >
+                  <Icon className="size-4" />
+                </Button>
+              ))}
+              <Button
+                size="icon"
+                variant="outline"
+                aria-label="Close preview"
+                onClick={() => setPreview(null)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto rounded-b-xl bg-zinc-200 p-3">
+            <div
+              className="mx-auto min-h-full overflow-hidden bg-white shadow-2xl transition-[max-width]"
+              style={{
+                maxWidth:
+                  previewWidth === 'mobile'
+                    ? 390
+                    : previewWidth === 'tablet'
+                      ? 768
+                      : 1440,
+              }}
+            >
+              <iframe
+                key={`${preview.grant.id}:${previewPath}`}
+                title={`Exact revision ${preview.grant.draftRevision} preview`}
+                className="min-h-[844px] w-full border-0"
+                src={`/sites/preview/${site.id}/${preview.grant.id}?organizationId=${encodeURIComponent(
+                  organizationId
+                )}&siteType=${siteType}&page=${encodeURIComponent(
+                  previewPath
+                )}`}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

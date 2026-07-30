@@ -12,9 +12,14 @@ import {
   uniqueIndex,
   uuid,
   varchar,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { users } from '@/lib/db/schema/auth';
 import { organizations } from '@/modules/organizations/infrastructure/db/schema';
+import {
+  configurationVersions,
+  featureCatalog,
+} from '@/modules/program-config/infrastructure/db/schema';
 import { auditColumns } from '@/platform/db/columns';
 import { appSchema, internalSchema } from '@/platform/db/schemas';
 import type {
@@ -32,6 +37,27 @@ import type {
   ReadinessStatus,
   ValidationRunStatus,
 } from '../../domain/integration';
+import type {
+  ConfigurationAssetPurpose,
+  ConfigurationAssetScanStatus,
+  ConfigurationAssetStatus,
+  ProviderCommandKind,
+  ProviderCommandReconciliationStatus,
+  ProviderCommandScopeType,
+  ProviderCommandStatus,
+  ProviderFeatureAssetPurpose,
+} from '../../domain/provider-command';
+import type { ProviderFeatureControlDocument } from '../../domain/provider-feature-control';
+import type {
+  GatedProviderIntentDocument,
+  GatedProviderIntentKind,
+  GatedProviderIntentStatus,
+} from '../../domain/gated-provider-intent';
+import type {
+  ProviderWebhookAction,
+  ProviderWebhookDesiredState,
+  ProviderWebhookStatus,
+} from '../../domain/provider-webhook-control';
 
 type SafeJson = Record<string, unknown>;
 
@@ -612,6 +638,780 @@ export const distributorLaunchEvents = appSchema.table(
     index('distributor_launch_events_distributor_time_idx').on(
       table.distributorOrganizationId,
       table.occurredAt
+    ),
+  ]
+);
+
+export const configurationAssets = appSchema.table(
+  'configuration_assets',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    purpose: varchar('purpose', { length: 32 })
+      .$type<ConfigurationAssetPurpose>()
+      .notNull(),
+    objectKey: varchar('object_key', { length: 320 }).notNull(),
+    originalFileName: varchar('original_file_name', { length: 240 }).notNull(),
+    contentType: varchar('content_type', { length: 80 }).notNull(),
+    byteSize: integer('byte_size').notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    scanStatus: varchar('scan_status', { length: 24 })
+      .$type<ConfigurationAssetScanStatus>()
+      .notNull()
+      .default('pending'),
+    scanEvidenceReference: varchar('scan_evidence_reference', { length: 240 }),
+    scannedAt: timestamp('scanned_at', { withTimezone: true }),
+    status: varchar('status', { length: 24 })
+      .$type<ConfigurationAssetStatus>()
+      .notNull()
+      .default('staged'),
+    providerUrl: text('provider_url'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('configuration_assets_object_key_unique').on(table.objectKey),
+    check(
+      'configuration_assets_purpose_check',
+      sql`${table.purpose} in ('mcash_icon', 'splash_screen')`
+    ),
+    check(
+      'configuration_assets_content_type_check',
+      sql`${table.contentType} in ('image/png', 'image/jpeg', 'image/webp')`
+    ),
+    check(
+      'configuration_assets_size_check',
+      sql`${table.byteSize} > 0 and ${table.byteSize} <= 15728640`
+    ),
+    check(
+      'configuration_assets_dimensions_check',
+      sql`(${table.width} is null and ${table.height} is null) or (${table.width} > 0 and ${table.height} > 0)`
+    ),
+    check(
+      'configuration_assets_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'configuration_assets_scan_check',
+      sql`${table.scanStatus} in ('pending', 'clean', 'rejected')`
+    ),
+    check(
+      'configuration_assets_status_check',
+      sql`${table.status} in ('staged', 'ready', 'publishing', 'published', 'failed', 'retired')`
+    ),
+    check(
+      'configuration_assets_ready_check',
+      sql`${table.status} not in ('ready', 'publishing', 'published') or ${table.scanStatus} = 'clean'`
+    ),
+    index('configuration_assets_distributor_status_idx').on(
+      table.distributorOrganizationId,
+      table.status,
+      table.createdAt
+    ),
+  ]
+);
+
+export const providerCommandIntents = internalSchema.table(
+  'provider_command_intents',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    scopeType: varchar('scope_type', { length: 24 })
+      .$type<ProviderCommandScopeType>()
+      .notNull()
+      .default('distributor'),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    configurationVersionId: uuid('configuration_version_id').references(
+      () => configurationVersions.id,
+      { onDelete: 'restrict' }
+    ),
+    providerFeatureVersionId: uuid('provider_feature_version_id').references(
+      (): AnyPgColumn => providerFeatureVersions.id,
+      { onDelete: 'restrict' }
+    ),
+    providerWebhookVersionId: uuid('provider_webhook_version_id').references(
+      (): AnyPgColumn => providerWebhookVersions.id,
+      { onDelete: 'restrict' }
+    ),
+    commandKind: varchar('command_kind', { length: 48 })
+      .$type<ProviderCommandKind>()
+      .notNull(),
+    operationKey: varchar('operation_key', { length: 240 }).notNull(),
+    flagKey: varchar('flag_key', { length: 120 }).notNull(),
+    aggregateType: varchar('aggregate_type', { length: 48 }).notNull(),
+    aggregateExternalId: uuid('aggregate_external_id').notNull(),
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    inputHash: varchar('input_hash', { length: 64 }).notNull(),
+    safeInput: jsonb('safe_input').$type<SafeJson>().notNull(),
+    status: varchar('status', { length: 24 })
+      .$type<ProviderCommandStatus>()
+      .notNull()
+      .default('prepared'),
+    mappingSetId: uuid('mapping_set_id')
+      .references(() => mCardsMappingSets.id, { onDelete: 'restrict' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    dispatchCount: integer('dispatch_count').notNull().default(0),
+    providerResponseHash: varchar('provider_response_hash', { length: 64 }),
+    safeProviderResult: jsonb('safe_provider_result').$type<SafeJson>(),
+    errorCode: varchar('error_code', { length: 100 }),
+    requestEvidence: jsonb('request_evidence').$type<SafeJson>(),
+    reconciliationStatus: varchar('reconciliation_status', { length: 24 })
+      .$type<ProviderCommandReconciliationStatus>()
+      .notNull()
+      .default('not_started'),
+    safeReadback: jsonb('safe_readback').$type<SafeJson>(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    dispatchedAt: timestamp('dispatched_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    reconciledAt: timestamp('reconciled_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('provider_command_intents_actor_idempotency_unique').on(
+      table.createdByUserId,
+      table.operationKey,
+      table.idempotencyKey
+    ),
+    check(
+      'provider_command_intents_kind_check',
+      sql`${table.commandKind} in ('distributor_styling', 'distributor_feature_add', 'distributor_feature_update', 'distributor_feature_remove', 'distributor_feature_order', 'distributor_asset_publish', 'admin_feature_update', 'admin_feature_asset_publish', 'admin_feature_asset_remove', 'admin_feature_syndication_update', 'admin_feature_syndication_remove', 'cardholder_profile_update', 'card_status_update', 'webhook_create', 'webhook_update', 'webhook_delete')`
+    ),
+    check(
+      'provider_command_intents_scope_check',
+      sql`${table.scopeType} in ('distributor', 'platform')`
+    ),
+    check(
+      'provider_command_intents_scope_shape_check',
+      sql`(${table.scopeType} = 'distributor' and ${table.distributorOrganizationId} is not null and ${table.mappingSetId} is not null) or (${table.scopeType} = 'platform' and ${table.distributorOrganizationId} is null and ${table.mappingSetId} is null and ${table.configurationVersionId} is null)`
+    ),
+    check(
+      'provider_command_intents_authority_shape_check',
+      sql`((${table.commandKind} like 'distributor_%' or ${table.commandKind} in ('cardholder_profile_update', 'card_status_update')) and ${table.scopeType} = 'distributor' and ${table.providerFeatureVersionId} is null and ${table.providerWebhookVersionId} is null) or (${table.commandKind} like 'admin_feature_%' and ${table.scopeType} = 'platform' and ${table.providerFeatureVersionId} is not null and ${table.providerWebhookVersionId} is null) or (${table.commandKind} like 'webhook_%' and ${table.scopeType} = 'platform' and ${table.providerFeatureVersionId} is null and ${table.providerWebhookVersionId} is not null)`
+    ),
+    check(
+      'provider_command_intents_status_check',
+      sql`${table.status} in ('prepared', 'dispatching', 'succeeded', 'failed', 'ambiguous', 'reconciled')`
+    ),
+    check(
+      'provider_command_intents_dispatch_check',
+      sql`${table.dispatchCount} between 0 and 1 and (${table.dispatchCount} = 0) = (${table.dispatchedAt} is null)`
+    ),
+    check(
+      'provider_command_intents_hash_check',
+      sql`${table.inputHash} ~ '^[0-9a-f]{64}$' and (${table.providerResponseHash} is null or ${table.providerResponseHash} ~ '^[0-9a-f]{64}$')`
+    ),
+    check(
+      'provider_command_intents_reconciliation_check',
+      sql`${table.reconciliationStatus} in ('not_started', 'pending', 'matched', 'divergent', 'manual_required')`
+    ),
+    index('provider_command_intents_distributor_status_idx').on(
+      table.distributorOrganizationId,
+      table.status,
+      table.createdAt
+    ),
+    index('provider_command_intents_aggregate_idx').on(
+      table.aggregateType,
+      table.aggregateExternalId,
+      table.createdAt
+    ),
+    index('provider_command_intents_platform_idx').on(
+      table.scopeType,
+      table.connectionId,
+      table.status,
+      table.createdAt
+    ),
+  ]
+);
+
+/**
+ * Platform-approved identity bridge between a local entitlement key and the
+ * corresponding provider feature on one connection. Provider UUIDs are never
+ * accepted as browser authority.
+ */
+export const providerFeatureCatalogLinks = internalSchema.table(
+  'provider_feature_catalog_links',
+  {
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    providerFeatureExternalId: uuid('provider_feature_external_id').notNull(),
+    status: varchar('status', { length: 24 }).notNull().default('active'),
+    lastObservedMetadata: jsonb('last_observed_metadata').$type<SafeJson>(),
+    lastObservedAt: timestamp('last_observed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'provider_feature_catalog_links_pk',
+      columns: [table.connectionId, table.featureKey],
+    }),
+    unique('provider_feature_catalog_links_provider_unique').on(
+      table.connectionId,
+      table.providerFeatureExternalId
+    ),
+    check(
+      'provider_feature_catalog_links_status_check',
+      sql`${table.status} in ('active', 'unavailable', 'retired')`
+    ),
+    index('provider_feature_catalog_links_status_idx').on(
+      table.connectionId,
+      table.status
+    ),
+  ]
+);
+
+/**
+ * One mutable, optimistic platform draft per explicitly linked provider
+ * feature. It is desired state only and is never provider publication
+ * authority until captured in an immutable approved version.
+ */
+export const providerFeatureDrafts = internalSchema.table(
+  'provider_feature_drafts',
+  {
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    providerFeatureExternalId: uuid('provider_feature_external_id').notNull(),
+    revision: integer('revision').notNull().default(1),
+    schemaVersion: integer('schema_version').notNull().default(1),
+    document: jsonb('document')
+      .$type<ProviderFeatureControlDocument>()
+      .notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'provider_feature_drafts_pk',
+      columns: [table.connectionId, table.featureKey],
+    }),
+    check(
+      'provider_feature_drafts_revision_check',
+      sql`${table.revision} > 0 and ${table.schemaVersion} = 1`
+    ),
+    check(
+      'provider_feature_drafts_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+  ]
+);
+
+/** Immutable approved snapshots used as provider command authority. */
+export const providerFeatureVersions = internalSchema.table(
+  'provider_feature_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    providerFeatureExternalId: uuid('provider_feature_external_id').notNull(),
+    version: integer('version').notNull(),
+    schemaVersion: integer('schema_version').notNull().default(1),
+    document: jsonb('document')
+      .$type<ProviderFeatureControlDocument>()
+      .notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    approvalReason: text('approval_reason').notNull(),
+    approvedAt: timestamp('approved_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    approvedByUserId: uuid('approved_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('provider_feature_versions_number_unique').on(
+      table.connectionId,
+      table.featureKey,
+      table.version
+    ),
+    unique('provider_feature_versions_content_unique').on(
+      table.connectionId,
+      table.featureKey,
+      table.contentHash
+    ),
+    check(
+      'provider_feature_versions_shape_check',
+      sql`${table.version} > 0 and ${table.schemaVersion} = 1 and length(${table.approvalReason}) between 8 and 2000`
+    ),
+    check(
+      'provider_feature_versions_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    index('provider_feature_versions_feature_idx').on(
+      table.connectionId,
+      table.featureKey,
+      table.approvedAt
+    ),
+  ]
+);
+
+export const providerFeatureAssets = internalSchema.table(
+  'provider_feature_assets',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    providerFeatureExternalId: uuid('provider_feature_external_id').notNull(),
+    purpose: varchar('purpose', { length: 40 })
+      .$type<ProviderFeatureAssetPurpose>()
+      .notNull(),
+    objectKey: varchar('object_key', { length: 320 }).notNull(),
+    originalFileName: varchar('original_file_name', { length: 240 }).notNull(),
+    contentType: varchar('content_type', { length: 80 }).notNull(),
+    byteSize: integer('byte_size').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    scanStatus: varchar('scan_status', { length: 24 })
+      .$type<ConfigurationAssetScanStatus>()
+      .notNull()
+      .default('pending'),
+    scanEvidenceReference: varchar('scan_evidence_reference', { length: 240 }),
+    scannedAt: timestamp('scanned_at', { withTimezone: true }),
+    status: varchar('status', { length: 24 })
+      .$type<ConfigurationAssetStatus>()
+      .notNull()
+      .default('staged'),
+    providerResourceExternalId: uuid('provider_resource_external_id'),
+    providerUrl: text('provider_url'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('provider_feature_assets_object_key_unique').on(table.objectKey),
+    check(
+      'provider_feature_assets_purpose_check',
+      sql`${table.purpose} in ('display_icon', 'secondary_display_icon', 'feature_campaign_image', 'banner_image')`
+    ),
+    check(
+      'provider_feature_assets_content_type_check',
+      sql`${table.contentType} in ('image/png', 'image/jpeg', 'image/webp', 'image/gif')`
+    ),
+    check(
+      'provider_feature_assets_size_check',
+      sql`${table.byteSize} > 0 and ${table.byteSize} <= 5242880`
+    ),
+    check(
+      'provider_feature_assets_dimensions_check',
+      sql`${table.width} > 0 and ${table.height} > 0`
+    ),
+    check(
+      'provider_feature_assets_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'provider_feature_assets_scan_check',
+      sql`${table.scanStatus} in ('pending', 'clean', 'rejected')`
+    ),
+    check(
+      'provider_feature_assets_status_check',
+      sql`${table.status} in ('staged', 'ready', 'publishing', 'published', 'failed', 'retired')`
+    ),
+    check(
+      'provider_feature_assets_ready_check',
+      sql`${table.status} not in ('ready', 'publishing', 'published') or ${table.scanStatus} = 'clean'`
+    ),
+    check(
+      'provider_feature_assets_published_check',
+      sql`${table.status} <> 'published' or ${table.providerUrl} is not null`
+    ),
+    index('provider_feature_assets_feature_idx').on(
+      table.connectionId,
+      table.featureKey,
+      table.status,
+      table.createdAt
+    ),
+  ]
+);
+
+/** Current authoritative read-back for impact previews and drift checks. */
+export const providerFeatureProjections = internalSchema.table(
+  'provider_feature_projections',
+  {
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    providerFeatureExternalId: uuid('provider_feature_external_id').notNull(),
+    safeProviderState: jsonb('safe_provider_state')
+      .$type<SafeJson>()
+      .notNull(),
+    requestEvidence: jsonb('request_evidence').$type<SafeJson>().notNull(),
+    observedAt: timestamp('observed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastCommandId: uuid('last_command_id').references(
+      () => providerCommandIntents.id,
+      { onDelete: 'restrict' }
+    ),
+  },
+  (table) => [
+    primaryKey({
+      name: 'provider_feature_projections_pk',
+      columns: [table.connectionId, table.featureKey],
+    }),
+  ]
+);
+
+/** Replaceable pointer to the last fully reconciled approved feature version. */
+export const providerFeaturePublications = internalSchema.table(
+  'provider_feature_publications',
+  {
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => providerFeatureVersions.id, { onDelete: 'restrict' }),
+    commandId: uuid('command_id')
+      .notNull()
+      .references(() => providerCommandIntents.id, { onDelete: 'restrict' }),
+    publishedAt: timestamp('published_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    publishedByUserId: uuid('published_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'provider_feature_publications_pk',
+      columns: [table.connectionId, table.featureKey],
+    }),
+  ]
+);
+
+/**
+ * Mutable provider read model for the current bundle on an explicitly mapped
+ * card. It is evidence, not entitlement or desired-state authority.
+ */
+export const providerFeatureBundleProjections = internalSchema.table(
+  'provider_feature_bundle_projections',
+  {
+    mappingSetId: uuid('mapping_set_id')
+      .notNull()
+      .references(() => mCardsMappingSets.id, { onDelete: 'restrict' }),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    distributorCardExternalId: uuid('distributor_card_external_id').notNull(),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    providerFeatureExternalId: uuid('provider_feature_external_id').notNull(),
+    bundledFeatureExternalId: uuid('bundled_feature_external_id'),
+    bundled: boolean('bundled').notNull().default(false),
+    sortOrder: integer('sort_order'),
+    safeProviderState: jsonb('safe_provider_state')
+      .$type<SafeJson>()
+      .notNull()
+      .default({}),
+    observedAt: timestamp('observed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    requestEvidence: jsonb('request_evidence').$type<SafeJson>().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'provider_feature_bundle_projections_pk',
+      columns: [
+        table.mappingSetId,
+        table.distributorCardExternalId,
+        table.featureKey,
+      ],
+    }),
+    unique('provider_feature_bundle_projection_bundle_unique').on(
+      table.connectionId,
+      table.bundledFeatureExternalId
+    ),
+    check(
+      'provider_feature_bundle_projection_order_check',
+      sql`${table.sortOrder} is null or ${table.sortOrder} >= 0`
+    ),
+    check(
+      'provider_feature_bundle_projection_identity_check',
+      sql`(${table.bundled} and ${table.bundledFeatureExternalId} is not null) or (not ${table.bundled})`
+    ),
+    index('provider_feature_bundle_projection_distributor_idx').on(
+      table.distributorOrganizationId,
+      table.distributorCardExternalId,
+      table.sortOrder
+    ),
+  ]
+);
+
+/**
+ * Immutable local desired-state requests for provider mutations that are
+ * blocked by an explicit external policy or contract gate. These records make
+ * the intended chain reviewable without creating a hidden dispatch path.
+ */
+export const providerGatedIntents = internalSchema.table(
+  'provider_gated_intents',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    intentKind: varchar('intent_kind', { length: 40 })
+      .$type<GatedProviderIntentKind>()
+      .notNull(),
+    partnerOrganizationId: uuid('partner_organization_id').references(
+      () => organizations.id,
+      { onDelete: 'restrict' }
+    ),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    mappingSetId: uuid('mapping_set_id')
+      .notNull()
+      .references(() => mCardsMappingSets.id, { onDelete: 'restrict' }),
+    agencyMarketerMappingId: uuid('agency_marketer_mapping_id').references(
+      () => agencyMarketerMappings.id,
+      { onDelete: 'restrict' }
+    ),
+    aggregateExternalId: uuid('aggregate_external_id').notNull(),
+    schemaVersion: integer('schema_version').notNull().default(1),
+    document: jsonb('document')
+      .$type<GatedProviderIntentDocument>()
+      .notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    status: varchar('status', { length: 24 })
+      .$type<GatedProviderIntentStatus>()
+      .notNull()
+      .default('blocked'),
+    gateCode: varchar('gate_code', { length: 24 }).notNull(),
+    safePreflight: jsonb('safe_preflight').$type<SafeJson>().notNull(),
+    requestNote: text('request_note').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    requestedByUserId: uuid('requested_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reviewedByUserId: uuid('reviewed_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    reviewNote: text('review_note'),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'provider_gated_intents_kind_check',
+      sql`${table.intentKind} in ('marketer_assignment', 'currency_restrictions', 'round_up')`
+    ),
+    check(
+      'provider_gated_intents_status_check',
+      sql`${table.status} in ('requested', 'approved', 'rejected', 'blocked', 'superseded')`
+    ),
+    check(
+      'provider_gated_intents_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$' and ${table.schemaVersion} = 1`
+    ),
+    check(
+      'provider_gated_intents_scope_check',
+      sql`(${table.intentKind} = 'marketer_assignment' and ${table.partnerOrganizationId} is not null and ${table.agencyMarketerMappingId} is not null) or (${table.intentKind} <> 'marketer_assignment' and ${table.partnerOrganizationId} is null and ${table.agencyMarketerMappingId} is null)`
+    ),
+    check(
+      'provider_gated_intents_review_check',
+      sql`(${table.status} in ('approved', 'rejected')) = (${table.reviewedAt} is not null and ${table.reviewedByUserId} is not null and ${table.reviewNote} is not null)`
+    ),
+    unique('provider_gated_intents_content_unique').on(
+      table.intentKind,
+      table.distributorOrganizationId,
+      table.aggregateExternalId,
+      table.contentHash
+    ),
+    index('provider_gated_intents_distributor_idx').on(
+      table.distributorOrganizationId,
+      table.intentKind,
+      table.requestedAt
+    ),
+    index('provider_gated_intents_platform_idx').on(
+      table.connectionId,
+      table.status,
+      table.requestedAt
+    ),
+  ]
+);
+
+/**
+ * Mutable reconciliation root for one provider webhook subscription. Secret
+ * material never enters this table; only provider identities and status do.
+ */
+export const providerWebhookSubscriptions = internalSchema.table(
+  'provider_webhook_subscriptions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    providerWebhookExternalId: uuid('provider_webhook_external_id'),
+    status: varchar('status', { length: 24 })
+      .$type<ProviderWebhookStatus>()
+      .notNull()
+      .default('draft'),
+    revision: integer('revision').notNull().default(0),
+    lastReconciledAt: timestamp('last_reconciled_at', {
+      withTimezone: true,
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    check(
+      'provider_webhook_subscriptions_status_check',
+      sql`${table.status} in ('draft', 'active', 'inactive', 'deleted', 'ambiguous')`
+    ),
+    check(
+      'provider_webhook_subscriptions_revision_check',
+      sql`${table.revision} >= 0`
+    ),
+    unique('provider_webhook_subscriptions_provider_unique').on(
+      table.connectionId,
+      table.providerWebhookExternalId
+    ),
+    index('provider_webhook_subscriptions_connection_idx').on(
+      table.connectionId,
+      table.status,
+      table.updatedAt
+    ),
+  ]
+);
+
+/** Immutable, secret-reference-only desired state for one webhook command. */
+export const providerWebhookVersions = internalSchema.table(
+  'provider_webhook_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => providerWebhookSubscriptions.id, {
+        onDelete: 'restrict',
+      }),
+    version: integer('version').notNull(),
+    action: varchar('action', { length: 16 })
+      .$type<ProviderWebhookAction>()
+      .notNull(),
+    schemaVersion: integer('schema_version').notNull().default(1),
+    document: jsonb('document').$type<ProviderWebhookDesiredState>(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('provider_webhook_versions_subscription_version_unique').on(
+      table.subscriptionId,
+      table.version
+    ),
+    check(
+      'provider_webhook_versions_action_check',
+      sql`${table.action} in ('create', 'update', 'delete')`
+    ),
+    check(
+      'provider_webhook_versions_document_check',
+      sql`(${table.action} = 'delete' and ${table.document} is null) or (${table.action} <> 'delete' and ${table.document} is not null)`
+    ),
+    check(
+      'provider_webhook_versions_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$' and ${table.version} > 0 and ${table.schemaVersion} = 1`
+    ),
+    index('provider_webhook_versions_subscription_idx').on(
+      table.subscriptionId,
+      table.createdAt
     ),
   ]
 );

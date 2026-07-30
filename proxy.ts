@@ -26,6 +26,25 @@ function isAllowedOrigin(origin: string | null): boolean {
   return getAllowedOrigins().includes(origin);
 }
 
+function platformHostnames() {
+  const hosts = new Set(['localhost', '127.0.0.1']);
+  for (const candidate of [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.BETTER_AUTH_URL,
+    process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : undefined,
+  ]) {
+    if (!candidate) continue;
+    try {
+      hosts.add(new URL(candidate).hostname.toLowerCase());
+    } catch {
+      // Invalid environment origins fail closed as non-platform hosts.
+    }
+  }
+  return hosts;
+}
+
 function setCorsHeaders(response: NextResponse, origin: string) {
   response.headers.set('Access-Control-Allow-Origin', origin);
   response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -58,6 +77,19 @@ function loginPathForPortal(portal: 'partner' | 'distributor') {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const canonicalPath = canonicalPathname(pathname);
+  const hostname = request.nextUrl.hostname.toLowerCase();
+
+  // Exact custom hosts are isolated from application, admin, auth, and private
+  // API routes before any portal or CORS handling occurs.
+  if (
+    !platformHostnames().has(hostname) &&
+    !pathname.startsWith('/_next/') &&
+    !pathname.startsWith('/api/v1/public/site-assets/')
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/site-runtime/host/${hostname}${pathname === '/' ? '' : pathname}`;
+    return NextResponse.rewrite(url);
+  }
 
   // --- CORS for API routes ---
   if (pathname.startsWith('/api/')) {

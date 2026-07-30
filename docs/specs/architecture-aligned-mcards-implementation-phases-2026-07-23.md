@@ -749,6 +749,8 @@ Some UI work may proceed in parallel using stable DTO contracts, but production 
 
 ## 11. Norma implementation phases
 
+The N02–N03 site-builder and public-site work is expanded into an independently deliverable slice in [Norma Sites — Site Builder and Compiled Public Sites](norma-sites-builder-and-compiled-public-sites-2026-07-29.md).
+
 ### N01 — Distributor applications, review, provisioning, and manual provider work
 
 **Outcome:** A prospect can apply, an Agency can decide, and approval creates one durable local Distributor plus an observable provider-provisioning workflow.

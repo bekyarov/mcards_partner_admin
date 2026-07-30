@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import { appendAuditEvent } from '@/modules/governance-audit';
 import { withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
 import { organizations } from '@/modules/organizations/infrastructure/db/schema';
+import { featureCatalog } from '@/modules/program-config/infrastructure/db/schema';
 import { claimIdempotencyKey, completeIdempotencyKey } from '@/platform/idempotency';
 import {
   assertMappingResourceSet,
@@ -20,11 +21,13 @@ import {
   externalMappings,
   mCardsMappingSets,
   providerWorkItems,
+  providerFeatureCatalogLinks,
 } from '../infrastructure/db/schema';
 import {
   credentialReferenceIsConfigured,
   isAllowedMCardsOrigin,
 } from '../infrastructure/http/mapping-probe';
+import { environmentUatConnectionName } from './environment-connection';
 
 export type PlatformMCardsManagementModel = {
   connections: {
@@ -34,6 +37,7 @@ export type PlatformMCardsManagementModel = {
     status: ExternalConnectionStatus;
     apiBaseUrl: string;
     credentialConfigured: boolean;
+    environmentManaged: boolean;
     credentialVersion: number;
     credentialRotatedAt: string | null;
     capabilities: string[];
@@ -98,6 +102,19 @@ export type PlatformMCardsManagementModel = {
     createdAt: string;
     updatedAt: string;
   }[];
+  localFeatures: {
+    key: string;
+    name: string;
+    category: string;
+    availability: string;
+  }[];
+  featureLinks: {
+    connectionId: string;
+    featureKey: string;
+    providerFeatureId: string;
+    status: string;
+    lastObservedAt: string | null;
+  }[];
 };
 
 export async function loadPlatformMCardsManagement(
@@ -119,6 +136,8 @@ export async function loadPlatformMCardsManagement(
         agencyMappingRows,
         mappingRows,
         workItemRows,
+        localFeatureRows,
+        featureLinkRows,
       ] =
         await Promise.all([
         transaction
@@ -213,6 +232,29 @@ export async function loadPlatformMCardsManagement(
           .from(providerWorkItems)
           .orderBy(desc(providerWorkItems.createdAt))
           .limit(100),
+        transaction
+          .select({
+            key: featureCatalog.key,
+            name: featureCatalog.name,
+            category: featureCatalog.category,
+            availability: featureCatalog.availability,
+          })
+          .from(featureCatalog)
+          .orderBy(featureCatalog.key),
+        transaction
+          .select({
+            connectionId: providerFeatureCatalogLinks.connectionId,
+            featureKey: providerFeatureCatalogLinks.featureKey,
+            providerFeatureId:
+              providerFeatureCatalogLinks.providerFeatureExternalId,
+            status: providerFeatureCatalogLinks.status,
+            lastObservedAt: providerFeatureCatalogLinks.lastObservedAt,
+          })
+          .from(providerFeatureCatalogLinks)
+          .orderBy(
+            providerFeatureCatalogLinks.connectionId,
+            providerFeatureCatalogLinks.featureKey
+          ),
       ]);
 
       const latestByDistributor = new Map<string, (typeof mappingRows)[number]>();
@@ -244,6 +286,10 @@ export async function loadPlatformMCardsManagement(
           status: row.status,
           apiBaseUrl: row.apiBaseUrl,
           credentialConfigured: Boolean(row.credentialReference),
+          environmentManaged:
+            row.environment === 'uat' &&
+            row.name === environmentUatConnectionName &&
+            row.credentialReference === 'env:MCARDS_HMAC_KEY',
           credentialVersion: row.credentialVersion,
           credentialRotatedAt: row.credentialRotatedAt?.toISOString() ?? null,
           capabilities: row.capabilities,
@@ -300,6 +346,11 @@ export async function loadPlatformMCardsManagement(
           ...row,
           createdAt: row.createdAt.toISOString(),
           updatedAt: row.updatedAt.toISOString(),
+        })),
+        localFeatures: localFeatureRows,
+        featureLinks: featureLinkRows.map((row) => ({
+          ...row,
+          lastObservedAt: row.lastObservedAt?.toISOString() ?? null,
         })),
       };
     }
@@ -593,7 +644,13 @@ export async function createMCardsMappingSet(
       await transaction.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`${input.distributorOrganizationId}:${input.connectionId}`}, 0))`
       );
-      const [distributor, connection, versionRows] = await Promise.all([
+      const providerDistributor = input.resources.find(
+        ({ resourceType }) => resourceType === 'distributor'
+      )!;
+      await transaction.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`mcards-distributor:${input.connectionId}:${providerDistributor.externalId.toLowerCase()}`}, 0))`
+      );
+      const [distributor, connection, versionRows, existingProviderLinks] = await Promise.all([
         transaction
           .select({ id: organizations.id })
           .from(organizations)
@@ -622,6 +679,24 @@ export async function createMCardsMappingSet(
               eq(mCardsMappingSets.connectionId, input.connectionId)
             )
           ),
+        transaction
+          .select({
+            distributorOrganizationId:
+              mCardsMappingSets.distributorOrganizationId,
+          })
+          .from(externalMappings)
+          .innerJoin(
+            mCardsMappingSets,
+            eq(mCardsMappingSets.id, externalMappings.mappingSetId)
+          )
+          .where(
+            and(
+              eq(mCardsMappingSets.connectionId, input.connectionId),
+              eq(externalMappings.resourceType, 'distributor'),
+              eq(externalMappings.externalId, providerDistributor.externalId),
+              ne(mCardsMappingSets.status, 'retired')
+            )
+          ),
       ]);
       if (!distributor[0]) {
         throw new MCardsIntegrationInvariantError('Active Distributor not found');
@@ -629,6 +704,16 @@ export async function createMCardsMappingSet(
       if (!connection[0] || connection[0].status !== 'active') {
         throw new MCardsIntegrationInvariantError(
           'An active connection is required'
+        );
+      }
+      if (
+        existingProviderLinks.some(
+          ({ distributorOrganizationId }) =>
+            distributorOrganizationId !== input.distributorOrganizationId
+        )
+      ) {
+        throw new MCardsIntegrationInvariantError(
+          'This mCards Distributor is already connected to another local Distributor'
         );
       }
       const version = Number(versionRows[0]?.version ?? 0) + 1;

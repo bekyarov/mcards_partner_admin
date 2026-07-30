@@ -9,17 +9,212 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { DatabaseTransaction } from '@/lib/db';
+import type { Database } from '@/lib/db';
+import {
+  appendAuditEvent,
+  auditActorFromAuthorization,
+} from '@/modules/governance-audit';
+import { withAuthorizedRequest } from '@/modules/identity-access/application/request-context';
 import { canonicalSha256 } from '@/platform/idempotency';
-import type { EntitlementGrantStatus } from '../domain/entitlement';
+import {
+  resolveEntitlement,
+  EntitlementInvariantError,
+  type EntitlementConstraints,
+  type EntitlementEffect,
+  type EntitlementTransferBehavior,
+  type EntitlementGrantStatus,
+} from '../domain/entitlement';
 import {
   distributorFeatures,
   effectiveEntitlementSources,
   effectiveEntitlements,
   entitlementGrantEvents,
   entitlementGrants,
+  featureCatalog,
 } from '../infrastructure/db/schema';
 
 const ENTITLEMENT_ALGORITHM_VERSION = 1;
+
+export async function issueEntitlementGrant(
+  database: Database,
+  input: {
+    userId: string;
+    subjectOrganizationId: string;
+    featureKey: string;
+    effect: EntitlementEffect;
+    priority: number;
+    constraints?: EntitlementConstraints;
+    transferBehavior: EntitlementTransferBehavior;
+    validFrom?: Date;
+    validUntil?: Date | null;
+    sourceReference: string;
+    requestId: string;
+  }
+) {
+  const constraints = normalizeEntitlementConstraints(input.constraints ?? {});
+  if (!Number.isInteger(input.priority) || Math.abs(input.priority) > 100_000) {
+    throw new EntitlementInvariantError('Entitlement priority is invalid');
+  }
+  const validFrom = input.validFrom ?? new Date();
+  const validUntil = input.validUntil ?? null;
+  if (validUntil && validUntil <= validFrom) {
+    throw new EntitlementInvariantError('Entitlement validity is invalid');
+  }
+  const constraintHash = await canonicalSha256(constraints);
+  return withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.subjectOrganizationId,
+      permissionKey: 'distributor.configuration.publish',
+      requestId: input.requestId,
+    },
+    async ({ transaction, context, decision }) => {
+      if (context.selectedOrganization.type !== 'distributor') {
+        throw new EntitlementInvariantError(
+          'Entitlements require a Distributor workspace'
+        );
+      }
+      if (decision.path === 'direct') {
+        throw new EntitlementInvariantError(
+          'A Distributor cannot grant its own entitlements'
+        );
+      }
+      const features = await transaction
+        .select({ key: featureCatalog.key })
+        .from(featureCatalog)
+        .where(eq(featureCatalog.key, input.featureKey))
+        .limit(1);
+      if (!features[0]) {
+        throw new EntitlementInvariantError('Feature is not in the catalog');
+      }
+      const source =
+        decision.path === 'platform'
+          ? { kind: 'platform' as const, organizationId: null }
+          : decision.path === 'inherited'
+            ? {
+                kind: 'partner' as const,
+                organizationId: decision.governingPartnerOrganizationId,
+              }
+            : {
+                kind: 'distributor' as const,
+                organizationId: input.subjectOrganizationId,
+              };
+      if (source.kind === 'partner' && !source.organizationId) {
+        throw new EntitlementInvariantError(
+          'Inherited entitlement source is unavailable'
+        );
+      }
+      const now = new Date();
+      const rows = await transaction
+        .insert(entitlementGrants)
+        .values({
+          subjectOrganizationId: input.subjectOrganizationId,
+          featureKey: input.featureKey,
+          sourceKind: source.kind,
+          sourceOrganizationId: source.organizationId,
+          sourceReference: input.sourceReference,
+          effect: input.effect,
+          priority: input.priority,
+          status: 'active',
+          transferBehavior: input.transferBehavior,
+          validFrom,
+          validUntil,
+          constraintSchemaVersion: 1,
+          constraintHash,
+          constraints,
+          createdAt: now,
+          createdByUserId: input.userId,
+          updatedAt: now,
+          updatedByUserId: input.userId,
+        })
+        .returning({ id: entitlementGrants.id });
+      const grantId = rows[0]!.id;
+      await transaction.insert(entitlementGrantEvents).values({
+        grantId,
+        fromStatus: null,
+        toStatus: 'active',
+        actorUserId: input.userId,
+        source: 'configuration_entitlement',
+        reason: input.sourceReference,
+        occurredAt: now,
+      });
+      const [effective] = await recomputeEffectiveEntitlements(transaction, {
+        subjectOrganizationId: input.subjectOrganizationId,
+        featureKeys: [input.featureKey],
+        evaluatedAt: now,
+      });
+      await appendAuditEvent(transaction, {
+        ...auditActorFromAuthorization(input.userId, decision),
+        selectedOrganizationId: input.subjectOrganizationId,
+        targetType: 'entitlement_grant',
+        targetId: grantId,
+        action: 'configuration.entitlement_granted',
+        requestId: input.requestId,
+        afterMetadata: {
+          featureKey: input.featureKey,
+          effect: input.effect,
+          priority: input.priority,
+          transferBehavior: input.transferBehavior,
+          sourceKind: source.kind,
+          constraintHash,
+          effectiveStatus: effective?.status ?? 'not_entitled',
+        },
+      });
+      return {
+        grantId,
+        featureKey: input.featureKey,
+        effect: input.effect,
+        priority: input.priority,
+        constraintHash,
+        effective,
+      };
+    }
+  );
+}
+
+function normalizeEntitlementConstraints(
+  input: EntitlementConstraints
+): EntitlementConstraints {
+  const limits = Object.fromEntries(
+    Object.entries(input.limits ?? {}).map(([key, value]) => {
+      if (
+        !/^[a-z][a-z0-9_]{0,79}$/.test(key)
+        || !Number.isFinite(value)
+        || value < 0
+      ) {
+        throw new EntitlementInvariantError(
+          'Entitlement limit constraints are invalid'
+        );
+      }
+      return [key, value];
+    })
+  );
+  const allowedValues = Object.fromEntries(
+    Object.entries(input.allowedValues ?? {}).map(([key, values]) => {
+      if (
+        !/^[a-z][a-z0-9_]{0,79}$/.test(key)
+        || !Array.isArray(values)
+        || values.length > 100
+        || values.some(
+          (value) =>
+            typeof value !== 'string'
+            || value.length === 0
+            || value.length > 120
+        )
+      ) {
+        throw new EntitlementInvariantError(
+          'Entitlement allowed-value constraints are invalid'
+        );
+      }
+      return [key, [...new Set(values)].sort()];
+    })
+  );
+  return {
+    ...(Object.keys(limits).length > 0 ? { limits } : {}),
+    ...(Object.keys(allowedValues).length > 0 ? { allowedValues } : {}),
+  };
+}
 
 export async function loadBlockingTransferEntitlements(
   transaction: DatabaseTransaction,
@@ -163,6 +358,8 @@ export async function reconcileEntitlementsForTransfer(
           sourceKind: 'partner',
           sourceOrganizationId: input.targetPartnerOrganizationId,
           sourceReference,
+          effect: targetGrant.effect,
+          priority: targetGrant.priority,
           status: 'active',
           transferBehavior: targetGrant.transferBehavior,
           validFrom: input.effectiveAt,
@@ -238,14 +435,18 @@ export async function recomputeEffectiveEntitlements(
         && (!grant.validUntil
           || grant.validUntil.getTime() > evaluatedAt.getTime())
     );
-    const contributing = current.filter(({ status }) =>
-      status === 'active' || status === 'pending_review'
+    const resolved = resolveEntitlement(
+      current.map((grant) => ({
+        id: grant.id,
+        effect: grant.effect,
+        priority: grant.priority,
+        status: grant.status,
+        constraints: grant.constraints,
+      }))
     );
-    const status = current.some(({ status }) => status === 'pending_review')
-      ? 'pending_review' as const
-      : current.some(({ status }) => status === 'active')
-        ? 'entitled' as const
-        : 'not_entitled' as const;
+    const contributing = current.filter(({ id }) =>
+      resolved.contributingGrantIds.includes(id)
+    );
     const futureBoundaries = grants.flatMap((grant) => [
       ...(grant.validFrom.getTime() > evaluatedAt.getTime()
         ? [grant.validFrom]
@@ -261,6 +462,8 @@ export async function recomputeEffectiveEntitlements(
     const sourceRevision = await canonicalSha256(
       grants.map((grant) => ({
         id: grant.id,
+        effect: grant.effect,
+        priority: grant.priority,
         status: grant.status,
         validFrom: grant.validFrom.toISOString(),
         validUntil: grant.validUntil?.toISOString() ?? null,
@@ -272,7 +475,8 @@ export async function recomputeEffectiveEntitlements(
       .values({
         subjectOrganizationId: input.subjectOrganizationId,
         featureKey,
-        status,
+        status: resolved.status,
+        effectiveConstraints: resolved.constraints,
         algorithmVersion: ENTITLEMENT_ALGORITHM_VERSION,
         sourceRevision,
         evaluatedAt,
@@ -284,11 +488,12 @@ export async function recomputeEffectiveEntitlements(
           effectiveEntitlements.featureKey,
         ],
         set: {
-          status,
+          status: resolved.status,
           algorithmVersion: ENTITLEMENT_ALGORITHM_VERSION,
           sourceRevision,
           evaluatedAt,
           nextRecomputeAt,
+          effectiveConstraints: resolved.constraints,
         },
       });
     await transaction
@@ -311,7 +516,13 @@ export async function recomputeEffectiveEntitlements(
         }))
       );
     }
-    results.push({ featureKey, status, sourceRevision, nextRecomputeAt });
+    results.push({
+      featureKey,
+      status: resolved.status,
+      constraints: resolved.constraints,
+      sourceRevision,
+      nextRecomputeAt,
+    });
   }
   return results;
 }

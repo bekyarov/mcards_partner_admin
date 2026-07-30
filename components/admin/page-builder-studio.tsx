@@ -572,9 +572,11 @@ export function PageBuilderStudio({
 }
 
 export function PageBuilderCardDesigner({
+  allowLocalImageUploads = true,
   initialDraft,
   onDraftChange,
 }: {
+  allowLocalImageUploads?: boolean;
   initialDraft?: CardNetworkConfig;
   onDraftChange?: (draft: CardNetworkConfig) => void;
 }) {
@@ -605,7 +607,11 @@ export function PageBuilderCardDesigner({
       style={themeStyle}
     >
       <div className="grid min-h-[720px] grid-cols-1 overflow-hidden lg:grid-cols-[292px_minmax(0,1fr)_360px]">
-        <CardDesignRail draft={draft} onChange={updateDraft} />
+        <CardDesignRail
+          allowLocalImageUploads={allowLocalImageUploads}
+          draft={draft}
+          onChange={updateDraft}
+        />
         <CardDesignCanvas draft={draft} />
         <CardDesignInspector draft={draft} onChange={updateDraft} />
       </div>
@@ -1704,9 +1710,11 @@ function ReusableContentInspector({
 }
 
 function CardDesignRail({
+  allowLocalImageUploads,
   draft,
   onChange,
 }: {
+  allowLocalImageUploads: boolean;
   draft: CardNetworkConfig;
   onChange: (patch: Partial<CardNetworkConfig>) => void;
 }) {
@@ -1777,24 +1785,28 @@ function CardDesignRail({
                 {mark}
               </button>
             ))}
-            <button
-              className={cn(
-                "flex h-16 items-center justify-center gap-2 rounded-md border border-dashed text-sm font-semibold transition hover:border-[var(--builder-primary)] hover:bg-[var(--builder-primary)]/10",
-                draft.logoImage ? "border-[var(--builder-primary)] bg-[var(--builder-primary)]/10 text-[var(--builder-primary)]" : "border-black/20 text-black/65",
-              )}
-              onClick={() => logoInputRef.current?.click()}
-              type="button"
-            >
-              <Upload className="size-4" />
-              Upload
-            </button>
-            <input
-              accept="image/*"
-              className="hidden"
-              onChange={(event) => handleImageUpload(event, (logoImage) => onChange({ logoImage }))}
-              ref={logoInputRef}
-              type="file"
-            />
+            {allowLocalImageUploads ? (
+              <>
+                <button
+                  className={cn(
+                    "flex h-16 items-center justify-center gap-2 rounded-md border border-dashed text-sm font-semibold transition hover:border-[var(--builder-primary)] hover:bg-[var(--builder-primary)]/10",
+                    draft.logoImage ? "border-[var(--builder-primary)] bg-[var(--builder-primary)]/10 text-[var(--builder-primary)]" : "border-black/20 text-black/65",
+                  )}
+                  onClick={() => logoInputRef.current?.click()}
+                  type="button"
+                >
+                  <Upload className="size-4" />
+                  Upload
+                </button>
+                <input
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(event) => handleImageUpload(event, (logoImage) => onChange({ logoImage }))}
+                  ref={logoInputRef}
+                  type="file"
+                />
+              </>
+            ) : null}
           </div>
         </div>
         <div>
@@ -1860,24 +1872,33 @@ function CardDesignRail({
             ))}
           </div>
         </div>
-        <button
-          className={cn(
-            "flex h-14 w-full items-center justify-center gap-2 rounded-md border border-dashed text-sm font-semibold transition hover:border-[var(--builder-primary)] hover:bg-[var(--builder-primary)]/10",
-            draft.cardBackgroundImage ? "border-[var(--builder-primary)] bg-[var(--builder-primary)]/10 text-[var(--builder-primary)]" : "border-black/20 text-black/60",
-          )}
-          onClick={() => backgroundInputRef.current?.click()}
-          type="button"
-        >
-          <ImageIcon className="size-4" />
-          {draft.cardBackgroundImage ? "Replace background" : "Upload background"}
-        </button>
-        <input
-          accept="image/*"
-          className="hidden"
-          onChange={(event) => handleImageUpload(event, (cardBackgroundImage) => onChange({ cardBackgroundImage, cardBackgroundStyle: undefined }))}
-          ref={backgroundInputRef}
-          type="file"
-        />
+        {allowLocalImageUploads ? (
+          <>
+            <button
+              className={cn(
+                "flex h-14 w-full items-center justify-center gap-2 rounded-md border border-dashed text-sm font-semibold transition hover:border-[var(--builder-primary)] hover:bg-[var(--builder-primary)]/10",
+                draft.cardBackgroundImage ? "border-[var(--builder-primary)] bg-[var(--builder-primary)]/10 text-[var(--builder-primary)]" : "border-black/20 text-black/60",
+              )}
+              onClick={() => backgroundInputRef.current?.click()}
+              type="button"
+            >
+              <ImageIcon className="size-4" />
+              {draft.cardBackgroundImage ? "Replace background" : "Upload background"}
+            </button>
+            <input
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => handleImageUpload(event, (cardBackgroundImage) => onChange({ cardBackgroundImage, cardBackgroundStyle: undefined }))}
+              ref={backgroundInputRef}
+              type="file"
+            />
+          </>
+        ) : (
+          <p className="rounded-md border border-dashed border-black/15 bg-black/[0.02] p-3 text-xs leading-5 text-black/50">
+            Provider image assets are staged and scanned in the publication
+            controls below the designer.
+          </p>
+        )}
       </div>
     </aside>
   );

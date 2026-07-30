@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { providerPaginationSchema } from './lyra-dtos';
+import { providerPaginationSchema, providerUuidSchema } from './lyra-dtos';
 
 export const activityTransactionSchema = z
   .object({
-    transaction_uuid: z.string().uuid(),
+    transaction_uuid: providerUuidSchema,
     amount: z.number().finite(),
     currency: z.string().nullable().optional(),
     occurred_at: z.string().datetime({ offset: true }),

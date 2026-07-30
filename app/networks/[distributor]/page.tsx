@@ -1,13 +1,30 @@
-import { notFound } from "next/navigation";
-import { PrototypeDistributorLanding } from "@/components/public/prototype-distributor-landing";
-import { getDistributorBySlug, getPrototypeStateForDistributor } from "@/lib/network-builder/service";
+import type { Metadata } from 'next';
+import {
+  PublicSitePage,
+  publicSiteMetadata,
+} from './public-site-page';
 
-export default async function DistributorPublicPage({ params }: { params: Promise<{ distributor: string }> }) {
-  const { distributor: slug } = await params;
-  const distributor = getDistributorBySlug(slug);
-  if (!distributor) notFound();
-  const prototypeState = getPrototypeStateForDistributor(distributor.id);
-  if (!prototypeState) notFound();
+type PageProps = {
+  params: Promise<{ distributor: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-  return <PrototypeDistributorLanding slug={distributor.slug} distributor={distributor} initialState={prototypeState} />;
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { distributor } = await params;
+  return publicSiteMetadata(`/networks/${distributor}`);
+}
+
+export default async function DistributorPublicPage({
+  params,
+  searchParams,
+}: PageProps) {
+  const { distributor } = await params;
+  return (
+    <PublicSitePage
+      pathname={`/networks/${distributor}`}
+      searchParams={await searchParams}
+    />
+  );
 }

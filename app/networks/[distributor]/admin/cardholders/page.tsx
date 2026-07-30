@@ -1,4 +1,5 @@
 import { DistributorOperationalPage } from '@/components/admin/distributor-operational-page';
+import { OperationalCardholderControls } from '@/components/admin/operational-cardholder-controls';
 
 export default async function DistributorCardholdersPage({
   params,
@@ -13,6 +14,8 @@ export default async function DistributorCardholdersPage({
       permission="distributor.cardholders.read"
       surfaces={['cardholders']}
       title="Cardholders"
+      controlPermission="platform.cardholders.manage"
+      controls={<OperationalCardholderControls organizationId={distributor} />}
     />
   );
 }

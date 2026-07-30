@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   probeMCardsConnection,
@@ -19,10 +20,30 @@ beforeEach(() => {
 
 afterEach(() => {
   delete process.env.MCARDS_PROBE_TEST_TOKEN;
+  delete process.env.MCARDS_HMAC_KEY;
+  delete process.env.MCARDS_HMAC_SECRET;
   vi.unstubAllGlobals();
 });
 
 describe('mCards safe reference probes', () => {
+  it('uses the shared HMAC credentials for connection probes', async () => {
+    process.env.MCARDS_HMAC_KEY = 'shared-key';
+    process.env.MCARDS_HMAC_SECRET = 'shared-secret';
+    const fetchMock = vi.fn(async (_request: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.headers).toMatchObject({
+        Authorization: `HMAC_256 shared-key;${createHmac('sha256', 'shared-secret').update('').digest('hex')}`,
+      });
+      return Response.json({ distributors: [], pagination: {} });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(probeMCardsConnection(base)).resolves.toMatchObject({
+      ok: true,
+      statusCode: 200,
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('rejects environment/host confusion before any request', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

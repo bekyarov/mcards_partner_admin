@@ -4,6 +4,11 @@ import type {
   MCardsResourceType,
   MappingValidationErrorCategory,
 } from '../../domain/integration';
+import {
+  providerCredentialIsConfigured,
+  providerFamilyForPath,
+  resolveProviderAuthorization,
+} from './provider-auth';
 
 export type MCardsProbeResult = {
   resourceType: MCardsResourceType;
@@ -64,22 +69,8 @@ export function isAllowedMCardsOrigin(
   );
 }
 
-function resolveCredential(reference: string): string {
-  if (!/^env:MCARDS_[A-Z0-9_]{1,120}$/.test(reference)) {
-    throw new Error('unsupported_credential_reference');
-  }
-  const value = process.env[reference.slice(4)]?.trim();
-  if (!value) throw new Error('credential_unavailable');
-  return value;
-}
-
 export function credentialReferenceIsConfigured(reference: string) {
-  try {
-    resolveCredential(reference);
-    return true;
-  } catch {
-    return false;
-  }
+  return providerCredentialIsConfigured(reference);
 }
 
 function safeRequestId(response: Response): string | null {
@@ -168,9 +159,12 @@ async function safeFetchJson(
       errorCode: 'host_not_allowed',
     };
   }
-  let credential: string;
+  let authorization: string;
   try {
-    credential = resolveCredential(input.credentialReference);
+    authorization = resolveProviderAuthorization({
+      family: providerFamilyForPath(path),
+      credentialReference: input.credentialReference,
+    });
   } catch (error) {
     return {
       ok: false,
@@ -183,7 +177,7 @@ async function safeFetchJson(
   try {
     const response = await fetch(new URL(path, `${input.apiBaseUrl}/`), {
       method: 'GET',
-      headers: { Accept: 'application/json', Authorization: credential },
+      headers: { Accept: 'application/json', Authorization: authorization },
       redirect: 'error',
       cache: 'no-store',
       signal: AbortSignal.timeout(10_000),

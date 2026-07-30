@@ -31,5 +31,12 @@ Every enabled provider command and every critical asynchronous workflow must hav
 - [Provider distribution and Webhook diagnostics](provider-distribution-and-webhook-diagnostics.md)
 - [Provider sync, reconciliation, metrics, and exports](provider-sync-reconciliation-and-exports.md)
 - [Lyra production operations](lyra-production-operations.md)
+- [Configuration, moderation, and publication](configuration-moderation-and-publication.md)
+- [Distributor styling, feature bundles, and assets](distributor-styling-features-and-assets.md)
+- [Admin feature, asset, distribution, and syndication operations](admin-feature-assets-distribution-and-syndication.md)
+- [Marketer assignment chain](marketer-assignment-chain.md)
+- [Cardholder and currency-restriction controls](cardholder-and-restriction-controls.md)
+- [Webhook, round-up, and Mensa closure](webhook-roundup-and-mensa-closure.md)
+- [Norma Sites publication, assets, and domains](norma-sites-publication-assets-and-domains.md)
 
 Capability-specific runbooks are added by the phase that enables the capability.

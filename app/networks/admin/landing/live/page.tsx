@@ -1,11 +1,5 @@
-import { PartnerGatedModulePage } from '@/components/admin/gated-admin-module';
+import { redirect } from 'next/navigation';
 
 export default function PartnerLandingPreviewPage() {
-  return (
-    <PartnerGatedModulePage
-      capability="Published Agency site preview"
-      phase="Norma N02–N03"
-      title="Landing preview"
-    />
-  );
+  redirect('/networks/admin/landing');
 }

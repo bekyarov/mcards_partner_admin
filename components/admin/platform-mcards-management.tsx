@@ -44,11 +44,14 @@ export function PlatformMCardsManagement({ model }: Props) {
   const [connectionForm, setConnectionForm] = useState({
     environment: 'uat' as 'uat' | 'production',
     name: 'mCards UAT',
-    apiBaseUrl: 'https://staging-us.mcards.com',
-    credentialReference: 'env:MCARDS_UAT_API_KEY',
+    apiBaseUrl: 'https://uat-us.mcards.com',
+    credentialReference: 'env:MCARDS_HMAC_KEY',
   });
   const activeConnections = model.connections.filter(
     ({ status }) => status === 'active'
+  );
+  const environmentConnection = model.connections.find(
+    ({ environmentManaged }) => environmentManaged
   );
   const [mappingForm, setMappingForm] = useState({
     distributorOrganizationId: model.distributors[0]?.id ?? '',
@@ -62,8 +65,12 @@ export function PlatformMCardsManagement({ model }: Props) {
     associationConfirmed: false,
   });
   const [rotationForm, setRotationForm] = useState({
-    connectionId: model.connections.find(({ status }) => status !== 'retired')?.id ?? '',
-    credentialReference: 'env:MCARDS_UAT_API_KEY_NEXT',
+    connectionId:
+      model.connections.find(
+        ({ status, environmentManaged }) =>
+          status !== 'retired' && !environmentManaged
+      )?.id ?? '',
+    credentialReference: 'env:MCARDS_HMAC_KEY_NEXT',
   });
   const [workForm, setWorkForm] = useState({
     distributorOrganizationId: model.distributors[0]?.id ?? '',
@@ -177,6 +184,11 @@ export function PlatformMCardsManagement({ model }: Props) {
                   <p className="mt-1 text-xs text-zinc-500">
                     Credential version {connection.credentialVersion} · last healthy {connection.lastHealthSuccessAt ? new Date(connection.lastHealthSuccessAt).toLocaleString() : 'never'}
                   </p>
+                  {connection.environmentManaged ? (
+                    <p className="mt-1 text-xs font-medium text-teal-700">
+                      Managed automatically from server environment variables
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -187,7 +199,7 @@ export function PlatformMCardsManagement({ model }: Props) {
                   >
                     Check health
                   </Button>
-                  {connection.status !== 'retired' ? (
+                  {connection.status !== 'retired' && !connection.environmentManaged ? (
                     <Button
                       disabled={pending || (connection.status !== 'active' && connection.healthStatus !== 'healthy')}
                       onClick={() => run(connection.status === 'active' ? 'Connection disabled' : 'Connection activated', () => patch(`/api/v1/platform/mcards/connections/${connection.id}`, { status: connection.status === 'active' ? 'disabled' : 'active' }))}
@@ -204,6 +216,14 @@ export function PlatformMCardsManagement({ model }: Props) {
             <p className="rounded-lg border border-dashed p-4 text-sm text-zinc-500">No mCards connection configured.</p>
           )}
         </div>
+        {environmentConnection ? (
+          <p className="mt-6 rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+            This UAT connection uses <code>MCARDS_API_URL</code>,{' '}
+            <code>MCARDS_HMAC_KEY</code>, and <code>MCARDS_HMAC_SECRET</code>{' '}
+            directly. Change those server variables to update it; no connection
+            draft or credential rotation is required here.
+          </p>
+        ) : (
         <form className="mt-6 grid gap-4 border-t pt-6 md:grid-cols-2" onSubmit={submitConnection}>
           <Field label="Name">
             <Input value={connectionForm.name} onChange={(event) => setConnectionForm((value) => ({ ...value, name: event.target.value }))} required />
@@ -222,6 +242,11 @@ export function PlatformMCardsManagement({ model }: Props) {
           </Field>
           <Button className="md:col-span-2 md:w-fit" disabled={pending} type="submit">Create connection draft</Button>
         </form>
+        )}
+        {model.connections.some(
+          ({ status, environmentManaged }) =>
+            status !== 'retired' && !environmentManaged
+        ) ? (
         <form
           className="mt-6 grid gap-4 border-t pt-6 md:grid-cols-2"
           onSubmit={(event) => {
@@ -237,7 +262,7 @@ export function PlatformMCardsManagement({ model }: Props) {
         >
           <Field label="Connection to rotate">
             <select className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm" value={rotationForm.connectionId} onChange={(event) => setRotationForm((value) => ({ ...value, connectionId: event.target.value }))}>
-              {model.connections.filter(({ status }) => status !== 'retired').map((connection) => <option key={connection.id} value={connection.id}>{connection.name}</option>)}
+              {model.connections.filter(({ status, environmentManaged }) => status !== 'retired' && !environmentManaged).map((connection) => <option key={connection.id} value={connection.id}>{connection.name}</option>)}
             </select>
           </Field>
           <Field label="Replacement credential reference">
@@ -245,6 +270,7 @@ export function PlatformMCardsManagement({ model }: Props) {
           </Field>
           <Button className="md:col-span-2 md:w-fit" disabled={pending || !rotationForm.connectionId} type="submit" variant="outline">Rotate reference</Button>
         </form>
+        ) : null}
       </section>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">

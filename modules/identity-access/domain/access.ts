@@ -136,6 +136,9 @@ export function supportElevationGrant(
           ...readOnly,
           `${organizationType}.members.invite`,
           `${organizationType}.members.manage`,
+          ...(organizationType === 'distributor'
+            ? ['platform.cardholders.manage']
+            : []),
         ],
         assignabilityRank: 80,
       };

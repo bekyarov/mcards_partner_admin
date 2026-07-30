@@ -2,13 +2,18 @@ import { notFound } from 'next/navigation';
 import { AdminFrame, AdminSection } from '@/components/admin/admin-frame';
 import { DistributorTransferHistory } from '@/components/admin/distributor-transfer-history';
 import { OrganizationSettingsForm } from '@/components/admin/organization-settings-form';
+import { ConfigurationLifecycleManager } from '@/components/distributor/configuration-lifecycle-manager';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
 import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
+import { distributorConfigurationDefaults } from '@/lib/network-builder/configuration-defaults';
 import {
   loadDistributorTransferHistory,
   loadOrganizationSettings,
 } from '@/modules/organizations';
+import {
+  loadConfigurationWorkspace,
+} from '@/modules/program-config';
 
 export default async function DistributorSettingsPage({
   params,
@@ -26,7 +31,7 @@ export default async function DistributorSettingsPage({
   ) {
     notFound();
   }
-  const [model, transferHistory] = await Promise.all([
+  const [model, transferHistory, configuration] = await Promise.all([
     loadOrganizationSettings(db, {
       userId: session.user.id,
       organizationId,
@@ -38,7 +43,14 @@ export default async function DistributorSettingsPage({
       distributorOrganizationId: organizationId,
       requestId: crypto.randomUUID(),
     }),
+    loadConfigurationWorkspace(db, {
+      userId: session.user.id,
+      distributorOrganizationId: organizationId,
+      requestId: crypto.randomUUID(),
+    }),
   ]);
+  const permissionKeys = new Set(selectedWorkspace.permissionKeys);
+  const defaults = distributorConfigurationDefaults(model);
   return (
     <AdminFrame
       description="Manage locally authoritative Distributor identity and operational defaults."
@@ -50,6 +62,12 @@ export default async function DistributorSettingsPage({
       <AdminSection>
         <OrganizationSettingsForm model={model} />
       </AdminSection>
+      <ConfigurationLifecycleManager
+        canPublish={permissionKeys.has('distributor.configuration.publish')}
+        canWrite={permissionKeys.has('distributor.configuration.write')}
+        defaults={defaults}
+        model={configuration}
+      />
       <AdminSection>
         <DistributorTransferHistory model={transferHistory} />
       </AdminSection>

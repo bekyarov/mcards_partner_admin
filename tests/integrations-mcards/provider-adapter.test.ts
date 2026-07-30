@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import {
   MCardsProviderError,
   assertMappingUsesConnection,
@@ -16,6 +17,7 @@ import {
   normalizeProviderDate,
   normalizeProviderUuid,
   registeredProviderOperations,
+  registerProviderOperation,
 } from '../../modules/integrations-mcards';
 
 const fixtureDirectory = fileURLToPath(
@@ -51,6 +53,38 @@ afterEach(() => {
 });
 
 describe('modern mCards adapter contract', () => {
+  it('is idempotent across hot reloads but rejects a conflicting operation key', () => {
+    const key = `test.hmr.${crypto.randomUUID()}`;
+    const operation = {
+      key,
+      family: 'distributors' as const,
+      method: 'GET' as const,
+      pathTemplate: '/api/distributors/v1/hmr_test',
+      capability: 'distributors.read',
+      environments: ['uat'] as const,
+      responseSchema: z.object({ ok: z.boolean() }),
+    };
+
+    expect(() => registerProviderOperation(operation)).not.toThrow();
+    expect(() =>
+      registerProviderOperation({
+        ...operation,
+        responseSchema: z.object({ ok: z.boolean(), refreshed: z.boolean() }),
+      })
+    ).not.toThrow();
+    expect(
+      registeredProviderOperations().filter(
+        (registered) => registered.key === key
+      )
+    ).toHaveLength(1);
+    expect(() =>
+      registerProviderOperation({
+        ...operation,
+        pathTemplate: '/api/distributors/v1/conflicting_path',
+      })
+    ).toThrow('duplicate_provider_operation');
+  });
+
   it('has a separate registered read operation for every supported API family', () => {
     expect(
       [...new Set(registeredProviderOperations().map(({ family }) => family))].sort()

@@ -16,15 +16,23 @@ function source(path: string) {
 }
 
 describe('protected surface matrix', () => {
-  it('requires an active local session on every v1 API route', () => {
+  it('requires a session on management APIs and an explicit resolver on public APIs', () => {
     const routes = filesUnder(resolve(root, 'app/api/v1')).filter((path) =>
       path.endsWith('/route.ts')
     );
     expect(routes.length).toBeGreaterThan(0);
     for (const route of routes) {
+      const routeName = relative(root, route);
+      if (routeName.startsWith('app/api/v1/public/')) {
+        expect(
+          source(route),
+          `${routeName} must resolve an allowlisted published projection`
+        ).toMatch(/resolvePublished[A-Za-z]+/);
+        continue;
+      }
       expect(
         source(route),
-        `${relative(root, route)} must obtain the locally validated session`
+        `${routeName} must obtain the locally validated session`
       ).toMatch(/getSession|requireSession/);
     }
   });

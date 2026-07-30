@@ -1,19 +1,30 @@
-import { notFound } from "next/navigation";
-import { CardholderSignupFlow } from "@/components/cardholder/cardholder-signup-flow";
-import { getCardForDistributor, getCardholdersForDistributor, getDistributorBySlug } from "@/lib/network-builder/service";
+import type { Metadata } from 'next';
+import {
+  PublicSitePage,
+  publicSiteMetadata,
+} from '../public-site-page';
 
-export default async function DistributorSignupPage({ params }: { params: Promise<{ distributor: string }> }) {
-  const { distributor: slug } = await params;
-  const distributor = getDistributorBySlug(slug);
-  if (!distributor) notFound();
-  const card = getCardForDistributor(distributor.id);
-  if (!card) notFound();
+type PageProps = {
+  params: Promise<{ distributor: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { distributor } = await params;
+  return publicSiteMetadata(`/networks/${distributor}/sign-up`);
+}
+
+export default async function DistributorSignupPage({
+  params,
+  searchParams,
+}: PageProps) {
+  const { distributor } = await params;
   return (
-    <CardholderSignupFlow
-      distributor={distributor}
-      card={card}
-      initialCardholders={getCardholdersForDistributor(distributor.id)}
+    <PublicSitePage
+      pathname={`/networks/${distributor}/sign-up`}
+      searchParams={await searchParams}
     />
   );
 }

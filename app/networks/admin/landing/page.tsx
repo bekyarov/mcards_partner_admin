@@ -1,11 +1,13 @@
-import { PartnerGatedModulePage } from '@/components/admin/gated-admin-module';
+import { SiteBuilderConsole } from '@/components/sites/site-builder-console';
+import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 
-export default function PartnerLandingBuilderPage() {
+export default async function PartnerLandingBuilderPage() {
+  const { selectedWorkspace } = await requirePortalWorkspace('partner');
+  if (!selectedWorkspace) return null;
   return (
-    <PartnerGatedModulePage
-      capability="Agency site editing and publication"
-      phase="Norma N02–N03"
-      title="Landing page"
+    <SiteBuilderConsole
+      organizationId={selectedWorkspace.organizationId}
+      siteType="agency"
     />
   );
 }

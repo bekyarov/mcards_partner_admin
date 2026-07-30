@@ -9,15 +9,23 @@ import type { PaymentV2Port } from '../../application/ports/payment-v2';
 import type {
   ProviderReadInput,
   ProviderReadPort,
+  ProviderWriteInput,
+  ProviderWritePort,
 } from '../../application/ports/provider-read-port';
 import type { WebhooksV2Port } from '../../application/ports/webhooks-v2';
 import type {
   MCardsApiFamily,
   ProviderOperation,
 } from '../../domain/provider-adapter';
-import { executeProviderRead } from './provider-client';
+import {
+  executeProviderRead,
+  executeProviderWrite,
+} from './provider-client';
+import type { ProviderWriteOperation } from '../../domain/provider-adapter';
 
-function createPort<F extends MCardsApiFamily>(family: F): ProviderReadPort & {
+function createPort<F extends MCardsApiFamily>(
+  family: F
+): ProviderReadPort & ProviderWritePort & {
   readonly family: F;
 } {
   return {
@@ -32,6 +40,21 @@ function createPort<F extends MCardsApiFamily>(family: F): ProviderReadPort & {
         operation,
         pathParameters: input.pathParameters,
         query: input.query,
+      });
+    },
+    async write<TRequest, TResponse>(
+      operation: ProviderWriteOperation<TRequest, TResponse>,
+      input: ProviderWriteInput<TRequest>
+    ) {
+      if (operation.family !== family) throw new Error('adapter_family_mismatch');
+      return executeProviderWrite({
+        context: {
+          connection: input.connection,
+          correlationId: input.correlationId,
+        },
+        operation,
+        pathParameters: input.pathParameters,
+        request: input.request,
       });
     },
   };

@@ -12,6 +12,9 @@ import { syncSystemAuthorizationCatalog } from '../../db/seeds/authorization-cat
 import {
   createAgencyMarketerMapping,
   loadAgencyDistributionDiagnostics,
+  listPartnerMarketerAssignmentIntents,
+  requestMarketerAssignmentIntent,
+  reviewGatedProviderIntent,
 } from '../../modules/integrations-mcards';
 import { RequestAccessDeniedError } from '../../modules/identity-access';
 import { createMigratedTestDatabase } from '../helpers/pglite-database';
@@ -28,6 +31,8 @@ const id = {
   distributorExternal: '17500000-0000-4000-8000-000000000002',
   program: '17500000-0000-4000-8000-000000000003',
   feature: '17500000-0000-4000-8000-000000000004',
+  syndication: '17500000-0000-4000-8000-000000000005',
+  assignment: '17500000-0000-4000-8000-000000000006',
 };
 
 let client: Awaited<ReturnType<typeof createMigratedTestDatabase>>['client'];
@@ -164,6 +169,64 @@ function providerFetch() {
         pagination,
       });
     }
+    if (path.endsWith(`/features/${id.feature}`)) {
+      return Response.json({
+        feature_uuid: id.feature,
+        display_title: 'Mapped Feature',
+        status: 'active',
+      });
+    }
+    if (path.endsWith(`/features/${id.feature}/syndications`)) {
+      return Response.json({
+        syndications: [
+          {
+            syndication_uuid: id.syndication,
+            feature_uuid: id.feature,
+            business_uuid: id.marketer,
+            business_name: 'Mapped Marketer',
+            assignment_mode: 'unconfirmed_selected_distributors',
+            status: 'active',
+          },
+        ],
+        pagination,
+      });
+    }
+    if (path.endsWith(`/assignments/${id.assignment}/cards`)) {
+      return Response.json({
+        cards: [
+          {
+            distributor_card_uuid: id.program,
+            distributor_card_name: 'Mapped Program',
+            status: 'active',
+          },
+        ],
+      });
+    }
+    if (path.endsWith(`/assignments/${id.assignment}/summary`)) {
+      return Response.json({
+        assignment_uuid: id.assignment,
+        distributor_uuid: id.distributorExternal,
+        distributor_name: 'Mapped Distributor',
+        card_assignment_mode: 'unconfirmed_selected_cards',
+        total_cards: 1,
+        bundled_cards: 1,
+      });
+    }
+    if (path.endsWith('/assignments')) {
+      return Response.json({
+        assignments: [
+          {
+            assignment_uuid: id.assignment,
+            syndication_uuid: id.syndication,
+            distributor_uuid: id.distributorExternal,
+            distributor_name: 'Mapped Distributor',
+            card_assignment_mode: 'unconfirmed_selected_cards',
+            status: 'active',
+          },
+        ],
+        pagination,
+      });
+    }
     if (path.endsWith('/features')) {
       return Response.json({
         features: [
@@ -233,5 +296,70 @@ describe('L05 locally governed distribution diagnostics', () => {
       })
     ).rejects.toBeInstanceOf(RequestAccessDeniedError);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('records a fully validated assignment request without a write dispatcher', async () => {
+    process.env.MCARDS_DISTRIBUTION_TEST_TOKEN = 'Bearer test-only';
+    const fetchMock = providerFetch();
+    vi.stubGlobal('fetch', fetchMock);
+    const intent = await requestMarketerAssignmentIntent(database, {
+      userId: id.partnerOwner,
+      partnerOrganizationId: id.partner,
+      distributorOrganizationId: id.distributor,
+      connectionId: id.connection,
+      document: {
+        featureId: id.feature,
+        syndicationId: id.syndication,
+        marketerId: id.marketer,
+        operation: {
+          action: 'update',
+          assignmentId: id.assignment,
+          cardAssignmentMode: 'unconfirmed_selected_cards',
+        },
+        selectedCardIds: [id.program],
+      },
+      requestNote:
+        'Request reviewed against the mapped Marketer, Distributor, and card.',
+      requestId: 'mensa-marketer-intent',
+    });
+    expect(intent).toMatchObject({
+      intentKind: 'marketer_assignment',
+      status: 'requested',
+      gateCode: 'D04_D05_D11',
+      providerDispatchAvailable: false,
+    });
+    expect(
+      fetchMock.mock.calls.every(
+        ([request]) =>
+          (request instanceof Request ? request.method : 'GET') === 'GET'
+      )
+    ).toBe(true);
+
+    const listed = await listPartnerMarketerAssignmentIntents(database, {
+      userId: id.partnerOwner,
+      partnerOrganizationId: id.partner,
+      requestId: 'mensa-marketer-intent-list',
+    });
+    expect(listed).toMatchObject({
+      executionPolicy: {
+        agencyRole: 'request_or_moderate',
+        providerExecutor: 'platform_only',
+        providerDispatchAvailable: false,
+      },
+      intents: [{ intentId: intent.intentId }],
+    });
+    const reviewed = await reviewGatedProviderIntent(database, {
+      userId: id.platformAdmin,
+      intentId: intent.intentId,
+      decision: 'approved',
+      reviewNote:
+        'Approved as local desired state while provider execution remains gated.',
+      requestId: 'mensa-marketer-intent-review',
+    });
+    expect(reviewed).toMatchObject({
+      status: 'approved',
+      gateCode: 'D04_D05_D11',
+      providerDispatchAvailable: false,
+    });
   });
 });

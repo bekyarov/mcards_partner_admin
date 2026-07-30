@@ -16,6 +16,12 @@ import {
   createTransactionSyncHandler,
   expireOperationalExports,
 } from '@/modules/operational-data';
+import {
+  createSiteCacheInvalidationHandler,
+  createSiteDomainReconciliationHandler,
+  createSiteModerationNotificationHandler,
+  createVercelSiteDomainProvider,
+} from '@/modules/sites';
 
 export async function POST(request: Request) {
   let configuredSecret: string;
@@ -65,6 +71,20 @@ export async function POST(request: Request) {
         [
           'analytics.operational_export.generate',
           createOperationalExportHandler(db),
+        ],
+        [
+          'sites.publication.invalidate',
+          createSiteCacheInvalidationHandler(),
+        ],
+        [
+          'sites.domain.reconcile',
+          createSiteDomainReconciliationHandler(db, () =>
+            createVercelSiteDomainProvider()
+          ),
+        ],
+        [
+          'sites.moderation.notification',
+          createSiteModerationNotificationHandler(),
         ],
       ]),
       limit: 20,

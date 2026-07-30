@@ -1,0 +1,914 @@
+import type { CSSProperties, ReactNode } from 'react';
+import type {
+  CompiledBindingReference,
+  CompiledPage,
+  PublishedSiteBundle,
+} from '@/modules/sites';
+
+type JsonRecord = Record<string, unknown>;
+
+function record(value: unknown): JsonRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as JsonRecord)
+    : {};
+}
+
+function items(value: unknown) {
+  return Array.isArray(value) ? value : [];
+}
+
+function string(value: unknown, fallback = '') {
+  return typeof value === 'string' ? value : fallback;
+}
+
+function contentValue(value: unknown) {
+  const container = record(value);
+  return container.mode === 'local' ? container.value : undefined;
+}
+
+function richText(value: unknown): ReactNode {
+  const blocks = items(record(value).blocks);
+  return blocks.map((candidate, blockIndex) => {
+    const block = record(candidate);
+    const inline = (values: unknown) =>
+      items(values).map((entry, inlineIndex) => {
+        const node = record(entry);
+        if (node.type === 'line_break') return <br key={inlineIndex} />;
+        const copy = string(node.text);
+        const marked = items(node.marks).reduce<ReactNode>(
+          (child, mark) =>
+            mark === 'strong' ? (
+              <strong>{child}</strong>
+            ) : mark === 'emphasis' ? (
+              <em>{child}</em>
+            ) : mark === 'code' ? (
+              <code>{child}</code>
+            ) : (
+              child
+            ),
+          copy
+        );
+        return node.type === 'link' && typeof node.href === 'string' ? (
+          <a key={inlineIndex} href={node.href} rel="noreferrer">
+            {marked}
+          </a>
+        ) : (
+          <span key={inlineIndex}>{marked}</span>
+        );
+      });
+    if (block.type === 'heading') {
+      return (
+        <h3 key={blockIndex} className="text-2xl font-semibold">
+          {inline(block.children)}
+        </h3>
+      );
+    }
+    if (block.type === 'bullet_list' || block.type === 'ordered_list') {
+      const List = block.type === 'ordered_list' ? 'ol' : 'ul';
+      return (
+        <List key={blockIndex} className="ml-5 list-disc space-y-2">
+          {items(block.items).map((entry, index) => (
+            <li key={index}>{inline(entry)}</li>
+          ))}
+        </List>
+      );
+    }
+    if (block.type === 'blockquote') {
+      return (
+        <blockquote
+          key={blockIndex}
+          className="border-l-4 border-[var(--site-primary)] pl-5 text-xl"
+        >
+          {inline(block.children)}
+        </blockquote>
+      );
+    }
+    return (
+      <p key={blockIndex} className="leading-7">
+        {inline(block.children)}
+      </p>
+    );
+  });
+}
+
+function richTextPlain(value: unknown) {
+  return items(record(value).blocks)
+    .flatMap((block) => {
+      const candidate = record(block);
+      const groups =
+        candidate.type === 'bullet_list' ||
+        candidate.type === 'ordered_list'
+          ? items(candidate.items)
+          : [candidate.children];
+      return groups.map((group) =>
+        items(group)
+          .map((inline) => string(record(inline).text))
+          .join('')
+      );
+    })
+    .filter(Boolean)
+    .join(' ');
+}
+
+function faqStructuredData(page: CompiledPage) {
+  const entries = page.sections
+    .filter(({ enabled, type }) => enabled && type === 'faq')
+    .flatMap((section) => {
+      const content = record(section.content);
+      return items(contentValue(content.items)).flatMap((item) => {
+        const faq = record(item);
+        const question = string(faq.question);
+        const answer = richTextPlain(faq.answer);
+        return question && answer
+          ? [
+              {
+                '@type': 'Question',
+                name: question,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: answer,
+                },
+              },
+            ]
+          : [];
+      });
+    });
+  return entries.length
+    ? JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: entries,
+      }).replaceAll('<', '\\u003c')
+    : null;
+}
+
+function asset(
+  value: unknown,
+  assetBasePath: string,
+  assetUrlSuffix: string
+) {
+  const assetId = string(record(value).assetId);
+  return assetId
+    ? `${assetBasePath}/${assetId}${assetUrlSuffix}`
+    : null;
+}
+
+function SiteImage({
+  reference,
+  className,
+  assetBasePath,
+  assetUrlSuffix,
+}: {
+  reference: unknown;
+  className?: string;
+  assetBasePath: string;
+  assetUrlSuffix: string;
+}) {
+  const source = asset(reference, assetBasePath, assetUrlSuffix);
+  if (!source) return null;
+  const image = record(reference);
+  return (
+    // The asset endpoint owns dimensions, immutable caching, and content type.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={source}
+      alt={image.decorative ? '' : string(image.alt)}
+      className={className}
+    />
+  );
+}
+
+function destinationHref(
+  destination: unknown,
+  bundle: PublishedSiteBundle,
+  basePath: string
+) {
+  const target = record(destination);
+  if (target.type === 'external') return string(target.url, '#');
+  if (target.type === 'page') {
+    const page = Object.values(bundle.pagesByPath).find(
+      ({ id }) => id === target.pageId
+    );
+    return page
+      ? `${basePath}${page.canonicalPath === '/' ? '' : page.canonicalPath}`
+      : '#';
+  }
+  if (target.type === 'action') {
+    const pageType =
+      target.action === 'signup'
+        ? 'signup'
+        : target.action === 'contact'
+          ? 'contact'
+          : null;
+    const page = pageType
+      ? Object.values(bundle.pagesByPath).find(
+          (candidate) => candidate.pageType === pageType
+        )
+      : null;
+    return page
+      ? `${basePath}${page.canonicalPath === '/' ? '' : page.canonicalPath}`
+      : target.action === 'login'
+        ? '/'
+        : '#';
+  }
+  return '#';
+}
+
+function Cta({
+  value,
+  bundle,
+  basePath,
+}: {
+  value: unknown;
+  bundle: PublishedSiteBundle;
+  basePath: string;
+}) {
+  const cta = record(value);
+  if (!string(cta.label)) return null;
+  return (
+    <a
+      href={destinationHref(cta.destination, bundle, basePath)}
+      className={
+        cta.style === 'secondary'
+          ? 'inline-flex min-h-11 items-center rounded-[var(--site-button-radius)] border border-current px-6 py-3 font-semibold'
+          : 'inline-flex min-h-11 items-center rounded-[var(--site-button-radius)] bg-[var(--site-primary)] px-6 py-3 font-semibold text-white shadow-sm'
+      }
+    >
+      {string(cta.label)}
+    </a>
+  );
+}
+
+function Cards({
+  values,
+  render,
+}: {
+  values: unknown;
+  render: (item: JsonRecord, index: number) => ReactNode;
+}) {
+  return (
+    <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      {items(values).map((item, index) => (
+        <article
+          key={string(record(item).id, String(index))}
+          className="rounded-[var(--site-radius)] border-[length:var(--site-card-border-width)] border-[var(--site-border)] bg-[var(--site-surface)] p-6 shadow-[var(--site-card-shadow)]"
+        >
+          {render(record(item), index)}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function formHandoff(
+  binding: CompiledBindingReference | undefined
+) {
+  const snapshot = record(binding?.snapshotValue);
+  const handoffUrl = string(snapshot.handoffUrl);
+  return /^https:\/\//.test(handoffUrl) ? handoffUrl : null;
+}
+
+function Section({
+  section,
+  bundle,
+  basePath,
+  assetBasePath,
+  assetUrlSuffix,
+}: {
+  section: CompiledPage['sections'][number];
+  bundle: PublishedSiteBundle;
+  basePath: string;
+  assetBasePath: string;
+  assetUrlSuffix: string;
+}) {
+  if (!section.enabled) return null;
+  const content = record(section.content);
+  const sectionBindings = bundle.bindingManifest.filter(
+    (binding) => binding.sectionId === section.id
+  );
+  const bindingFor = (type: string) =>
+    sectionBindings.find(({ binding }) => binding.type === type);
+  const snapshotFor = (type: string) =>
+    record(bindingFor(type)?.snapshotValue);
+  const boundItemsFor = (type: string) =>
+    items(snapshotFor(type).items);
+  const heading = string(content.heading);
+  const description = string(content.description);
+  const standardHeading = heading ? (
+    <div className="mb-8 max-w-3xl">
+      <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
+        {heading}
+      </h2>
+      {description ? (
+        <p className="mt-4 text-lg text-[var(--site-muted)]">
+          {description}
+        </p>
+      ) : null}
+    </div>
+  ) : null;
+  let body: ReactNode;
+
+  switch (section.type) {
+    case 'hero': {
+      const media = record(content.media);
+      body = (
+        <div className="grid items-center gap-10 lg:grid-cols-2">
+          <div>
+            {string(content.eyebrow) ? (
+              <p className="mb-4 font-semibold uppercase tracking-widest text-[var(--site-primary)]">
+                {string(content.eyebrow)}
+              </p>
+            ) : null}
+            <h1 className="text-4xl font-bold tracking-tight md:text-6xl">
+              {heading}
+            </h1>
+            <p className="mt-6 max-w-2xl text-xl leading-8 text-[var(--site-muted)]">
+              {description}
+            </p>
+            <div className="mt-8 flex flex-wrap gap-4">
+              <Cta value={content.primaryCta} bundle={bundle} basePath={basePath} />
+              <Cta value={content.secondaryCta} bundle={bundle} basePath={basePath} />
+            </div>
+          </div>
+          <SiteImage
+            reference={record(media.asset)}
+            className="aspect-[4/3] w-full rounded-[var(--site-radius)] object-cover"
+            assetBasePath={assetBasePath}
+            assetUrlSuffix={assetUrlSuffix}
+          />
+        </div>
+      );
+      break;
+    }
+    case 'program_introduction':
+      body = (
+        <>
+          {standardHeading}
+          <div className="max-w-3xl space-y-5 text-lg">
+            {richText(contentValue(content.body))}
+          </div>
+        </>
+      );
+      break;
+    case 'card_showcase':
+    case 'app_showcase': {
+      const card =
+        section.type === 'card_showcase'
+          ? snapshotFor('card_product')
+          : {};
+      body = (
+        <>
+          {standardHeading}
+          {string(card.name) ? (
+            <div className="mb-6 rounded-[var(--site-radius)] bg-[var(--site-surface)] p-6">
+              <h3 className="text-2xl font-semibold">{string(card.name)}</h3>
+              <p className="mt-2 text-[var(--site-muted)]">
+                {string(card.description)}
+              </p>
+            </div>
+          ) : null}
+          <Cards
+            values={content.features ?? content.featureLabels}
+            render={(item) => (
+              <>
+                <h3 className="font-semibold">
+                  {string(item.title ?? item.label)}
+                </h3>
+                <p className="mt-2 text-[var(--site-muted)]">
+                  {string(item.description)}
+                </p>
+              </>
+            )}
+          />
+        </>
+      );
+      break;
+    }
+    case 'benefits_grid': {
+      const boundItems = boundItemsFor('published_benefits');
+      body = (
+        <>
+          {standardHeading}
+          <Cards
+            values={
+              boundItems.length
+                ? boundItems
+                : contentValue(content.items)
+            }
+            render={(item) => (
+              <>
+                <SiteImage
+                  reference={item.image ?? item.icon}
+                  className="mb-4 h-14 w-14 rounded-xl object-cover"
+                  assetBasePath={assetBasePath}
+                  assetUrlSuffix={assetUrlSuffix}
+                />
+                <h3 className="text-xl font-semibold">{string(item.title)}</h3>
+                <p className="mt-2 text-[var(--site-muted)]">
+                  {string(item.description)}
+                </p>
+              </>
+            )}
+          />
+        </>
+      );
+      break;
+    }
+    case 'how_it_works':
+      body = (
+        <>
+          {standardHeading}
+          <Cards
+            values={content.steps}
+            render={(item, index) => (
+              <>
+                <span className="text-sm font-bold text-[var(--site-primary)]">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <h3 className="mt-3 text-xl font-semibold">{string(item.title)}</h3>
+                <p className="mt-2 text-[var(--site-muted)]">
+                  {string(item.description)}
+                </p>
+              </>
+            )}
+          />
+        </>
+      );
+      break;
+    case 'eligibility':
+      body = (
+        <>
+          {standardHeading}
+          <div className="grid gap-8 md:grid-cols-2">
+            {[
+              ['Requirements', content.requirements],
+              ['Important exceptions', content.exclusions],
+            ].map(([label, values]) => (
+              <div key={String(label)} className="rounded-[var(--site-radius)] bg-[var(--site-surface)] p-6">
+                <h3 className="font-semibold">{String(label)}</h3>
+                <ul className="mt-4 space-y-3">
+                  {items(values).map((item, index) => (
+                    <li key={index}>✓ {string(record(item).text)}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </>
+      );
+      break;
+    case 'rewards_perks': {
+      const boundItems = boundItemsFor('published_benefits');
+      const values = boundItems.length
+        ? boundItems
+        : items(content.manualFallback);
+      const binding = bindingFor('published_benefits');
+      if (
+        binding &&
+        values.length === 0 &&
+        binding.degradedBehavior === 'hide_section'
+      ) {
+        return null;
+      }
+      body = (
+        <>
+          {standardHeading}
+          <Cards
+            values={values}
+            render={(item) => (
+              <>
+                <h3 className="text-xl font-semibold">{string(item.title)}</h3>
+                <p className="mt-2 text-[var(--site-muted)]">{string(item.description)}</p>
+              </>
+            )}
+          />
+          {!values.length && string(content.unavailableMessage) ? (
+            <p>{string(content.unavailableMessage)}</p>
+          ) : null}
+        </>
+      );
+      break;
+    }
+    case 'community_impact':
+      body = (
+        <>
+          {standardHeading}
+          <div className="max-w-3xl space-y-5">{richText(content.narrative)}</div>
+        </>
+      );
+      break;
+    case 'statistics_proof':
+      body = (
+        <>
+          {standardHeading}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {items(content.items).map((value, index) => {
+              const item = record(value);
+              return (
+                <div key={index} className="rounded-[var(--site-radius)] bg-[var(--site-surface)] p-6">
+                  <p className="text-4xl font-bold text-[var(--site-primary)]">{string(item.value)}</p>
+                  <p className="mt-2">{string(item.label)}</p>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      );
+      break;
+    case 'testimonials':
+      body = (
+        <>
+          {standardHeading}
+          <Cards
+            values={contentValue(content.items)}
+            render={(item) => (
+              <>
+                <blockquote className="text-lg">“{string(item.quote)}”</blockquote>
+                <p className="mt-5 font-semibold">{string(item.author)}</p>
+                <p className="text-sm text-[var(--site-muted)]">
+                  {[string(item.role), string(item.organization)]
+                    .filter(Boolean)
+                    .join(', ')}
+                </p>
+              </>
+            )}
+          />
+        </>
+      );
+      break;
+    case 'logo_strip':
+      body = (
+        <>
+          {standardHeading}
+          <div className="flex flex-wrap items-center gap-8">
+            {items(content.logos).map((value, index) => {
+              const logo = record(value);
+              return (
+                <SiteImage
+                  key={index}
+                  reference={logo.asset}
+                  className="h-12 w-auto object-contain"
+                  assetBasePath={assetBasePath}
+                  assetUrlSuffix={assetUrlSuffix}
+                />
+              );
+            })}
+          </div>
+        </>
+      );
+      break;
+    case 'faq':
+      body = (
+        <>
+          {standardHeading}
+          <div className="mx-auto max-w-3xl divide-y divide-[var(--site-border)]">
+            {items(contentValue(content.items)).map((value, index) => {
+              const item = record(value);
+              return (
+                <details key={index} className="py-5">
+                  <summary className="cursor-pointer text-lg font-semibold">
+                    {string(item.question)}
+                  </summary>
+                  <div className="mt-4 space-y-4 text-[var(--site-muted)]">
+                    {richText(item.answer)}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </>
+      );
+      break;
+    case 'signup_form':
+    case 'lead_contact_form': {
+      const handoff = formHandoff(
+        sectionBindings.find(({ binding }) =>
+          section.type === 'signup_form'
+            ? binding.type === 'signup_flow'
+            : binding.type === 'contact_flow'
+        )
+      );
+      body = (
+        <div className="mx-auto max-w-2xl rounded-[var(--site-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-8">
+          {standardHeading}
+          {handoff ? (
+            <a
+              className="inline-flex min-h-11 items-center rounded-[var(--site-button-radius)] bg-[var(--site-primary)] px-6 py-3 font-semibold text-white"
+              href={handoff}
+            >
+              {string(content.submitLabel, 'Continue securely')}
+            </a>
+          ) : (
+            <p role="status">This secure flow is temporarily unavailable.</p>
+          )}
+        </div>
+      );
+      break;
+    }
+    case 'cta_banner':
+      body = (
+        <div className="rounded-[var(--site-radius)] bg-[var(--site-secondary)] p-8 text-white md:p-12">
+          <h2 className="text-3xl font-bold">{heading}</h2>
+          {string(content.body) ? <p className="mt-4 text-lg">{string(content.body)}</p> : null}
+          <div className="mt-7 flex flex-wrap gap-4">
+            <Cta value={content.primaryCta} bundle={bundle} basePath={basePath} />
+            <Cta value={content.secondaryCta} bundle={bundle} basePath={basePath} />
+          </div>
+        </div>
+      );
+      break;
+    case 'rich_content':
+      body = (
+        <article className="mx-auto max-w-3xl space-y-5 text-lg">
+          {richText(contentValue(content.content))}
+        </article>
+      );
+      break;
+    case 'media_text': {
+      const media = record(content.media);
+      body = (
+        <div className="grid items-center gap-10 lg:grid-cols-2">
+          <SiteImage
+            reference={media.asset}
+            className="aspect-[4/3] w-full rounded-[var(--site-radius)] object-cover"
+            assetBasePath={assetBasePath}
+            assetUrlSuffix={assetUrlSuffix}
+          />
+          <div>
+            {standardHeading}
+            <div className="space-y-5">{richText(content.body)}</div>
+          </div>
+        </div>
+      );
+      break;
+    }
+    case 'contact_information': {
+      const profile = record(contentValue(content.profile));
+      body = (
+        <>
+          {standardHeading}
+          <address className="not-italic">
+            {string(profile.email) ? <p><a href={`mailto:${string(profile.email)}`}>{string(profile.email)}</a></p> : null}
+            {string(profile.phone) ? <p><a href={`tel:${string(profile.phone)}`}>{string(profile.phone)}</a></p> : null}
+            {string(profile.address) ? <p>{string(profile.address)}</p> : null}
+            {string(profile.hours) ? <p>{string(profile.hours)}</p> : null}
+          </address>
+        </>
+      );
+      break;
+    }
+    case 'legal_disclosure': {
+      const legal = record(contentValue(content.document));
+      body = (
+        <article className="mx-auto max-w-3xl">
+          <h2 className="text-3xl font-bold">{string(legal.title)}</h2>
+          <p className="mt-2 text-sm text-[var(--site-muted)]">
+            Effective {string(legal.effectiveDate)} · Version {string(legal.documentVersion)}
+          </p>
+          <div className="mt-7 space-y-5">{richText(legal.body)}</div>
+        </article>
+      );
+      break;
+    }
+  }
+
+  const spacingClass =
+    section.appearance.spacing === 'none'
+      ? 'py-0'
+      : section.appearance.spacing === 'compact'
+        ? 'py-8'
+        : section.appearance.spacing === 'spacious'
+          ? 'py-20 md:py-28'
+          : bundle.theme.spacing.density === 'compact'
+            ? 'py-8 md:py-12'
+            : bundle.theme.spacing.density === 'spacious'
+              ? 'py-16 md:py-24'
+              : section.type === 'hero'
+                ? 'py-16 md:py-24'
+                : 'py-12 md:py-20';
+  const widthClass =
+    section.appearance.width === 'full'
+      ? 'max-w-none'
+      : section.appearance.width === 'wide'
+        ? 'max-w-[90rem]'
+        : 'max-w-7xl';
+  const toneClass =
+    section.appearance.tone === 'subtle'
+      ? 'bg-[var(--site-surface)]'
+      : section.appearance.tone === 'brand'
+        ? 'bg-[var(--site-primary)] text-white'
+        : section.appearance.tone === 'contrast'
+          ? 'bg-[var(--site-text)] text-[var(--site-background)]'
+          : '';
+  const backgroundSource = asset(
+    section.appearance.backgroundAsset,
+    assetBasePath,
+    assetUrlSuffix
+  );
+  return (
+    <section
+      id={section.appearance.anchorId}
+      data-section-type={section.type}
+      data-section-variant={section.variant}
+      style={
+        backgroundSource
+          ? {
+              backgroundImage: `linear-gradient(rgb(0 0 0 / 45%), rgb(0 0 0 / 45%)), url("${backgroundSource}")`,
+              backgroundPosition: 'center',
+              backgroundSize: 'cover',
+            }
+          : undefined
+      }
+      className={[
+        'mx-auto px-5 md:px-8',
+        spacingClass,
+        widthClass,
+        toneClass,
+        section.appearance.alignment === 'center' ? 'text-center' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {body}
+    </section>
+  );
+}
+
+export function PublicSite({
+  bundle,
+  page,
+  basePath,
+  assetBasePath = '/api/v1/public/site-assets',
+  assetUrlSuffix = '',
+}: {
+  bundle: PublishedSiteBundle;
+  page: CompiledPage;
+  basePath: string;
+  assetBasePath?: string;
+  assetUrlSuffix?: string;
+}) {
+  const colors = bundle.theme.colors;
+  const fontFamily = (font: string) =>
+    font === 'merriweather'
+      ? 'Merriweather, Georgia, serif'
+      : font === 'source_sans_3'
+        ? '"Source Sans 3", Arial, sans-serif'
+        : font === 'geist'
+          ? 'Geist, Arial, sans-serif'
+          : 'Inter, Arial, sans-serif';
+  const style = {
+    '--site-primary': colors.primary,
+    '--site-secondary': colors.secondary,
+    '--site-accent': colors.accent,
+    '--site-background': colors.background,
+    '--site-surface': colors.surface,
+    '--site-text': colors.text,
+    '--site-muted': colors.mutedText,
+    '--site-border': colors.border,
+    '--site-radius':
+      bundle.theme.shape.radius === 'large'
+        ? '1.5rem'
+        : bundle.theme.shape.radius === 'medium'
+          ? '1rem'
+          : bundle.theme.shape.radius === 'small'
+            ? '0.5rem'
+            : '0',
+    '--site-button-radius':
+      bundle.theme.shape.buttonStyle === 'pill'
+        ? '999px'
+        : bundle.theme.shape.buttonStyle === 'rounded'
+          ? '0.75rem'
+          : '0',
+    '--site-card-border-width':
+      bundle.theme.shape.cardStyle === 'flat' ? '0px' : '1px',
+    '--site-card-shadow':
+      bundle.theme.shape.cardStyle === 'elevated'
+        ? '0 12px 30px rgb(0 0 0 / 12%)'
+        : '0 0 #0000',
+    '--site-heading-font': fontFamily(
+      bundle.theme.typography.headingFont
+    ),
+    '--site-body-font': fontFamily(
+      bundle.theme.typography.bodyFont
+    ),
+    fontFamily: 'var(--site-body-font)',
+    fontSize:
+      bundle.theme.typography.scale === 'compact'
+        ? '15px'
+        : bundle.theme.typography.scale === 'expressive'
+          ? '17px'
+          : '16px',
+  } as CSSProperties;
+  const pagesById = new Map(
+    Object.values(bundle.pagesByPath).map((candidate) => [
+      candidate.id,
+      candidate,
+    ])
+  );
+  const faqJson = faqStructuredData(page);
+  return (
+    <div
+      style={style}
+      className="compiled-site min-h-screen bg-[var(--site-background)] text-[var(--site-text)]"
+    >
+      <style>{`.compiled-site h1,.compiled-site h2,.compiled-site h3,.compiled-site h4{font-family:var(--site-heading-font)}`}</style>
+      <header className="sticky top-0 z-40 border-b border-[var(--site-border)] bg-[color:var(--site-background)]/95 backdrop-blur">
+        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-6 px-5 md:px-8">
+          <a href={basePath} className="font-bold tracking-tight">
+            {bundle.theme.logos.primary ? (
+              <SiteImage
+                reference={bundle.theme.logos.primary}
+                className="max-h-10 w-auto object-contain"
+                assetBasePath={assetBasePath}
+                assetUrlSuffix={assetUrlSuffix}
+              />
+            ) : (
+              bundle.metadataManifest.titleTemplate?.replace('%s', '') ||
+              'mCards'
+            )}
+          </a>
+          <nav aria-label="Primary navigation" className="flex flex-wrap items-center justify-end gap-5 text-sm font-medium">
+            {bundle.navigation.map((item) => {
+              const target =
+                item.destination.type === 'page'
+                  ? pagesById.get(item.destination.pageId)
+                  : null;
+              if (item.destination.type === 'page' && !target) return null;
+              return (
+                <a
+                  key={item.id}
+                  href={destinationHref(item.destination, bundle, basePath)}
+                  aria-current={target?.id === page.id ? 'page' : undefined}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+      <main>
+        {faqJson ? (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: faqJson }}
+          />
+        ) : null}
+        {!page.sections.some(
+          ({ enabled, type }) => enabled && type === 'hero'
+        ) ? (
+          <h1 className="sr-only">{page.name}</h1>
+        ) : null}
+        {page.sections.map((section) => (
+          <Section
+            key={section.id}
+            section={section}
+            bundle={bundle}
+            basePath={basePath}
+            assetBasePath={assetBasePath}
+            assetUrlSuffix={assetUrlSuffix}
+          />
+        ))}
+      </main>
+      <footer className="border-t border-[var(--site-border)]">
+        <div className="mx-auto grid max-w-7xl gap-6 px-5 py-10 text-sm md:grid-cols-2 md:px-8">
+          <div>
+            <p>{bundle.footer.copyrightText}</p>
+            <p className="mt-2 text-[var(--site-muted)]">
+              {bundle.footer.attribution}
+            </p>
+          </div>
+          <nav aria-label="Legal navigation" className="flex flex-wrap gap-5 md:justify-end">
+            {bundle.footer.legalPageIds.map((pageId) => {
+              const legalPage = pagesById.get(pageId);
+              return legalPage ? (
+                <a key={pageId} href={`${basePath}${legalPage.canonicalPath}`}>
+                  {legalPage.name}
+                </a>
+              ) : null;
+            })}
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export function PublicSiteNotFound({
+  basePath,
+}: {
+  basePath: string;
+}) {
+  return (
+    <div className="grid min-h-screen place-items-center bg-slate-50 px-6 text-center text-slate-950">
+      <div>
+        <p className="text-sm font-semibold uppercase tracking-widest text-slate-500">404</p>
+        <h1 className="mt-3 text-4xl font-bold">Page not found</h1>
+        <p className="mt-4 text-slate-600">The page may have moved or is no longer available.</p>
+        <a className="mt-7 inline-flex rounded-full bg-slate-950 px-6 py-3 font-semibold text-white" href={basePath}>
+          Return home
+        </a>
+      </div>
+    </div>
+  );
+}

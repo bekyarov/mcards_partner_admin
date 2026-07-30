@@ -190,6 +190,69 @@
       "when": 1784813085417,
       "tag": "0026_flashy_arachne",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1785272240484,
+      "tag": "0027_mensa-configuration-foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1785273487161,
+      "tag": "0028_mensa-provider-command-control",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1785308549929,
+      "tag": "0029_mensa-feature-bundle-control",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1785311150643,
+      "tag": "0030_mensa-admin-feature-control",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1785328667976,
+      "tag": "0031_mensa-marketer-assignment-intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1785329611690,
+      "tag": "0032_mensa-cardholder-and-restriction-controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1785330005297,
+      "tag": "0033_mensa-webhooks-roundups-and-closure",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1785333519274,
+      "tag": "0034_norma-sites-foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1785334779628,
+      "tag": "0035_norma-preview-snapshots",
+      "breakpoints": true
     }
   ]
 }
