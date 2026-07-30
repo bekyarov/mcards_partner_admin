@@ -1,11 +1,20 @@
 import { AdminFrame } from '@/components/admin/admin-frame';
 import { CreateDistributorForm } from '@/components/admin/create-distributor-form';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
+import { db } from '@/lib/db';
 import { partnerAdminNav } from '@/lib/network-builder/admin-navigation';
+import { listAvailableVerticals } from '@/modules/organizations';
 
 export default async function NewDistributorPage() {
-  const { selectedWorkspace } = await requirePortalWorkspace('partner');
+  const { session, selectedWorkspace } =
+    await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
+  const verticals = await listAvailableVerticals(db, {
+    userId: session.user.id,
+    selectedOrganizationId: selectedWorkspace.organizationId,
+    selectedOrganizationType: 'partner',
+    requestId: crypto.randomUUID(),
+  });
   const canProvision = selectedWorkspace.permissionKeys.includes(
     'partner.distributors.provision'
   );
@@ -20,6 +29,7 @@ export default async function NewDistributorPage() {
       {canProvision ? (
         <CreateDistributorForm
           partnerOrganizationId={selectedWorkspace.organizationId}
+          verticals={verticals}
         />
       ) : (
         <div

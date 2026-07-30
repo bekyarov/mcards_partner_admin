@@ -18,18 +18,18 @@ export function partnerAdminNav(): AdminNavItem[] {
 
 export function distributorAdminNav(slug: string): AdminNavItem[] {
   return [
-    { label: "Overview", href: routes.distributorAdmin(slug), icon: "dashboard", section: "Operations", requiredPermission: "distributor.organization.read" },
-    { label: "Cardholders", href: routes.distributorCardholders(slug), icon: "team", section: "Operations", requiredPermission: "distributor.cardholders.read" },
-    { label: "Promote", href: routes.distributorPromote(slug), icon: "promote", section: "Operations", requiredPermission: "distributor.campaigns.read", prototypeOnly: true },
-    { label: "Campaigns", href: routes.distributorCampaigns(slug), icon: "campaigns", section: "Operations", requiredPermission: "distributor.campaigns.read" },
-    { label: "Benefits", href: routes.distributorPerks(slug), icon: "perks", section: "Operations", requiredPermission: "distributor.configuration.read" },
-    { label: "Activity", href: routes.distributorTransactions(slug), icon: "transactions", section: "Operations", requiredPermission: "distributor.transactions.read" },
-    { label: "Analytics", href: routes.distributorAnalytics(slug), icon: "analytics", section: "Operations", requiredPermission: "distributor.analytics.read" },
-    { label: "Site Builder", href: routes.distributorLandingEditor(slug), icon: "landing", section: "Tools", requiredPermission: "distributor.sites.read" },
-    { label: "Card", href: routes.distributorCard(slug), icon: "card", section: "Tools", requiredPermission: "distributor.configuration.read" },
-    { label: "App Marketplace", href: routes.distributorFeatures(slug), icon: "features", section: "Tools", requiredPermission: "distributor.configuration.read", prototypeOnly: true },
-    { label: "Team", href: routes.distributorTeam(slug), icon: "team", section: "Tools", requiredPermission: "distributor.members.read" },
-    { label: "Audit", href: routes.distributorHistory(slug), icon: "history", section: "Tools", requiredPermission: "distributor.audit.read" },
-    { label: "Settings", href: routes.distributorSettings(slug), icon: "settings", section: "Tools", requiredPermission: "distributor.organization.read" },
+    { label: "Overview", verticalKey: "overview", href: routes.distributorAdmin(slug), icon: "dashboard", section: "Operations", requiredPermission: "distributor.organization.read" },
+    { label: "Cardholders", verticalKey: "cardholders", href: routes.distributorCardholders(slug), icon: "team", section: "Operations", requiredPermission: "distributor.cardholders.read" },
+    { label: "Promote", verticalKey: "promote", href: routes.distributorPromote(slug), icon: "promote", section: "Operations", requiredPermission: "distributor.campaigns.read", prototypeOnly: true },
+    { label: "Campaigns", verticalKey: "campaigns", href: routes.distributorCampaigns(slug), icon: "campaigns", section: "Operations", requiredPermission: "distributor.campaigns.read" },
+    { label: "Benefits", verticalKey: "benefits", href: routes.distributorPerks(slug), icon: "perks", section: "Operations", requiredPermission: "distributor.configuration.read" },
+    { label: "Activity", verticalKey: "activity", href: routes.distributorTransactions(slug), icon: "transactions", section: "Operations", requiredPermission: "distributor.transactions.read" },
+    { label: "Analytics", verticalKey: "analytics", href: routes.distributorAnalytics(slug), icon: "analytics", section: "Operations", requiredPermission: "distributor.analytics.read" },
+    { label: "Site Builder", verticalKey: "site", href: routes.distributorLandingEditor(slug), icon: "landing", section: "Tools", requiredPermission: "distributor.sites.read" },
+    { label: "Card", verticalKey: "card", href: routes.distributorCard(slug), icon: "card", section: "Tools", requiredPermission: "distributor.configuration.read" },
+    { label: "App Marketplace", verticalKey: "app_marketplace", href: routes.distributorFeatures(slug), icon: "features", section: "Tools", requiredPermission: "distributor.configuration.read", prototypeOnly: true },
+    { label: "Team", verticalKey: "team", href: routes.distributorTeam(slug), icon: "team", section: "Tools", requiredPermission: "distributor.members.read" },
+    { label: "Audit", verticalKey: "audit", href: routes.distributorHistory(slug), icon: "history", section: "Tools", requiredPermission: "distributor.audit.read" },
+    { label: "Settings", verticalKey: "settings", href: routes.distributorSettings(slug), icon: "settings", section: "Tools", requiredPermission: "distributor.organization.read" },
   ];
 }

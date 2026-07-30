@@ -228,4 +228,75 @@ describe.sequential('PostgreSQL migrations', () => {
       },
     ]);
   }, 30_000);
+
+  it('normalizes legacy vertical labels and pins immutable catalog versions', async () => {
+    const database = await createDatabase();
+    const verticalIndex = journal.entries.findIndex(
+      ({ tag }) => tag === '0036_busy_snowbird'
+    );
+    expect(verticalIndex).toBeGreaterThan(0);
+    await applyMigrations(database, journal.entries.slice(0, verticalIndex));
+    await database.exec(`
+      insert into app.organizations (id, type, name, slug)
+      values
+        (
+          'd8000000-0000-4000-8000-000000000001',
+          'distributor',
+          'Legacy Sports Club',
+          'legacy-sports-club'
+        ),
+        (
+          'd8000000-0000-4000-8000-000000000002',
+          'distributor',
+          'Legacy Health Program',
+          'legacy-health-program'
+        );
+      insert into app.distributor_profiles (organization_id, vertical)
+      values
+        (
+          'd8000000-0000-4000-8000-000000000001',
+          'Sports Team'
+        ),
+        (
+          'd8000000-0000-4000-8000-000000000002',
+          'Healthcare'
+        );
+    `);
+    await applyMigrations(database, journal.entries.slice(verticalIndex));
+
+    const assignments = await database.query<{
+      organization_id: string;
+      vertical_key: string;
+      vertical_version_id: string;
+      legacy_vertical_label: string | null;
+    }>(`
+      select
+        organization_id,
+        vertical_key,
+        vertical_version_id,
+        legacy_vertical_label
+      from app.distributor_profiles
+      order by organization_id
+    `);
+    expect(assignments.rows).toEqual([
+      {
+        organization_id: 'd8000000-0000-4000-8000-000000000001',
+        vertical_key: 'sports_team',
+        vertical_version_id: '40000000-0000-4000-8000-000000000009',
+        legacy_vertical_label: null,
+      },
+      {
+        organization_id: 'd8000000-0000-4000-8000-000000000002',
+        vertical_key: 'general',
+        vertical_version_id: '40000000-0000-4000-8000-000000000001',
+        legacy_vertical_label: 'Healthcare',
+      },
+    ]);
+    const catalog = await database.query<{ count: number }>(
+      `select count(*)::integer as count
+         from app.vertical_catalog
+        where current_published_version_id is not null`
+    );
+    expect(catalog.rows[0]?.count).toBe(9);
+  }, 30_000);
 });

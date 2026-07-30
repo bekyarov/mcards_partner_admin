@@ -6,17 +6,25 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { VerticalIcon } from '@/components/admin/vertical-icon';
+import type { VerticalOption } from '@/modules/organizations';
 
 export function CreateDistributorForm({
   partnerOrganizationId,
+  verticals,
 }: {
   partnerOrganizationId: string;
+  verticals: VerticalOption[];
 }) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
-  const [vertical, setVertical] = useState('');
+  const [verticalKey, setVerticalKey] = useState(
+    verticals.find(({ key }) => key === 'general')?.key ??
+      verticals[0]?.key ??
+      ''
+  );
   const [contactEmail, setContactEmail] = useState('');
   const [timeZone, setTimeZone] = useState('UTC');
   const [currency, setCurrency] = useState('USD');
@@ -38,7 +46,7 @@ export function CreateDistributorForm({
           name,
           slug: slug || undefined,
           ownerEmail,
-          vertical: vertical || null,
+          verticalKey,
           contactEmail: contactEmail || null,
           timeZone,
           defaultCurrency: currency.toUpperCase(),
@@ -76,8 +84,44 @@ export function CreateDistributorForm({
         <Input id="distributor-contact-email" onChange={(event) => setContactEmail(event.target.value)} type="email" value={contactEmail} />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="distributor-vertical">Vertical</Label>
-        <Input id="distributor-vertical" onChange={(event) => setVertical(event.target.value)} placeholder="Retail, association, employer…" value={vertical} />
+        <Label>Vertical experience</Label>
+        <p className="text-sm text-zinc-500">
+          This sets the Distributor terminology, navigation, and recommended
+          configuration. It can be changed later through an audited action.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {verticals.map((vertical) => (
+            <label
+              className={`flex cursor-pointer gap-3 rounded-lg border p-4 transition-colors ${
+                verticalKey === vertical.key
+                  ? 'border-zinc-950 bg-zinc-50 ring-1 ring-zinc-950'
+                  : 'border-zinc-200 hover:border-zinc-400'
+              }`}
+              key={vertical.key}
+            >
+              <input
+                checked={verticalKey === vertical.key}
+                className="sr-only"
+                name="verticalKey"
+                onChange={() => setVerticalKey(vertical.key)}
+                required
+                type="radio"
+                value={vertical.key}
+              />
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-zinc-950 text-white">
+                <VerticalIcon className="size-4" iconKey={vertical.iconKey} />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold">
+                  {vertical.label}
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-zinc-500">
+                  {vertical.description}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-2">

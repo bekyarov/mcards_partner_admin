@@ -36,6 +36,8 @@ import { useWorkspace } from "@/components/auth/workspace-provider";
 import { routes } from "@/lib/network-builder/routes";
 import type { Role } from "@/lib/network-builder/types";
 import type { PermissionKey } from "@/modules/identity-access/domain/catalog";
+import type { DistributorNavigationKey } from "@/modules/organizations";
+import { VerticalIcon } from "@/components/admin/vertical-icon";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "@/components/auth/account-menu";
 import {
@@ -72,6 +74,7 @@ export type AdminNavItem = {
   section?: string;
   requiredPermission?: PermissionKey;
   prototypeOnly?: boolean;
+  verticalKey?: DistributorNavigationKey;
 };
 
 type AdminShellProps = {
@@ -118,8 +121,12 @@ export function AdminShell({
     []
   );
   const workspaceContext = useWorkspace();
+  const effectiveNavItems = applyVerticalNavigationLabels(
+    navItems,
+    workspaceContext?.selectedWorkspace.experience?.navigationLabels
+  );
   const visibleNavItems = workspaceContext
-    ? navItems
+    ? effectiveNavItems
         .filter(
           ({ requiredPermission }) =>
             !requiredPermission ||
@@ -128,7 +135,7 @@ export function AdminShell({
             )
         )
         .filter(({ prototypeOnly }) => !prototypeOnly)
-    : navItems;
+    : effectiveNavItems;
   const groupedNavItems = visibleNavItems.reduce<
     { section?: string; items: AdminNavItem[] }[]
   >((groups, item) => {
@@ -206,7 +213,7 @@ export function AdminShell({
                           active={isNavItemActive(
                             pathname,
                             item.href,
-                            navItems.indexOf(item)
+                            effectiveNavItems.indexOf(item)
                           )}
                         />
                       ))}
@@ -219,7 +226,7 @@ export function AdminShell({
                       active={isNavItemActive(
                         pathname,
                         item.href,
-                        navItems.indexOf(item)
+                        effectiveNavItems.indexOf(item)
                       )}
                     />
                   ))}
@@ -317,16 +324,20 @@ export function AdminFrame({
 }) {
   const pathname = usePathname();
   const workspaceContext = useWorkspace();
+  const effectiveNavItems = applyVerticalNavigationLabels(
+    navItems,
+    workspaceContext?.selectedWorkspace.experience?.navigationLabels
+  );
   const visibleNavItems = workspaceContext
-    ? navItems.filter(
+    ? effectiveNavItems.filter(
         ({ requiredPermission }) =>
           !requiredPermission ||
           workspaceContext.selectedWorkspace.permissionKeys.includes(
             requiredPermission
           )
       ).filter(({ prototypeOnly }) => !prototypeOnly)
-    : navItems;
-  const requestedNavItem = navItems.find((item, index) =>
+    : effectiveNavItems;
+  const requestedNavItem = effectiveNavItems.find((item, index) =>
     isNavItemActive(pathname, item.href, index)
   );
   const activeNavItem = visibleNavItems.find((item) => item === requestedNavItem);
@@ -475,6 +486,7 @@ function DistributorSidebarIdentity({ scope }: { scope: string }) {
       : null;
   const distributors =
     workspaceContext?.workspaces.filter(({ type }) => type === "distributor") ?? [];
+  const currentIconKey = currentDistributor?.experience?.vertical.iconKey;
 
   return (
     <DropdownMenu>
@@ -482,7 +494,11 @@ function DistributorSidebarIdentity({ scope }: { scope: string }) {
         <div
           className="grid size-9 shrink-0 place-items-center rounded-full bg-pink-600 text-sm font-bold text-white"
         >
-          <Building2 className="size-4" />
+          {currentIconKey ? (
+            <VerticalIcon className="size-4" iconKey={currentIconKey} />
+          ) : (
+            <Building2 className="size-4" />
+          )}
         </div>
         <p className="min-w-0 flex-1 truncate text-lg font-semibold text-[var(--app-sidebar-text)]">{currentDistributor?.name ?? scope}</p>
         <ChevronDown className="size-4 shrink-0 text-[var(--app-muted)]" />
@@ -494,7 +510,14 @@ function DistributorSidebarIdentity({ scope }: { scope: string }) {
                 <span
                   className="grid size-8 shrink-0 place-items-center rounded-full bg-pink-600 text-xs font-bold text-white"
                 >
-                  <Building2 className="size-3.5" />
+                  {distributor.experience ? (
+                    <VerticalIcon
+                      className="size-3.5"
+                      iconKey={distributor.experience.vertical.iconKey}
+                    />
+                  ) : (
+                    <Building2 className="size-3.5" />
+                  )}
                 </span>
                 <span className="min-w-0 truncate font-medium">{distributor.name}</span>
               </Link>
@@ -503,6 +526,21 @@ function DistributorSidebarIdentity({ scope }: { scope: string }) {
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+function applyVerticalNavigationLabels(
+  navItems: AdminNavItem[],
+  labels:
+    | Partial<Record<DistributorNavigationKey, string>>
+    | undefined
+) {
+  if (!labels) return navItems;
+  return navItems.map((item) => {
+    const label = item.verticalKey
+      ? labels[item.verticalKey]
+      : undefined;
+    return label ? { ...item, label } : item;
+  });
 }
 
 function formatRoleSummary(roleTemplateKeys: readonly string[]) {

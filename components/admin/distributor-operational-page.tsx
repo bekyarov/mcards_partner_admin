@@ -8,6 +8,7 @@ import {
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
 import type { PermissionKey } from '@/modules/identity-access/domain/catalog';
+import type { DistributorNavigationKey } from '@/modules/organizations';
 
 export async function DistributorOperationalPage({
   organizationId,
@@ -17,6 +18,7 @@ export async function DistributorOperationalPage({
   surfaces,
   controlPermission,
   controls,
+  navigationKey,
 }: {
   organizationId: string;
   title: string;
@@ -25,6 +27,7 @@ export async function DistributorOperationalPage({
   surfaces: readonly LyraReadSurface[];
   controlPermission?: PermissionKey;
   controls?: ReactNode;
+  navigationKey?: DistributorNavigationKey;
 }) {
   const { selectedWorkspace } = await requirePortalWorkspace(
     'distributor',
@@ -36,6 +39,21 @@ export async function DistributorOperationalPage({
   ) {
     notFound();
   }
+  const experience = selectedWorkspace.experience;
+  const resolvedTitle =
+    (navigationKey
+      ? experience?.navigationLabels[navigationKey]
+      : undefined) ?? title;
+  const surfaceLabelOverrides = {
+    cardholders:
+      experience?.terminology.memberPlural.replace(/^./, (letter) =>
+        letter.toUpperCase()
+      ),
+    transactions:
+      experience?.terminology.activityPlural.replace(/^./, (letter) =>
+        letter.toUpperCase()
+      ),
+  };
   return (
     <AdminFrame
       description={description}
@@ -43,11 +61,15 @@ export async function DistributorOperationalPage({
       preferProvidedTitle
       role="network_admin"
       scope={selectedWorkspace.name}
-      title={title}
+      title={resolvedTitle}
     >
       {selectedWorkspace.permissionKeys.includes(permission) ? (
         <div className="space-y-6">
-          <LyraReadConsole organizationId={organizationId} surfaces={surfaces} />
+          <LyraReadConsole
+            labelOverrides={surfaceLabelOverrides}
+            organizationId={organizationId}
+            surfaces={surfaces}
+          />
           {controls && controlPermission
             && selectedWorkspace.permissionKeys.includes(controlPermission)
             ? controls

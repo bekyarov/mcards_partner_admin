@@ -56,6 +56,13 @@ beforeAll(async () => {
       ('${id.distributorA2}', 'distributor', 'Distributor A2', 'distributor-a2'),
       ('${id.distributorB1}', 'distributor', 'Distributor B1', 'distributor-b1');
 
+    insert into app.distributor_profiles (
+      organization_id, vertical_key, vertical_version_id
+    ) values
+      ('${id.distributorA1}', 'general', '40000000-0000-4000-8000-000000000001'),
+      ('${id.distributorA2}', 'retail', '40000000-0000-4000-8000-000000000002'),
+      ('${id.distributorB1}', 'membership', '40000000-0000-4000-8000-000000000004');
+
     insert into app.organization_relationships (
       id, type, parent_organization_id, child_organization_id, status, valid_from
     ) values

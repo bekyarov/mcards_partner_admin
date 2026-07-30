@@ -70,6 +70,10 @@ export const permissionCatalog = [
   { key: 'distributor.audit.read', risk: 'high' },
   { key: 'platform.organizations.read', risk: 'high' },
   { key: 'platform.organizations.manage', risk: 'critical' },
+  { key: 'platform.verticals.read', risk: 'high' },
+  { key: 'platform.verticals.manage', risk: 'critical' },
+  { key: 'platform.verticals.publish', risk: 'critical' },
+  { key: 'platform.verticals.rollout', risk: 'critical' },
   { key: 'platform.users.read', risk: 'high' },
   { key: 'platform.users.manage', risk: 'critical' },
   { key: 'platform.governance.read', risk: 'high' },
@@ -168,6 +172,7 @@ export const systemRoleCatalog = [
     assignabilityRank: 20,
     permissionKeys: [
       'platform.organizations.read',
+      'platform.verticals.read',
       'platform.users.read',
       'platform.integrations.read',
       'platform.governance.read',

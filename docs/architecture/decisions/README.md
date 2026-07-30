@@ -27,3 +27,4 @@ Each ADR records context, decision, alternatives, consequences, sources, and sta
 10. [0010 — Use typed versioned program configurations](0010-use-typed-versioned-program-configurations.md)
 11. [0011 — Use versioned site documents and pinned references](0011-use-versioned-site-documents-and-pinned-references.md)
 12. [0012 — Centralize public route claims](0012-centralize-public-route-claims.md)
+13. [0013 — Use versioned Distributor verticals](0013-use-versioned-distributor-verticals.md)

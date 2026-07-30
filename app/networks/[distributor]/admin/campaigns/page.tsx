@@ -10,6 +10,7 @@ export default async function DistributorCampaignsPage({
     <DistributorOperationalPage
       description="Read-only provider campaign activity for mapped programs. Authoring remains gated to Norma."
       organizationId={distributor}
+      navigationKey="campaigns"
       permission="distributor.campaigns.read"
       surfaces={['campaigns']}
       title="Campaigns"

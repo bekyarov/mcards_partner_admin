@@ -2,6 +2,7 @@ import { relations, sql } from 'drizzle-orm';
 import {
   check,
   boolean,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -27,6 +28,11 @@ import {
   type TransferReconciliationComponent,
   type TransferReconciliationStatus,
 } from '../../domain/organization';
+import type {
+  VerticalCatalogStatus,
+  VerticalDefinition,
+  VerticalVersionStatus,
+} from '../../domain/vertical';
 
 export const organizationTypeEnum = appSchema.enum(
   'organization_type',
@@ -80,6 +86,89 @@ export const organizations = appSchema.table(
   ]
 );
 
+export const verticalCatalog = appSchema.table(
+  'vertical_catalog',
+  {
+    key: varchar('key', { length: 64 }).primaryKey(),
+    status: varchar('status', { length: 24 })
+      .$type<VerticalCatalogStatus>()
+      .notNull()
+      .default('active'),
+    currentPublishedVersionId: uuid('current_published_version_id'),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+    ...auditColumns(),
+  },
+  (table) => [
+    check(
+      'vertical_catalog_key_check',
+      sql`${table.key} ~ '^[a-z][a-z0-9_]{1,63}$'`
+    ),
+    check(
+      'vertical_catalog_status_check',
+      sql`${table.status} in ('active', 'retired')`
+    ),
+    check(
+      'vertical_catalog_retired_state_check',
+      sql`(${table.status} = 'retired') = (${table.retiredAt} is not null)`
+    ),
+    index('vertical_catalog_status_idx').on(table.status, table.key),
+  ]
+);
+
+export const verticalVersions = appSchema.table(
+  'vertical_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    verticalKey: varchar('vertical_key', { length: 64 })
+      .notNull()
+      .references(() => verticalCatalog.key, { onDelete: 'restrict' }),
+    version: integer('version').notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    status: varchar('status', { length: 24 })
+      .$type<VerticalVersionStatus>()
+      .notNull()
+      .default('draft'),
+    definition: jsonb('definition').$type<VerticalDefinition>().notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    publishedByUserId: uuid('published_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    ...auditColumns(),
+  },
+  (table) => [
+    unique('vertical_versions_key_version_unique').on(
+      table.verticalKey,
+      table.version
+    ),
+    unique('vertical_versions_key_id_unique').on(
+      table.verticalKey,
+      table.id
+    ),
+    check(
+      'vertical_versions_numbers_check',
+      sql`${table.version} > 0 and ${table.schemaVersion} > 0`
+    ),
+    check(
+      'vertical_versions_status_check',
+      sql`${table.status} in ('draft', 'published', 'superseded')`
+    ),
+    check(
+      'vertical_versions_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'vertical_versions_published_state_check',
+      sql`(${table.status} in ('published', 'superseded')) = (${table.publishedAt} is not null)`
+    ),
+    index('vertical_versions_catalog_status_idx').on(
+      table.verticalKey,
+      table.status,
+      table.version
+    ),
+  ]
+);
+
 export const partnerProfiles = appSchema.table('partner_profiles', {
   organizationId: uuid('organization_id')
     .primaryKey()
@@ -96,13 +185,28 @@ export const distributorProfiles = appSchema.table(
     organizationId: uuid('organization_id')
       .primaryKey()
       .references(() => organizations.id, { onDelete: 'restrict' }),
-    vertical: varchar('vertical', { length: 100 }),
+    verticalKey: varchar('vertical_key', { length: 64 })
+      .notNull()
+      .references(() => verticalCatalog.key, { onDelete: 'restrict' }),
+    verticalVersionId: uuid('vertical_version_id').notNull(),
+    legacyVerticalLabel: varchar('legacy_vertical_label', { length: 100 }),
     contactEmail: varchar('contact_email', { length: 320 }),
     contactPhone: varchar('contact_phone', { length: 32 }),
     websiteUrl: text('website_url'),
     brandColor: varchar('brand_color', { length: 7 }),
     ...auditColumns(),
-  }
+  },
+  (table) => [
+    foreignKey({
+      name: 'distributor_profiles_vertical_version_fk',
+      columns: [table.verticalKey, table.verticalVersionId],
+      foreignColumns: [verticalVersions.verticalKey, verticalVersions.id],
+    }).onDelete('restrict'),
+    index('distributor_profiles_vertical_idx').on(
+      table.verticalKey,
+      table.verticalVersionId
+    ),
+  ]
 );
 
 export const organizationRelationships = appSchema.table(
@@ -483,6 +587,37 @@ export const distributorProfilesRelations = relations(
       fields: [distributorProfiles.organizationId],
       references: [organizations.id],
     }),
+    vertical: one(verticalCatalog, {
+      fields: [distributorProfiles.verticalKey],
+      references: [verticalCatalog.key],
+    }),
+    verticalVersion: one(verticalVersions, {
+      fields: [distributorProfiles.verticalVersionId],
+      references: [verticalVersions.id],
+    }),
+  })
+);
+
+export const verticalCatalogRelations = relations(
+  verticalCatalog,
+  ({ many, one }) => ({
+    versions: many(verticalVersions),
+    currentPublishedVersion: one(verticalVersions, {
+      fields: [verticalCatalog.currentPublishedVersionId],
+      references: [verticalVersions.id],
+    }),
+    distributorProfiles: many(distributorProfiles),
+  })
+);
+
+export const verticalVersionsRelations = relations(
+  verticalVersions,
+  ({ one, many }) => ({
+    catalog: one(verticalCatalog, {
+      fields: [verticalVersions.verticalKey],
+      references: [verticalCatalog.key],
+    }),
+    distributorProfiles: many(distributorProfiles),
   })
 );
 

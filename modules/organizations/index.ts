@@ -27,6 +27,37 @@ export type {
   TransferReconciliationComponent,
   TransferReconciliationStatus,
 } from './domain/organization';
+export {
+  analyticsExperienceKeys,
+  assertVerticalKey,
+  campaignExperienceKeys,
+  distributorNavigationKeys,
+  onboardingExperienceKeys,
+  parseVerticalDefinition,
+  verticalCatalogStatuses,
+  verticalDefinitionSchemaV1,
+  verticalIconKeys,
+  VerticalInvariantError,
+  VerticalValidationError,
+  verticalVersionStatuses,
+} from './domain/vertical';
+export type {
+  AnalyticsExperienceKey,
+  CampaignExperienceKey,
+  DistributorNavigationKey,
+  OnboardingExperienceKey,
+  ResolvedDistributorExperience,
+  VerticalCatalogStatus,
+  VerticalDefinition,
+  VerticalDefinitionV1,
+  VerticalIconKey,
+  VerticalVersionStatus,
+} from './domain/vertical';
+export {
+  initialVerticalDefinitions,
+  initialVerticalKeys,
+} from './domain/vertical-seeds';
+export type { InitialVerticalKey } from './domain/vertical-seeds';
 
 export {
   archiveOrganizationAsPlatform,
@@ -60,6 +91,24 @@ export type {
   OrganizationSettingsModel,
   PartnerOrganizationManagementModel,
 } from './application/organization-management';
+export {
+  changeDistributorVertical,
+  createVerticalDraft,
+  findPublishedVerticalAssignment,
+  listAvailableVerticals,
+  loadAssignedVertical,
+  loadPlatformVerticalManagement,
+  publishVerticalVersion,
+  retireVertical,
+  resolveDistributorExperience,
+  rolloutVerticalVersion,
+  updateVerticalDraft,
+} from './application/verticals';
+export type {
+  PlatformVertical,
+  PlatformVerticalVersion,
+  VerticalOption,
+} from './application/verticals';
 
 export {
   currentGovernancePredicate,

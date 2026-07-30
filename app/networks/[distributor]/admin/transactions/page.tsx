@@ -10,6 +10,7 @@ export default async function DistributorTransactionsPage({
     <DistributorOperationalPage
       description="Bounded mapped transaction, location, terminal, and merchant-reference reads."
       organizationId={distributor}
+      navigationKey="activity"
       permission="distributor.transactions.read"
       surfaces={['transactions', 'merchants']}
       title="Activity"

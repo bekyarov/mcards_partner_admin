@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Activity, Globe2, UsersRound, WalletCards } from 'lucide-react';
 import { AdminFrame } from '@/components/admin/admin-frame';
+import { VerticalIcon } from '@/components/admin/vertical-icon';
 import { Button } from '@/components/ui/button';
 import { MetricTile } from '@/components/shared/metric-tile';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
@@ -81,6 +82,29 @@ export default async function DistributorAdminPage({
           value={selectedWorkspace.accessPaths.join(' + ')}
         />
       </section>
+      {selectedWorkspace.experience ? (
+        <section className="mt-6 flex gap-4 rounded-lg border bg-white p-6 shadow-sm">
+          <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-zinc-950 text-white">
+            <VerticalIcon
+              className="size-5"
+              iconKey={selectedWorkspace.experience.vertical.iconKey}
+            />
+          </span>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              {selectedWorkspace.experience.vertical.label} experience · v
+              {selectedWorkspace.experience.vertical.version}
+            </p>
+            <h2 className="mt-1 font-semibold text-zinc-950">
+              Built around{' '}
+              {selectedWorkspace.experience.terminology.memberPlural}
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-zinc-600">
+              {selectedWorkspace.experience.vertical.description}
+            </p>
+          </div>
+        </section>
+      ) : null}
       <div className="mt-6 rounded-lg border bg-white p-6 shadow-sm">
         <h2 className="font-semibold">
           Amber administration is production-backed

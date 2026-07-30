@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { AdminFrame, AdminSection } from '@/components/admin/admin-frame';
 import { DistributorTransferHistory } from '@/components/admin/distributor-transfer-history';
 import { OrganizationSettingsForm } from '@/components/admin/organization-settings-form';
+import { VerticalAssignmentForm } from '@/components/admin/vertical-assignment-form';
 import { ConfigurationLifecycleManager } from '@/components/distributor/configuration-lifecycle-manager';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
@@ -9,6 +10,7 @@ import { distributorAdminNav } from '@/lib/network-builder/admin-navigation';
 import { distributorConfigurationDefaults } from '@/lib/network-builder/configuration-defaults';
 import {
   loadDistributorTransferHistory,
+  listAvailableVerticals,
   loadOrganizationSettings,
 } from '@/modules/organizations';
 import {
@@ -31,7 +33,7 @@ export default async function DistributorSettingsPage({
   ) {
     notFound();
   }
-  const [model, transferHistory, configuration] = await Promise.all([
+  const [model, transferHistory, configuration, verticals] = await Promise.all([
     loadOrganizationSettings(db, {
       userId: session.user.id,
       organizationId,
@@ -48,9 +50,18 @@ export default async function DistributorSettingsPage({
       distributorOrganizationId: organizationId,
       requestId: crypto.randomUUID(),
     }),
+    listAvailableVerticals(db, {
+      userId: session.user.id,
+      selectedOrganizationId: organizationId,
+      selectedOrganizationType: 'distributor',
+      requestId: crypto.randomUUID(),
+    }),
   ]);
   const permissionKeys = new Set(selectedWorkspace.permissionKeys);
-  const defaults = distributorConfigurationDefaults(model);
+  const defaults = distributorConfigurationDefaults(
+    model,
+    selectedWorkspace.experience
+  );
   return (
     <AdminFrame
       description="Manage locally authoritative Distributor identity and operational defaults."
@@ -61,6 +72,9 @@ export default async function DistributorSettingsPage({
     >
       <AdminSection>
         <OrganizationSettingsForm model={model} />
+      </AdminSection>
+      <AdminSection>
+        <VerticalAssignmentForm model={model} verticals={verticals} />
       </AdminSection>
       <ConfigurationLifecycleManager
         canPublish={permissionKeys.has('distributor.configuration.publish')}

@@ -70,9 +70,11 @@ function collections(model: Record<string, unknown>) {
 export function LyraReadConsole({
   organizationId,
   surfaces,
+  labelOverrides,
 }: {
   organizationId: string;
   surfaces: readonly LyraReadSurface[];
+  labelOverrides?: Partial<Record<LyraReadSurface, string>>;
 }) {
   const [surface, setSurface] = useState(surfaces[0]);
   const [model, setModel] = useState<Record<string, unknown> | null>(null);
@@ -132,7 +134,7 @@ export function LyraReadConsole({
               size="sm"
               variant={surface === item ? "default" : "outline"}
             >
-              {labels[item]}
+              {labelOverrides?.[item] ?? labels[item]}
             </Button>
           ))}
         </div>

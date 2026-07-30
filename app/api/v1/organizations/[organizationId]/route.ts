@@ -17,7 +17,6 @@ const updateSchema = z.object({
   legalName: z.string().trim().max(200).nullable().optional(),
   supportEmail: z.union([z.email().max(320), z.literal(''), z.null()]).optional(),
   billingEmail: z.union([z.email().max(320), z.literal(''), z.null()]).optional(),
-  vertical: z.string().trim().max(100).nullable().optional(),
   contactEmail: z.union([z.email().max(320), z.literal(''), z.null()]).optional(),
   contactPhone: z.string().trim().max(32).nullable().optional(),
   websiteUrl: z.union([z.url().max(2048), z.literal(''), z.null()]).optional(),

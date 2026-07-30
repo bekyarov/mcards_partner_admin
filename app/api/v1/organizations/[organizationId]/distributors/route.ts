@@ -6,13 +6,17 @@ import { listAccessibleWorkspaces } from '@/modules/identity-access/application/
 import {
   createGovernedDistributor,
   OrganizationInvariantError,
+  VerticalInvariantError,
 } from '@/modules/organizations';
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(200),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100).optional(),
   ownerEmail: z.email().max(320),
-  vertical: z.string().trim().max(100).nullable().optional(),
+  verticalKey: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]{1,63}$/),
   contactEmail: z.union([z.email().max(320), z.literal(''), z.null()]).optional(),
   contactPhone: z.string().trim().max(32).nullable().optional(),
   websiteUrl: z.union([z.url().max(2048), z.literal(''), z.null()]).optional(),
@@ -65,6 +69,7 @@ export async function POST(
     const forbidden = error instanceof Error && error.name === 'RequestAccessDeniedError';
     const conflict =
       error instanceof OrganizationInvariantError ||
+      error instanceof VerticalInvariantError ||
       (error instanceof Error && error.name.startsWith('Idempotency'));
     return NextResponse.json(
       { error: forbidden ? 'request_access_denied' : conflict ? 'organization_conflict' : 'internal_error' },

@@ -1,6 +1,10 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import type { OrganizationType } from '@/modules/organizations/domain/organization';
+import {
+  parseVerticalDefinition,
+  type ResolvedDistributorExperience,
+} from '@/modules/organizations/domain/vertical';
 import { AccessInvariantError, type AccessPath } from '../domain/access';
 import { selectWorkspace } from '../domain/workspace-selection';
 
@@ -12,6 +16,7 @@ export type AccessibleWorkspace = {
   roleTemplateKeys: string[];
   permissionKeys: string[];
   governingPartnerOrganizationId: string | null;
+  experience: ResolvedDistributorExperience | null;
 };
 
 type WorkspaceGrantRow = {
@@ -23,7 +28,45 @@ type WorkspaceGrantRow = {
   permissionKeys: string[];
   governingPartnerOrganizationId: string | null;
   activeElevationCount: number | null;
+  verticalKey: string | null;
+  verticalVersionId: string | null;
+  verticalVersion: number | null;
+  verticalSchemaVersion: number | null;
+  verticalDefinition: unknown;
 };
+
+function resolveWorkspaceExperience(
+  row: WorkspaceGrantRow
+): ResolvedDistributorExperience {
+  if (
+    !row.verticalKey ||
+    !row.verticalVersionId ||
+    !row.verticalVersion ||
+    !row.verticalSchemaVersion
+  ) {
+    throw new AccessInvariantError(
+      `Distributor ${row.organizationId} is missing a vertical assignment`
+    );
+  }
+  const definition = parseVerticalDefinition(
+    row.verticalSchemaVersion,
+    row.verticalDefinition
+  );
+  return {
+    vertical: {
+      key: row.verticalKey,
+      versionId: row.verticalVersionId,
+      version: row.verticalVersion,
+      label: definition.presentation.label,
+      description: definition.presentation.description,
+      iconKey: definition.presentation.iconKey,
+    },
+    terminology: definition.terminology,
+    navigationLabels: definition.navigationLabels,
+    experienceProfiles: definition.experienceProfiles,
+    recommendations: definition.recommendations,
+  };
+}
 
 export async function listAccessibleWorkspaces(
   database: Database,
@@ -284,17 +327,29 @@ export async function listAccessibleWorkspaces(
             on elevation.organization_id = organization.id
         )
         select
-          organization_id as "organizationId",
-          organization_type as "organizationType",
-          organization_name as "organizationName",
-          access_path as "accessPath",
-          role_template_keys as "roleTemplateKeys",
-          permission_keys as "permissionKeys",
-          governing_partner_organization_id
+          grant_rows.organization_id as "organizationId",
+          grant_rows.organization_type as "organizationType",
+          grant_rows.organization_name as "organizationName",
+          grant_rows.access_path as "accessPath",
+          grant_rows.role_template_keys as "roleTemplateKeys",
+          grant_rows.permission_keys as "permissionKeys",
+          grant_rows.governing_partner_organization_id
             as "governingPartnerOrganizationId",
-          active_elevation_count as "activeElevationCount"
+          grant_rows.active_elevation_count as "activeElevationCount",
+          distributor_profile.vertical_key as "verticalKey",
+          distributor_profile.vertical_version_id as "verticalVersionId",
+          vertical_version.version as "verticalVersion",
+          vertical_version.schema_version as "verticalSchemaVersion",
+          vertical_version.definition as "verticalDefinition"
         from grant_rows
-        order by organization_type, organization_name, access_path
+        left join app.distributor_profiles as distributor_profile
+          on distributor_profile.organization_id = grant_rows.organization_id
+        left join app.vertical_versions as vertical_version
+          on vertical_version.id = distributor_profile.vertical_version_id
+        order by
+          grant_rows.organization_type,
+          grant_rows.organization_name,
+          grant_rows.access_path
       `);
       const rows = (
         Array.isArray(result)
@@ -322,6 +377,10 @@ export async function listAccessibleWorkspaces(
           roleTemplateKeys: [],
           permissionKeys: [],
           governingPartnerOrganizationId: null,
+          experience:
+            row.organizationType === 'distributor'
+              ? resolveWorkspaceExperience(row)
+              : null,
         };
 
         if (!workspace.accessPaths.includes(row.accessPath)) {

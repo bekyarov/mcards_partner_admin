@@ -1,4 +1,5 @@
 import type { ConfigurationKind } from '@/modules/program-config';
+import type { ResolvedDistributorExperience } from '@/modules/organizations';
 
 export type DistributorConfigurationDefaultsInput = {
   name: string;
@@ -9,7 +10,8 @@ export type DistributorConfigurationDefaultsInput = {
 };
 
 export function distributorConfigurationDefaults(
-  model: DistributorConfigurationDefaultsInput
+  model: DistributorConfigurationDefaultsInput,
+  experience?: ResolvedDistributorExperience | null
 ) {
   const safeName = model.name.replace(/[^A-Za-z0-9 ]/g, ' ').trim();
   return {
@@ -21,10 +23,12 @@ export function distributorConfigurationDefaults(
         background: '#FFFFFF',
       },
       terminology: {
-        memberSingular: 'member',
-        memberPlural: 'members',
-        rewardSingular: 'reward',
-        rewardPlural: 'rewards',
+        memberSingular:
+          experience?.terminology.memberSingular ?? 'member',
+        memberPlural: experience?.terminology.memberPlural ?? 'members',
+        rewardSingular:
+          experience?.terminology.rewardSingular ?? 'reward',
+        rewardPlural: experience?.terminology.rewardPlural ?? 'rewards',
       },
     },
     card_product: {

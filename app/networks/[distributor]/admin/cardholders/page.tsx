@@ -11,6 +11,7 @@ export default async function DistributorCardholdersPage({
     <DistributorOperationalPage
       description="Mapped cardholders with locally authorized PII projection, source, and freshness."
       organizationId={distributor}
+      navigationKey="cardholders"
       permission="distributor.cardholders.read"
       surfaces={['cardholders']}
       title="Cardholders"

@@ -20,12 +20,15 @@ import {
   isValidIanaTimeZone,
   OrganizationInvariantError,
 } from '../domain/organization';
+import { parseVerticalDefinition } from '../domain/vertical';
 import {
   distributorProfiles,
   organizationRelationships,
   organizations,
   partnerProfiles,
+  verticalVersions,
 } from '../infrastructure/db/schema';
+import { findPublishedVerticalAssignment } from './verticals';
 
 export type GovernedDistributor = {
   id: string;
@@ -33,7 +36,9 @@ export type GovernedDistributor = {
   status: OrganizationStatus;
   timeZone: string;
   defaultCurrency: string;
-  vertical: string | null;
+  verticalKey: string;
+  verticalVersionId: string;
+  vertical: string;
   relationshipId: string;
   governedSince: string;
 };
@@ -70,6 +75,9 @@ export type OrganizationSettingsModel = {
   legalName: string | null;
   supportEmail: string | null;
   billingEmail: string | null;
+  verticalKey: string | null;
+  verticalVersionId: string | null;
+  verticalVersion: number | null;
   vertical: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
@@ -230,7 +238,10 @@ export async function loadPartnerOrganizationManagement(
           status: organizations.status,
           timeZone: organizations.timeZone,
           defaultCurrency: organizations.defaultCurrency,
-          vertical: distributorProfiles.vertical,
+          verticalKey: distributorProfiles.verticalKey,
+          verticalVersionId: distributorProfiles.verticalVersionId,
+          verticalSchemaVersion: verticalVersions.schemaVersion,
+          verticalDefinition: verticalVersions.definition,
           contactEmail: distributorProfiles.contactEmail,
           contactPhone: distributorProfiles.contactPhone,
           websiteUrl: distributorProfiles.websiteUrl,
@@ -246,6 +257,10 @@ export async function loadPartnerOrganizationManagement(
         .leftJoin(
           distributorProfiles,
           eq(distributorProfiles.organizationId, organizations.id)
+        )
+        .leftJoin(
+          verticalVersions,
+          eq(verticalVersions.id, distributorProfiles.verticalVersionId)
         )
         .where(
           and(
@@ -268,10 +283,34 @@ export async function loadPartnerOrganizationManagement(
           id: context.selectedOrganization.id,
           name: context.selectedOrganization.name,
         },
-        distributors: rows.map((row) => ({
-          ...row,
-          governedSince: row.governedSince.toISOString(),
-        })),
+        distributors: rows.map((row) => {
+          if (
+            !row.verticalKey ||
+            !row.verticalVersionId ||
+            !row.verticalSchemaVersion ||
+            !row.verticalDefinition
+          ) {
+            throw new OrganizationInvariantError(
+              'Governed Distributor is missing a vertical assignment'
+            );
+          }
+          const definition = parseVerticalDefinition(
+            row.verticalSchemaVersion,
+            row.verticalDefinition
+          );
+          return {
+            id: row.id,
+            name: row.name,
+            status: row.status,
+            timeZone: row.timeZone,
+            defaultCurrency: row.defaultCurrency,
+            verticalKey: row.verticalKey,
+            verticalVersionId: row.verticalVersionId,
+            vertical: definition.presentation.label,
+            relationshipId: row.relationshipId,
+            governedSince: row.governedSince.toISOString(),
+          };
+        }),
         permissions: {
           canProvision: permissions.has('partner.distributors.provision'),
           canUpdate: permissions.has('partner.distributors.update'),
@@ -321,7 +360,11 @@ export async function loadOrganizationSettings(
           legalName: partnerProfiles.legalName,
           supportEmail: partnerProfiles.supportEmail,
           billingEmail: partnerProfiles.billingEmail,
-          vertical: distributorProfiles.vertical,
+          verticalKey: distributorProfiles.verticalKey,
+          verticalVersionId: distributorProfiles.verticalVersionId,
+          verticalVersion: verticalVersions.version,
+          verticalSchemaVersion: verticalVersions.schemaVersion,
+          verticalDefinition: verticalVersions.definition,
           contactEmail: distributorProfiles.contactEmail,
           contactPhone: distributorProfiles.contactPhone,
           websiteUrl: distributorProfiles.websiteUrl,
@@ -333,13 +376,56 @@ export async function loadOrganizationSettings(
           distributorProfiles,
           eq(distributorProfiles.organizationId, organizations.id)
         )
+        .leftJoin(
+          verticalVersions,
+          eq(verticalVersions.id, distributorProfiles.verticalVersionId)
+        )
         .where(eq(organizations.id, input.organizationId))
         .limit(1);
       if (!rows[0] || rows[0].type !== input.organizationType) {
         throw new OrganizationInvariantError('Organization not found');
       }
+      const row = rows[0];
+      if (
+        row.type === 'distributor' &&
+        (!row.verticalKey ||
+          !row.verticalVersionId ||
+          !row.verticalVersion ||
+          !row.verticalSchemaVersion ||
+          !row.verticalDefinition)
+      ) {
+        throw new OrganizationInvariantError(
+          'Distributor is missing a vertical assignment'
+        );
+      }
+      const vertical =
+        row.type === 'distributor' &&
+        row.verticalSchemaVersion &&
+        row.verticalDefinition
+          ? parseVerticalDefinition(
+              row.verticalSchemaVersion,
+              row.verticalDefinition
+            ).presentation.label
+          : null;
       return {
-        ...rows[0],
+        id: row.id,
+        type: row.type,
+        name: row.name,
+        slug: row.slug,
+        status: row.status,
+        timeZone: row.timeZone,
+        defaultCurrency: row.defaultCurrency,
+        legalName: row.legalName,
+        supportEmail: row.supportEmail,
+        billingEmail: row.billingEmail,
+        verticalKey: row.verticalKey,
+        verticalVersionId: row.verticalVersionId,
+        verticalVersion: row.verticalVersion,
+        vertical,
+        contactEmail: row.contactEmail,
+        contactPhone: row.contactPhone,
+        websiteUrl: row.websiteUrl,
+        brandColor: row.brandColor,
         canUpdate: permissionKeys.has(
           `${input.organizationType}.organization.update`
         ),
@@ -356,7 +442,7 @@ export async function createGovernedDistributor(
     name: string;
     slug?: string;
     ownerEmail: string;
-    vertical?: string | null;
+    verticalKey: string;
     contactEmail?: string | null;
     contactPhone?: string | null;
     websiteUrl?: string | null;
@@ -393,7 +479,7 @@ export async function createGovernedDistributor(
           name,
           slug,
           ownerEmail: input.ownerEmail.trim().toLowerCase(),
-          vertical: input.vertical ?? null,
+          verticalKey: input.verticalKey,
           timeZone: input.timeZone,
           defaultCurrency: input.defaultCurrency,
         },
@@ -406,6 +492,10 @@ export async function createGovernedDistributor(
         return { distributorOrganizationId: claim.resourceId, status: 'active' as const };
       }
 
+      const verticalAssignment = await findPublishedVerticalAssignment(
+        transaction,
+        { verticalKey: input.verticalKey }
+      );
       const distributorOrganizationId = crypto.randomUUID();
       const relationshipId = crypto.randomUUID();
       const now = new Date();
@@ -422,7 +512,8 @@ export async function createGovernedDistributor(
       });
       await transaction.insert(distributorProfiles).values({
         organizationId: distributorOrganizationId,
-        vertical: input.vertical?.trim() || null,
+        verticalKey: verticalAssignment.key,
+        verticalVersionId: verticalAssignment.versionId,
         contactEmail: input.contactEmail?.trim().toLowerCase() || null,
         contactPhone: input.contactPhone?.trim() || null,
         websiteUrl: input.websiteUrl?.trim() || null,
@@ -472,7 +563,9 @@ export async function createGovernedDistributor(
           relationshipId,
           slug,
           initialOwnerInvitationId,
-          vertical: input.vertical ?? null,
+          verticalKey: verticalAssignment.key,
+          verticalVersionId: verticalAssignment.versionId,
+          verticalVersion: verticalAssignment.version,
         },
       });
       await enqueueOutboxJob(transaction, {
@@ -515,7 +608,6 @@ export async function updateOrganizationSettings(
     legalName?: string | null;
     supportEmail?: string | null;
     billingEmail?: string | null;
-    vertical?: string | null;
     contactEmail?: string | null;
     contactPhone?: string | null;
     websiteUrl?: string | null;
@@ -561,7 +653,6 @@ export async function updateOrganizationSettings(
           legalName: input.legalName ?? null,
           supportEmail: input.supportEmail ?? null,
           billingEmail: input.billingEmail ?? null,
-          vertical: input.vertical ?? null,
           contactEmail: input.contactEmail ?? null,
           contactPhone: input.contactPhone ?? null,
           websiteUrl: input.websiteUrl ?? null,
@@ -621,30 +712,23 @@ export async function updateOrganizationSettings(
             },
           });
       } else {
-        await transaction
-          .insert(distributorProfiles)
-          .values({
-            organizationId: input.organizationId,
-            vertical: input.vertical?.trim() || null,
+        const updatedProfiles = await transaction
+          .update(distributorProfiles)
+          .set({
             contactEmail: input.contactEmail?.trim().toLowerCase() || null,
             contactPhone: input.contactPhone?.trim() || null,
             websiteUrl: input.websiteUrl?.trim() || null,
             brandColor: input.brandColor?.trim().toUpperCase() || null,
-            createdByUserId: input.userId,
+            updatedAt: sql`current_timestamp`,
             updatedByUserId: input.userId,
           })
-          .onConflictDoUpdate({
-            target: distributorProfiles.organizationId,
-            set: {
-              vertical: input.vertical?.trim() || null,
-              contactEmail: input.contactEmail?.trim().toLowerCase() || null,
-              contactPhone: input.contactPhone?.trim() || null,
-              websiteUrl: input.websiteUrl?.trim() || null,
-              brandColor: input.brandColor?.trim().toUpperCase() || null,
-              updatedAt: sql`current_timestamp`,
-              updatedByUserId: input.userId,
-            },
-          });
+          .where(eq(distributorProfiles.organizationId, input.organizationId))
+          .returning({ organizationId: distributorProfiles.organizationId });
+        if (!updatedProfiles[0]) {
+          throw new OrganizationInvariantError(
+            'Distributor profile not found'
+          );
+        }
       }
       await appendAuditEvent(transaction, {
         ...auditActorFromAuthorization(input.userId, decision),

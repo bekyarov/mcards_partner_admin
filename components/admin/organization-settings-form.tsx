@@ -18,7 +18,6 @@ export function OrganizationSettingsForm({ model }: { model: OrganizationSetting
     legalName: model.legalName ?? '',
     supportEmail: model.supportEmail ?? '',
     billingEmail: model.billingEmail ?? '',
-    vertical: model.vertical ?? '',
     contactEmail: model.contactEmail ?? '',
     contactPhone: model.contactPhone ?? '',
     websiteUrl: model.websiteUrl ?? '',
@@ -90,7 +89,6 @@ export function OrganizationSettingsForm({ model }: { model: OrganizationSetting
           </>
         ) : (
           <>
-            <div className="grid gap-2"><Label htmlFor="organization-vertical">Vertical</Label><Input disabled={!model.canUpdate} id="organization-vertical" onChange={(event) => field('vertical', event.target.value)} value={form.vertical} /></div>
             <div className="grid gap-2"><Label htmlFor="organization-contact-email">Contact email</Label><Input disabled={!model.canUpdate} id="organization-contact-email" onChange={(event) => field('contactEmail', event.target.value)} type="email" value={form.contactEmail} /></div>
             <div className="grid gap-2"><Label htmlFor="organization-contact-phone">Contact phone</Label><Input disabled={!model.canUpdate} id="organization-contact-phone" onChange={(event) => field('contactPhone', event.target.value)} value={form.contactPhone} /></div>
             <div className="grid gap-2"><Label htmlFor="organization-website">Website</Label><Input disabled={!model.canUpdate} id="organization-website" onChange={(event) => field('websiteUrl', event.target.value)} type="url" value={form.websiteUrl} /></div>

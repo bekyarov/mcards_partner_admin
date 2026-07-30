@@ -18,6 +18,11 @@ const navigation = [
     permission: 'platform.users.read',
   },
   {
+    label: 'Verticals',
+    href: '/platform/verticals',
+    permission: 'platform.verticals.read',
+  },
+  {
     label: 'mCards',
     href: '/platform/mcards',
     permission: 'platform.integrations.read',
