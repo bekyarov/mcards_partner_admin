@@ -6,6 +6,7 @@ import {
   apiHandler,
   requestIdFor,
 } from '../../lib/api/handler';
+import { SessionIdentityUnavailableError } from '../../lib/auth/session-errors';
 
 describe('API handler contract', () => {
   it('accepts a safe caller request ID and replaces an invalid one', () => {
@@ -77,6 +78,24 @@ describe('API handler contract', () => {
     });
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain('password');
     consoleError.mockRestore();
+  });
+
+  it('maps temporary session database failures to a safe 503 response', async () => {
+    const response = apiErrorResponse(
+      new SessionIdentityUnavailableError({
+        code: 'CONNECT_TIMEOUT',
+        address: 'private-database-host',
+      }),
+      'request-session-unavailable'
+    );
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: 'session_identity_unavailable',
+        message: 'Session verification is temporarily unavailable',
+        requestId: 'request-session-unavailable',
+      },
+    });
   });
 
   it.each([

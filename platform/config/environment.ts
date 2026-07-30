@@ -90,8 +90,29 @@ function rejectOwnerLikeRuntimeUser(url: URL) {
 export type DatabaseRuntimeConfig = {
   runtimeUrl: string;
   runtimeRole: string;
+  connectTimeoutSeconds: number;
   usesPreparedStatements: false;
 };
+
+function optionalBoundedInteger(
+  environment: EnvironmentSource,
+  variable: string,
+  fallback: number,
+  minimum: number,
+  maximum: number
+) {
+  const raw = environment[variable]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < minimum || value > maximum) {
+    throw new EnvironmentConfigurationError(
+      'invalid_environment_variable',
+      [variable],
+      `${variable} must be an integer between ${minimum} and ${maximum}`
+    );
+  }
+  return value;
+}
 
 export function loadDatabaseRuntimeConfig(
   environment: EnvironmentSource
@@ -111,6 +132,13 @@ export function loadDatabaseRuntimeConfig(
   return {
     runtimeUrl: runtime.toString(),
     runtimeRole: decodeURIComponent(runtime.username),
+    connectTimeoutSeconds: optionalBoundedInteger(
+      environment,
+      'DATABASE_CONNECT_TIMEOUT_SECONDS',
+      8,
+      1,
+      30
+    ),
     usesPreparedStatements: false,
   };
 }

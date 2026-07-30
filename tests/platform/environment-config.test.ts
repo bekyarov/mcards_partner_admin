@@ -25,6 +25,7 @@ describe('server environment configuration', () => {
     ).toEqual({
       runtimeUrl,
       runtimeRole: 'app_runtime',
+      connectTimeoutSeconds: 8,
       usesPreparedStatements: false,
     });
     expect(
@@ -37,6 +38,27 @@ describe('server environment configuration', () => {
       migrationUrl,
       migrationRole: 'app_migrator',
     });
+  });
+
+  it('bounds the runtime database connection timeout', () => {
+    expect(
+      loadDatabaseRuntimeConfig({
+        DATABASE_URL: runtimeUrl,
+        DATABASE_CONNECT_TIMEOUT_SECONDS: '5',
+      }).connectTimeoutSeconds
+    ).toBe(5);
+    for (const value of ['0', '31', '1.5', 'slow']) {
+      expect(() =>
+        loadDatabaseRuntimeConfig({
+          DATABASE_URL: runtimeUrl,
+          DATABASE_CONNECT_TIMEOUT_SECONDS: value,
+        })
+      ).toThrowError(
+        expect.objectContaining<Partial<EnvironmentConfigurationError>>({
+          code: 'invalid_environment_variable',
+        })
+      );
+    }
   });
 
   it('rejects owner-like production runtime roles', () => {

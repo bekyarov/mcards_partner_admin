@@ -163,6 +163,13 @@ function mapApiError(error: unknown): ApiError {
     });
   }
   if (error instanceof Error) {
+    if (error.name === 'SessionIdentityUnavailableError') {
+      return new ApiError(
+        'session_identity_unavailable',
+        'Session verification is temporarily unavailable',
+        503
+      );
+    }
     if (error.name === 'RequestAccessDeniedError') {
       return ApiError.forbidden();
     }

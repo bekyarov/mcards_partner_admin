@@ -6,6 +6,7 @@ import * as schema from './schema';
 const databaseConfig = loadDatabaseRuntimeConfig(process.env);
 
 const client = postgres(databaseConfig.runtimeUrl, {
+  connect_timeout: databaseConfig.connectTimeoutSeconds,
   prepare: databaseConfig.usesPreparedStatements,
 });
 
