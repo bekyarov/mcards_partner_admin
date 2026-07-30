@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import {
-  resolvePublicSiteByPlatformPath,
-  siteRobotsText,
-} from '@/modules/sites';
+import { siteRobotsText } from '@/modules/sites/application/public-metadata';
+import { resolvePublicSiteByPlatformPath } from '@/modules/sites/application/public-resolution';
 
 export async function GET(
   request: Request,

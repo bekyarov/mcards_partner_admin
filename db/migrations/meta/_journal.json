@@ -260,6 +260,13 @@
       "when": 1785395662292,
       "tag": "0036_busy_snowbird",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1785408600000,
+      "tag": "0037_norma-default-platform-routes",
+      "breakpoints": true
     }
   ]
 }

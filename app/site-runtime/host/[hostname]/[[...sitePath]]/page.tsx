@@ -6,7 +6,7 @@ import {
   PublicSite,
 } from '@/components/sites/public-site';
 import { db } from '@/lib/db';
-import { resolvePublicSiteByHostname } from '@/modules/sites';
+import { resolvePublicSiteByHostname } from '@/modules/sites/application/public-resolution';
 
 type PageProps = {
   params: Promise<{ hostname: string; sitePath?: string[] }>;

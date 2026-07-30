@@ -5,7 +5,7 @@ import {
   PublicSite,
 } from '@/components/sites/public-site';
 import { db } from '@/lib/db';
-import { resolvePublicSiteByPlatformPath } from '@/modules/sites';
+import { resolvePublicSiteByPlatformPath } from '@/modules/sites/application/public-resolution';
 
 const resolve = (pathname: string) =>
   unstable_cache(

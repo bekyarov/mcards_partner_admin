@@ -42,6 +42,7 @@ import {
   SiteInvariantError,
   sitePermissionFor,
 } from './sites';
+import { ensureDefaultSitePlatformRoute } from './default-route';
 
 const idempotencyWindowMs = 24 * 60 * 60 * 1_000;
 
@@ -668,6 +669,12 @@ export async function decideSiteModerationSubmission(
         'distributor',
         submission.snapshot
       );
+      await ensureDefaultSitePlatformRoute(transaction, {
+        siteId: site.id,
+        ownerOrganizationId: site.ownerOrganizationId,
+        userId: input.userId,
+        now,
+      });
       const resolved = await resolvePublicationDependencies(transaction, {
         siteId: site.id,
         ownerOrganizationId: site.ownerOrganizationId,

@@ -1,10 +1,8 @@
 import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import {
-  resolvePublicSiteByHostname,
-  siteSitemapXml,
-} from '@/modules/sites';
+import { siteSitemapXml } from '@/modules/sites/application/public-metadata';
+import { resolvePublicSiteByHostname } from '@/modules/sites/application/public-resolution';
 
 export async function GET(
   _request: Request,

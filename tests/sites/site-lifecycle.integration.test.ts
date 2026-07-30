@@ -712,26 +712,14 @@ describe('NS01 site lifecycle', () => {
       siteType: 'agency',
       requestId: 'norma-route-target',
     });
-    const initial = await claimSitePlatformRoute(database, {
-      userId: id.agencyOwner,
-      ownerOrganizationId: id.agency,
-      siteType: 'agency',
-      siteId: agency.id,
-      slug: 'norma-agency-site',
-      requestId: 'norma-route-claim',
-    });
-    expect(initial).toMatchObject({
-      path: '/networks/norma-agency-site',
-      claimType: 'primary',
-      isPrimary: true,
-    });
-    const publicHome = await resolvePublicSiteByPlatformPath(database, {
-      pathname: '/networks/norma-agency-site',
-    });
-    expect(publicHome).toMatchObject({
+    await expect(
+      resolvePublicSiteByPlatformPath(database, {
+        pathname: '/networks/' + id.agency,
+      })
+    ).resolves.toMatchObject({
       kind: 'page',
       pagePath: '/',
-      canonicalBasePath: '/networks/norma-agency-site',
+      canonicalBasePath: '/networks/' + id.agency,
     });
     await expect(
       claimSitePlatformRoute(database, {
@@ -739,11 +727,34 @@ describe('NS01 site lifecycle', () => {
         ownerOrganizationId: id.agency,
         siteType: 'agency',
         siteId: agency.id,
-        slug: 'norma-agency-renamed',
+        slug: 'norma-agency-site',
         requestId: 'norma-route-change-without-confirmation',
       })
     ).rejects.toMatchObject({
       code: 'site_route_change_confirmation_required',
+    });
+    const initial = await claimSitePlatformRoute(database, {
+      userId: id.agencyOwner,
+      ownerOrganizationId: id.agency,
+      siteType: 'agency',
+      siteId: agency.id,
+      slug: 'norma-agency-site',
+      confirmPublishedRouteChange: true,
+      requestId: 'norma-route-claim',
+    });
+    expect(initial).toMatchObject({
+      path: '/networks/norma-agency-site',
+      claimType: 'primary',
+      isPrimary: true,
+    });
+    await expect(
+      resolvePublicSiteByPlatformPath(database, {
+        pathname: '/networks/' + id.agency + '/legal',
+      })
+    ).resolves.toEqual({
+      kind: 'redirect',
+      destinationPath: '/networks/norma-agency-site/legal',
+      permanent: true,
     });
     const renamed = await claimSitePlatformRoute(database, {
       userId: id.agencyOwner,
@@ -1121,6 +1132,15 @@ describe('NS01 site lifecycle', () => {
       publicationStatus: 'changes_pending',
       publishedVersionId: approved.version.id,
       draft: { revision: laterDraft.draft.revision },
+    });
+    await expect(
+      resolvePublicSiteByPlatformPath(database, {
+        pathname: '/networks/' + id.distributor,
+      })
+    ).resolves.toMatchObject({
+      kind: 'page',
+      pagePath: '/',
+      canonicalBasePath: '/networks/' + id.distributor,
     });
   });
 

@@ -2,10 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ApiError, apiHandler } from '@/lib/api/handler';
 import { db } from '@/lib/db';
-import {
-  createSupabaseSiteAssetStorage,
-  resolvePublishedSiteAsset,
-} from '@/modules/sites';
+import { resolvePublishedSiteAsset } from '@/modules/sites/application/assets';
+import { createSupabaseSiteAssetStorage } from '@/modules/sites/infrastructure/storage/supabase';
 
 export const GET = apiHandler(async (_request, context) => {
   const { assetId } = await context.params;
