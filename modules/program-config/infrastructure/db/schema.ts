@@ -29,6 +29,13 @@ import type {
   EntitlementSourceKind,
   EntitlementTransferBehavior,
 } from '../../domain/entitlement';
+import type {
+  AgencyFeatureProviderOperation,
+  AgencyFeatureProviderReconciliationStatus,
+  AgencyFeaturePolicySource,
+  FeatureCatalogPresentation,
+  FeatureSurface,
+} from '../../domain/feature-catalog';
 
 type ConfigurationJson = Record<string, unknown>;
 
@@ -37,7 +44,17 @@ export const featureCatalog = appSchema.table(
   {
     key: varchar('key', { length: 120 }).primaryKey(),
     name: varchar('name', { length: 160 }).notNull(),
+    description: text('description'),
     category: varchar('category', { length: 80 }).notNull(),
+    surface: varchar('surface', { length: 32 })
+      .$type<FeatureSurface>()
+      .notNull()
+      .default('configuration'),
+    required: boolean('required').notNull().default(false),
+    presentation: jsonb('presentation')
+      .$type<FeatureCatalogPresentation>()
+      .notNull()
+      .default({}),
     availability: varchar('availability', { length: 24 })
       .notNull()
       .default('available'),
@@ -62,12 +79,242 @@ export const featureCatalog = appSchema.table(
       sql`${table.availability} in ('available', 'restricted', 'retired')`
     ),
     check(
+      'feature_catalog_surface_check',
+      sql`${table.surface} in ('configuration', 'operational_module', 'cardholder_app')`
+    ),
+    check(
       'feature_catalog_schema_version_check',
       sql`${table.configurationSchemaVersion} > 0`
     ),
     index('feature_catalog_category_idx').on(
+      table.surface,
       table.category,
       table.availability
+    ),
+  ]
+);
+
+export const agencyFeaturePolicies = appSchema.table(
+  'agency_feature_policies',
+  {
+    partnerOrganizationId: uuid('partner_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    allowed: boolean('allowed').notNull(),
+    revision: integer('revision').notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    source: varchar('source', { length: 32 })
+      .$type<AgencyFeaturePolicySource>()
+      .notNull(),
+    effectiveGrantIds: jsonb('effective_grant_ids')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    transferBehavior: varchar('transfer_behavior', { length: 32 })
+      .$type<EntitlementTransferBehavior>()
+      .notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'agency_feature_policies_pk',
+      columns: [
+        table.partnerOrganizationId,
+        table.distributorOrganizationId,
+        table.featureKey,
+      ],
+    }),
+    check(
+      'agency_feature_policies_organization_check',
+      sql`${table.partnerOrganizationId} <> ${table.distributorOrganizationId}`
+    ),
+    check('agency_feature_policies_revision_check', sql`${table.revision} > 0`),
+    check(
+      'agency_feature_policies_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'agency_feature_policies_source_check',
+      sql`${table.source} in ('provisioning', 'agency_management', 'governance_transfer')`
+    ),
+    check(
+      'agency_feature_policies_transfer_behavior_check',
+      sql`${table.transferBehavior} in ('retain', 'revoke', 'inherit_from_target', 'requires_review')`
+    ),
+    index('agency_feature_policies_distributor_idx').on(
+      table.distributorOrganizationId,
+      table.allowed,
+      table.featureKey
+    ),
+  ]
+);
+
+export const agencyFeaturePolicyVersions = appSchema.table(
+  'agency_feature_policy_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    partnerOrganizationId: uuid('partner_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    revision: integer('revision').notNull(),
+    allowed: boolean('allowed').notNull(),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    source: varchar('source', { length: 32 })
+      .$type<AgencyFeaturePolicySource>()
+      .notNull(),
+    effectiveGrantIds: jsonb('effective_grant_ids')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    transferBehavior: varchar('transfer_behavior', { length: 32 })
+      .$type<EntitlementTransferBehavior>()
+      .notNull(),
+    reason: text('reason').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('agency_feature_policy_versions_revision_unique').on(
+      table.partnerOrganizationId,
+      table.distributorOrganizationId,
+      table.featureKey,
+      table.revision
+    ),
+    check(
+      'agency_feature_policy_versions_organization_check',
+      sql`${table.partnerOrganizationId} <> ${table.distributorOrganizationId}`
+    ),
+    check(
+      'agency_feature_policy_versions_revision_check',
+      sql`${table.revision} > 0`
+    ),
+    check(
+      'agency_feature_policy_versions_hash_check',
+      sql`${table.contentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'agency_feature_policy_versions_source_check',
+      sql`${table.source} in ('provisioning', 'agency_management', 'governance_transfer')`
+    ),
+    check(
+      'agency_feature_policy_versions_transfer_behavior_check',
+      sql`${table.transferBehavior} in ('retain', 'revoke', 'inherit_from_target', 'requires_review')`
+    ),
+    check(
+      'agency_feature_policy_versions_reason_check',
+      sql`length(${table.reason}) between 3 and 2000`
+    ),
+    index('agency_feature_policy_versions_history_idx').on(
+      table.distributorOrganizationId,
+      table.featureKey,
+      table.revision
+    ),
+  ]
+);
+
+export const agencyFeatureProviderProjections = appSchema.table(
+  'agency_feature_provider_projections',
+  {
+    partnerOrganizationId: uuid('partner_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    featureKey: varchar('feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    desiredAllowed: boolean('desired_allowed').notNull(),
+    desiredRevision: integer('desired_revision').notNull(),
+    desiredContentHash: varchar('desired_content_hash', { length: 64 }).notNull(),
+    source: varchar('source', { length: 32 })
+      .$type<AgencyFeaturePolicySource>()
+      .notNull(),
+    effectiveGrantIds: jsonb('effective_grant_ids')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    transferBehavior: varchar('transfer_behavior', { length: 32 })
+      .$type<EntitlementTransferBehavior>()
+      .notNull(),
+    expectedOperation: varchar('expected_operation', { length: 48 })
+      .$type<AgencyFeatureProviderOperation>()
+      .notNull(),
+    reconciliationStatus: varchar('reconciliation_status', { length: 40 })
+      .$type<AgencyFeatureProviderReconciliationStatus>()
+      .notNull(),
+    connectionId: uuid('connection_id'),
+    agencyMarketerMappingId: uuid('agency_marketer_mapping_id'),
+    mappingSetId: uuid('mapping_set_id'),
+    providerFeatureId: uuid('provider_feature_id'),
+    providerSyndicationId: uuid('provider_syndication_id'),
+    providerDistributorId: uuid('provider_distributor_id'),
+    providerAssignmentId: uuid('provider_assignment_id'),
+    lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }),
+    lastEvidence: jsonb('last_evidence').$type<Record<string, unknown> | null>(),
+    safeErrorCode: varchar('safe_error_code', { length: 100 }),
+    safeErrorMessage: varchar('safe_error_message', { length: 500 }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'agency_feature_provider_projections_pk',
+      columns: [
+        table.partnerOrganizationId,
+        table.distributorOrganizationId,
+        table.featureKey,
+      ],
+    }),
+    check(
+      'agency_feature_provider_projections_revision_check',
+      sql`${table.desiredRevision} > 0`
+    ),
+    check(
+      'agency_feature_provider_projections_hash_check',
+      sql`${table.desiredContentHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'agency_feature_provider_projections_operation_check',
+      sql`${table.expectedOperation} in ('read_only_observation', 'admin_syndication_reconcile', 'marketer_assignment_reconcile', 'distributor_card_reconcile', 'distributor_card_cleanup')`
+    ),
+    check(
+      'agency_feature_provider_projections_status_check',
+      sql`${table.reconciliationStatus} in ('mapping_required', 'admin_required', 'assignment_required', 'card_reconciliation_required', 'cleanup_pending', 'reconciled', 'divergent', 'blocked')`
+    ),
+    index('agency_feature_provider_projections_status_idx').on(
+      table.reconciliationStatus,
+      table.expectedOperation,
+      table.updatedAt
+    ),
+    index('agency_feature_provider_projections_distributor_idx').on(
+      table.distributorOrganizationId,
+      table.featureKey
     ),
   ]
 );

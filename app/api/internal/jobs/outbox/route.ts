@@ -11,6 +11,7 @@ import {
 import { constantTimeEqual } from '@/platform/security/constant-time';
 import { recordServiceHeartbeat } from '@/platform/health';
 import { runInvitationMaintenance } from '@/modules/identity-access/application/identity-maintenance';
+import { createAgencyFeaturePolicyChangedHandler } from '@/modules/integrations-mcards';
 import {
   createOperationalExportHandler,
   createTransactionSyncHandler,
@@ -68,6 +69,10 @@ export async function POST(request: Request) {
         [
           'mcards.transactions.sync',
           createTransactionSyncHandler(db),
+        ],
+        [
+          'agency.feature_policy.changed',
+          createAgencyFeaturePolicyChangedHandler(db),
         ],
         [
           'analytics.operational_export.generate',

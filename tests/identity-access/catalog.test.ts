@@ -75,6 +75,23 @@ describe('authorization catalog', () => {
     }
   });
 
+  it('reserves Agency feature-ceiling changes for critical Partner roles', () => {
+    const partnerOwner = systemRoleCatalog.find(
+      ({ key }) => key === 'partner_owner'
+    );
+    const partnerAdmin = systemRoleCatalog.find(
+      ({ key }) => key === 'partner_admin'
+    );
+    const partnerOperator = systemRoleCatalog.find(
+      ({ key }) => key === 'partner_operator'
+    );
+    expect(partnerOwner?.permissionKeys).toContain('partner.features.manage');
+    expect(partnerAdmin?.permissionKeys).toContain('partner.features.manage');
+    expect(partnerOperator?.permissionKeys).not.toContain(
+      'partner.features.manage'
+    );
+  });
+
   it('keeps support elevation profiles inside the canonical permission catalog', () => {
     const permissionKeys = new Set<string>(permissionCatalog.map(({ key }) => key));
     for (const organizationType of ['partner', 'distributor'] as const) {

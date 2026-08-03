@@ -102,7 +102,7 @@ const cardProductSchema = z.object({
   }).strict().optional(),
 }).strict();
 
-const appModuleSchema = z.object({
+const appModuleV1Schema = z.object({
   key: z.string()
     .max(120)
     .regex(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/),
@@ -111,32 +111,57 @@ const appModuleSchema = z.object({
   order: z.number().int().min(0).max(1_000),
 }).strict();
 
-const appCompositionSchema = z.object({
+export const appInstallStates = ['available', 'preinstalled'] as const;
+export type AppInstallState = (typeof appInstallStates)[number];
+
+const appModuleV2Schema = z.object({
+  key: z.string()
+    .max(120)
+    .regex(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/),
+  installState: z.enum(appInstallStates),
+  order: z.number().int().min(0).max(1_000),
+}).strict();
+
+function uniqueAppModules<T extends { key: string; order: number }>(
+  modules: T[],
+  context: z.RefinementCtx
+) {
+  const keys = new Set<string>();
+  const orders = new Set<number>();
+  for (const [index, module] of modules.entries()) {
+    if (keys.has(module.key)) {
+      context.addIssue({
+        code: 'custom',
+        path: [index, 'key'],
+        message: 'Module keys must be unique',
+      });
+    }
+    if (orders.has(module.order)) {
+      context.addIssue({
+        code: 'custom',
+        path: [index, 'order'],
+        message: 'Module order values must be unique',
+      });
+    }
+    keys.add(module.key);
+    orders.add(module.order);
+  }
+}
+
+const appCompositionV1Schema = z.object({
   homeTitle: nonEmptyText(120),
   supportUrl: optionalHttpsUrl,
-  modules: z.array(appModuleSchema).max(40).superRefine((modules, context) => {
-    const keys = new Set<string>();
-    const orders = new Set<number>();
-    for (const [index, module] of modules.entries()) {
-      if (keys.has(module.key)) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'key'],
-          message: 'Module keys must be unique',
-        });
-      }
-      if (orders.has(module.order)) {
-        context.addIssue({
-          code: 'custom',
-          path: [index, 'order'],
-          message: 'Module order values must be unique',
-        });
-      }
-      keys.add(module.key);
-      orders.add(module.order);
-    }
-  }),
+  modules: z.array(appModuleV1Schema).max(40).superRefine(uniqueAppModules),
 }).strict();
+
+export const appCompositionV2Schema = z.object({
+  homeTitle: nonEmptyText(120),
+  supportUrl: optionalHttpsUrl,
+  modules: z.array(appModuleV2Schema).max(40).superRefine(uniqueAppModules),
+}).strict();
+
+export type AppCompositionV1 = z.infer<typeof appCompositionV1Schema>;
+export type AppCompositionV2 = z.infer<typeof appCompositionV2Schema>;
 
 const benefitProgramSchema = z.object({
   name: nonEmptyText(120),
@@ -189,7 +214,7 @@ const operationalSettingsSchema = z.object({
 export const configurationSchemas = {
   brand: brandSchema,
   card_product: cardProductSchema,
-  app_composition: appCompositionSchema,
+  app_composition: appCompositionV2Schema,
   benefit_program: benefitProgramSchema,
   currency_display: currencyDisplaySchema,
   operational_settings: operationalSettingsSchema,
@@ -209,7 +234,7 @@ export const configurationRegistry = {
     audiences: ['admin', 'signup', 'cardholder'],
   },
   app_composition: {
-    schemaVersion: 1,
+    schemaVersion: 2,
     publishOrder: 30,
     entitlementKey: 'configuration.app_composition',
     audiences: ['admin', 'cardholder'],
@@ -242,9 +267,9 @@ export const configurationRegistry = {
   }
 >;
 
-export type ConfigurationDocument = z.infer<
-  (typeof configurationSchemas)[ConfigurationKind]
->;
+export type ConfigurationDocument =
+  | z.infer<(typeof configurationSchemas)[ConfigurationKind]>
+  | AppCompositionV1;
 
 export function parseConfigurationDocument(
   kind: ConfigurationKind,
@@ -252,12 +277,18 @@ export function parseConfigurationDocument(
   document: unknown
 ): ConfigurationDocument {
   const registration = configurationRegistry[kind];
-  if (schemaVersion !== registration.schemaVersion) {
+  const schema =
+    kind === 'app_composition' && schemaVersion === 1
+      ? appCompositionV1Schema
+      : schemaVersion === registration.schemaVersion
+        ? configurationSchemas[kind]
+        : null;
+  if (!schema) {
     throw new ConfigurationValidationError(
       `Unsupported ${kind} schema version ${schemaVersion}`
     );
   }
-  const result = configurationSchemas[kind].safeParse(document);
+  const result = schema.safeParse(document);
   if (!result.success) {
     throw new ConfigurationValidationError(
       `Invalid ${kind} configuration`,
@@ -268,6 +299,33 @@ export function parseConfigurationDocument(
     );
   }
   return result.data;
+}
+
+/**
+ * Converts every persisted app-composition version into the canonical v2
+ * intent used by marketplace DTOs and provider planning. Display metadata is
+ * deliberately discarded; catalog presentation is joined by stable key.
+ */
+export function normalizeAppCompositionDocument(
+  schemaVersion: number,
+  document: unknown
+): AppCompositionV2 {
+  const parsed = parseConfigurationDocument(
+    'app_composition',
+    schemaVersion,
+    document
+  );
+  if (schemaVersion === 2) return parsed as AppCompositionV2;
+  const legacy = parsed as AppCompositionV1;
+  return {
+    homeTitle: legacy.homeTitle,
+    ...(legacy.supportUrl ? { supportUrl: legacy.supportUrl } : {}),
+    modules: legacy.modules.map(({ key, enabled, order }) => ({
+      key,
+      installState: enabled ? 'preinstalled' : 'available',
+      order,
+    })),
+  };
 }
 
 export function configurationKindsForAudience(

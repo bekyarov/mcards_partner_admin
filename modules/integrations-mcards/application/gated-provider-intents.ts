@@ -7,6 +7,7 @@ import {
 import { withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
 import { withAuthorizedRequest } from '@/modules/identity-access/application/request-context';
 import type { AuthorizationDecision } from '@/modules/identity-access/domain/authorization';
+import { agencyFeatureProviderProjections } from '@/modules/program-config/infrastructure/db/schema';
 import { canonicalSha256 } from '@/platform/idempotency';
 import {
   parseGatedProviderIntent,
@@ -21,6 +22,7 @@ import {
   externalConnections,
   externalMappings,
   mCardsMappingSets,
+  providerFeatureCatalogLinks,
   providerGatedIntents,
 } from '../infrastructure/db/schema';
 import type { MCardsProviderPorts } from '../infrastructure/http/provider-ports';
@@ -133,6 +135,23 @@ export async function requestMarketerAssignmentIntent(
         .from(externalMappings)
         .where(eq(externalMappings.mappingSetId, mappingSet.id));
       const providerDistributorId = resourceId(resources, 'distributor');
+      const [featureLink] = await transaction
+        .select({ featureKey: providerFeatureCatalogLinks.featureKey })
+        .from(providerFeatureCatalogLinks)
+        .where(
+          and(
+            eq(providerFeatureCatalogLinks.connectionId, input.connectionId),
+            eq(
+              providerFeatureCatalogLinks.providerFeatureExternalId,
+              document.featureId
+            ),
+            eq(providerFeatureCatalogLinks.status, 'active')
+          )
+        )
+        .limit(1);
+      if (!featureLink) {
+        invalidChain('The provider feature has no reviewed local catalog link');
+      }
       const cardIds = new Set(
         resources
           .filter(({ resourceType }) => resourceType === 'distributor_card')
@@ -251,6 +270,46 @@ export async function requestMarketerAssignmentIntent(
         })
         .returning();
       const intent = rows[0]!;
+      const attemptedAt = new Date();
+      await transaction
+        .update(agencyFeatureProviderProjections)
+        .set({
+          connectionId: input.connectionId,
+          agencyMarketerMappingId: agencyMapping.id,
+          mappingSetId: mappingSet.id,
+          providerFeatureId: document.featureId,
+          providerSyndicationId: document.syndicationId,
+          providerDistributorId,
+          providerAssignmentId: assignmentId ?? null,
+          expectedOperation: 'marketer_assignment_reconcile',
+          reconciliationStatus: 'assignment_required',
+          lastAttemptAt: attemptedAt,
+          lastEvidence: {
+            intentId: intent.id,
+            status: intent.status,
+            operation: document.operation.action,
+          },
+          safeErrorCode: null,
+          safeErrorMessage: null,
+          updatedAt: attemptedAt,
+          updatedByUserId: input.userId,
+        })
+        .where(
+          and(
+            eq(
+              agencyFeatureProviderProjections.partnerOrganizationId,
+              input.partnerOrganizationId
+            ),
+            eq(
+              agencyFeatureProviderProjections.distributorOrganizationId,
+              input.distributorOrganizationId
+            ),
+            eq(
+              agencyFeatureProviderProjections.featureKey,
+              featureLink.featureKey
+            )
+          )
+        );
       await appendAuditEvent(transaction, {
         ...auditActorFromAuthorization(input.userId, decision),
         selectedOrganizationId: input.partnerOrganizationId,
@@ -326,7 +385,9 @@ export async function reviewGatedProviderIntent(
           intentKind: intent.intentKind,
           gateCode: intent.gateCode,
           reviewNote,
-          providerDispatchAvailable: false,
+          providerDispatchAvailable:
+            intent.intentKind === 'marketer_assignment' &&
+            input.decision === 'approved',
         },
       });
       return gatedIntentResult(intent);
@@ -370,7 +431,13 @@ export async function listPartnerMarketerAssignmentIntents(
         executionPolicy: {
           agencyRole: 'request_or_moderate' as const,
           providerExecutor: 'platform_only' as const,
-          providerDispatchAvailable: false as const,
+          providerDispatchAvailable: true as const,
+          operationFlags: [
+            'mcards.commands.marketer_assignment_create',
+            'mcards.commands.marketer_assignment_update',
+            'mcards.commands.marketer_assignment_remove',
+            'mcards.commands.marketer_syndication_settings',
+          ] as const,
           gates: ['D04', 'D05', 'D11'] as const,
         },
       };
@@ -818,7 +885,8 @@ function gatedIntentResult(
     requestedAt: row.requestedAt.toISOString(),
     reviewedAt: row.reviewedAt?.toISOString() ?? null,
     reviewNote: row.reviewNote,
-    providerDispatchAvailable: false as const,
+    providerDispatchAvailable:
+      row.intentKind === 'marketer_assignment' && row.status === 'approved',
   };
 }
 

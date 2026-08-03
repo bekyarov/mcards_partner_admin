@@ -3,6 +3,7 @@ import type { Database } from '../../lib/db';
 import { syncSystemAuthorizationCatalog } from '../../db/seeds/authorization-catalog';
 import {
   approvePlatformAdminFeatureDraft,
+  createPlatformProviderFeature,
   createMCardsProviderPorts,
   distributionOperations,
   executePlatformAdminSyndicationCommand,
@@ -14,6 +15,8 @@ import {
   removePlatformAdminFeatureBanner,
   savePlatformAdminFeatureDraft,
   stagePlatformAdminFeatureAsset,
+  syncPlatformProviderFeatureCatalog,
+  loadPlatformProviderFeatureCatalog,
   type AdminV1Port,
   type ConfigurationAssetScannerPort,
   type ConfigurationAssetStoragePort,
@@ -94,6 +97,95 @@ afterAll(async () => {
 });
 
 describe('M03 platform Admin feature control', () => {
+  it('creates a provider feature once and mirrors authoritative read-back', async () => {
+    const provider = fakeAdminProvider();
+    const input = {
+      userId: id.admin,
+      connectionId: id.connection,
+      idempotencyKey: '98300000-0000-4000-8000-000000000010',
+      requestId: 'mensa-admin-feature-create',
+      feature: {
+        marketer_uuid: id.marketer,
+        type: 'app',
+        subtype: 'rewards',
+        offer_type: 'standard',
+        display_title: 'Created rewards',
+        display_subtitle: 'Created in Network Builder',
+        display_description: 'A provider-authoritative feature.',
+        status: 'active',
+        category: 'Rewards',
+        unrestricted: false,
+      },
+    };
+    const created = await createPlatformProviderFeature(database, input, {
+      ports: provider.ports,
+      flagEnabled: () => true,
+    });
+    expect(created).toMatchObject({
+      commandKind: 'admin_feature_create',
+      status: 'succeeded',
+      reconciliationStatus: 'matched',
+      dispatchCount: 1,
+      providerFeatureId: id.feature,
+      featureKey: 'app.provider_rewards',
+    });
+    expect(provider.writes).toEqual([
+      {
+        operationKey: mensaAdminOperations.createFeature.key,
+        request: input.feature,
+      },
+    ]);
+    const replay = await createPlatformProviderFeature(
+      database,
+      { ...input, requestId: 'mensa-admin-feature-create-replay' },
+      { ports: provider.ports, flagEnabled: () => true }
+    );
+    expect(replay.commandId).toBe(created.commandId);
+    expect(provider.writes).toHaveLength(1);
+    const mirrored = await loadPlatformProviderFeatureCatalog(database, {
+      userId: id.admin,
+      connectionId: id.connection,
+      requestId: 'mensa-admin-feature-created-catalog',
+    });
+    expect(mirrored.items).toEqual([
+      expect.objectContaining({
+        providerFeatureId: id.feature,
+        localFeatureKey: 'app.provider_rewards',
+        displayTitle: 'Created rewards',
+        providerStatus: 'active',
+      }),
+    ]);
+  });
+
+  it('synchronizes the complete Admin feature catalog into the mirror', async () => {
+    const provider = fakeAdminProvider();
+    const result = await syncPlatformProviderFeatureCatalog(
+      database,
+      {
+        userId: id.admin,
+        connectionId: id.connection,
+        requestId: 'mensa-admin-feature-catalog-sync',
+      },
+      { ports: provider.ports }
+    );
+    expect(result).toMatchObject({
+      observedCount: 1,
+      pageCount: 1,
+    });
+    const mirrored = await loadPlatformProviderFeatureCatalog(database, {
+      userId: id.admin,
+      connectionId: id.connection,
+      requestId: 'mensa-admin-feature-catalog-read',
+      query: 'Rewards',
+    });
+    expect(mirrored.pagination.totalCount).toBe(1);
+    expect(mirrored.items[0]).toMatchObject({
+      providerFeatureId: id.feature,
+      localFeatureKey: 'app.provider_rewards',
+      displayTitle: 'Rewards',
+    });
+  });
+
   it('pins approved intent, dispatches once, reconciles, and replays', async () => {
     const provider = fakeAdminProvider();
     const draft = await savePlatformAdminFeatureDraft(database, {
@@ -178,7 +270,7 @@ describe('M03 platform Admin feature control', () => {
     });
   });
 
-  it('keeps D11 modes disabled while allowing approved status updates', async () => {
+  it('executes exact approved assignment-mode and status updates behind the operation flag', async () => {
     const provider = fakeAdminProvider();
     const first = await savePlatformAdminFeatureDraft(database, {
       userId: id.admin,
@@ -221,8 +313,12 @@ describe('M03 platform Admin feature control', () => {
         },
         { ports: provider.ports, flagEnabled: () => true }
       )
-    ).rejects.toMatchObject({ code: 'provider_contract_gate_d11' });
-    expect(provider.writes).toHaveLength(0);
+    ).resolves.toMatchObject({
+      commandKind: 'admin_feature_syndication_update',
+      status: 'succeeded',
+      reconciliationStatus: 'matched',
+    });
+    expect(provider.writes).toHaveLength(1);
 
     const second = await savePlatformAdminFeatureDraft(database, {
       userId: id.admin,
@@ -624,6 +720,8 @@ function fakeAdminProvider(
       let data: unknown;
       if (operation.key === distributionOperations.adminFeature.key) {
         data = feature;
+      } else if (operation.key === distributionOperations.adminFeatures.key) {
+        data = { features: [feature], pagination: page(1) };
       } else if (
         operation.key === distributionOperations.adminBannerImages.key
       ) {
@@ -662,11 +760,21 @@ function fakeAdminProvider(
         }
         Object.assign(feature, input.request);
         data = { feature };
+      } else if (operation.key === mensaAdminOperations.createFeature.key) {
+        Object.assign(feature, input.request);
+        data = { feature };
       } else if (
         operation.key === mensaAdminOperations.updateSyndication.key
       ) {
+        const request = input.request as {
+          status?: string;
+          assignment_mode?: string;
+        };
         Object.assign(syndication, {
-          status: (input.request as { status: string }).status,
+          ...(request.status ? { status: request.status } : {}),
+          ...(request.assignment_mode
+            ? { assignment_mode: request.assignment_mode }
+            : {}),
         });
         data = { syndication };
       } else if (
@@ -731,6 +839,11 @@ function fakeAdminProvider(
         data: operation.responseSchema.parse(data),
         evidence: evidence(operation.key, input, 'marketer-read'),
       };
+    },
+    async write<TRequest, TResponse>(
+      operation: ProviderWriteOperation<TRequest, TResponse>
+    ): Promise<ProviderResponse<TResponse>> {
+      throw new Error(`Unexpected Marketer write ${operation.key}`);
     },
   };
   return {

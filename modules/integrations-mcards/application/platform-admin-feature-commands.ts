@@ -45,6 +45,10 @@ import {
 
 const adminFeatureFlag =
   'mcards.commands.admin_feature_update' as const satisfies ServerFeatureFlag;
+const adminDistributionFlag =
+  'mcards.commands.admin_distribution' as const satisfies ServerFeatureFlag;
+const adminSyndicationFlag =
+  'mcards.commands.admin_syndications' as const satisfies ServerFeatureFlag;
 
 type Dependencies = {
   ports?: MCardsProviderPorts;
@@ -74,7 +78,7 @@ export async function publishPlatformAdminFeaturePatch(
   },
   dependencies: Dependencies = {}
 ) {
-  assertAdminFeatureFlag(dependencies);
+  assertAdminFeatureFlag(dependencies, adminFeatureFlag);
   const ports = dependencies.ports ?? createMCardsProviderPorts();
   const authority = await withAuthorizedPlatformRequest(
     database,
@@ -133,6 +137,7 @@ export async function publishPlatformAdminFeaturePatch(
     authority,
     operation: mensaAdminOperations.patchFeature,
     commandKind: 'admin_feature_update',
+    flagKey: adminFeatureFlag,
     inputHash,
     safeInput: {
       version: authority.version,
@@ -195,6 +200,132 @@ export async function publishPlatformAdminFeaturePatch(
   });
 }
 
+export async function publishPlatformAdminFeatureDistribution(
+  database: Database,
+  input: {
+    userId: string;
+    connectionId: string;
+    featureKey: string;
+    versionId: string;
+    idempotencyKey: string;
+    requestId: string;
+  },
+  dependencies: Dependencies = {}
+) {
+  assertAdminFeatureFlag(dependencies, adminDistributionFlag);
+  const ports = dependencies.ports ?? createMCardsProviderPorts();
+  const authority = await withAuthorizedPlatformRequest(
+    database,
+    {
+      userId: input.userId,
+      permissionKey: 'platform.integrations.manage',
+      requestId: input.requestId,
+    },
+    ({ transaction }) => loadFeatureAuthority(transaction, input)
+  );
+  const intent = authority.document.distributionIntent;
+  if (!intent) {
+    throw new ProviderCommandInvariantError(
+      'The approved version has no distribution intent',
+      'provider_feature_distribution_not_approved'
+    );
+  }
+  const request = {
+    distribution_mode: intent.distributionMode,
+    marketer_assignment_mode: intent.marketerAssignmentMode,
+  };
+  const inputHash = await canonicalSha256({
+    connectionId: input.connectionId,
+    providerFeatureId: authority.providerFeatureId,
+    versionId: authority.versionId,
+    contentHash: authority.contentHash,
+    request,
+  });
+  const replay = await loadPlatformCommandReplay(database, {
+    userId: input.userId,
+    operationKey: mensaAdminOperations.updateDistribution.key,
+    idempotencyKey: input.idempotencyKey,
+    inputHash,
+    requestId: input.requestId,
+  });
+  if (replay) return commandResult(replay);
+  const [preflight, impact] = await Promise.all([
+    ports.admin.read(distributionOperations.adminFeature, {
+      connection: authority.connection,
+      correlationId: `${input.requestId}:preflight`,
+      pathParameters: { feature_uuid: authority.providerFeatureId },
+    }),
+    loadAdminFeatureImpact(
+      ports,
+      authority.connection,
+      authority.providerFeatureId,
+      `${input.requestId}:preflight`
+    ),
+  ]);
+  const matches = (value: Record<string, unknown>) =>
+    value.distribution_mode === request.distribution_mode &&
+    value.marketer_assignment_mode === request.marketer_assignment_mode;
+  const noop = matches(preflight.data);
+  const prepared = await persistPlatformFeatureCommand(database, {
+    ...input,
+    authority,
+    operation: mensaAdminOperations.updateDistribution,
+    commandKind: 'admin_feature_distribution_update',
+    flagKey: adminDistributionFlag,
+    inputHash,
+    safeInput: {
+      version: authority.version,
+      distributionIntent: intent,
+      currentFeature: preflight.data,
+      impact: impactSummary(impact),
+    },
+    noop,
+  });
+  if (prepared.replay || noop) return commandResult(prepared.command);
+
+  let writeResult: ProviderResponse<unknown> | null = null;
+  let writeError: MCardsProviderError | null = null;
+  try {
+    writeResult = await ports.admin.write(
+      mensaAdminOperations.updateDistribution,
+      {
+        connection: authority.connection,
+        correlationId: input.requestId,
+        pathParameters: { feature_uuid: authority.providerFeatureId },
+        request,
+      }
+    );
+  } catch (error) {
+    if (!(error instanceof MCardsProviderError)) throw error;
+    writeError = error;
+  }
+  let readback: ProviderResponse<Record<string, unknown>> | null = null;
+  let readbackError: MCardsProviderError | null = null;
+  if (!writeError || !isDefiniteWriteFailure(writeError)) {
+    try {
+      readback = await ports.admin.read(distributionOperations.adminFeature, {
+        connection: authority.connection,
+        correlationId: `${input.requestId}:readback`,
+        pathParameters: { feature_uuid: authority.providerFeatureId },
+      });
+    } catch (error) {
+      if (!(error instanceof MCardsProviderError)) throw error;
+      readbackError = error;
+    }
+  }
+  return finalizePlatformFeatureCommand(database, {
+    ...input,
+    authority,
+    commandId: prepared.command.id,
+    desiredMatches: matches,
+    writeResult,
+    writeError,
+    readback,
+    readbackError,
+    publishVersionOnMatch: false,
+  });
+}
+
 export async function executePlatformAdminSyndicationCommand(
   database: Database,
   input: {
@@ -208,7 +339,7 @@ export async function executePlatformAdminSyndicationCommand(
   },
   dependencies: Dependencies = {}
 ) {
-  assertAdminFeatureFlag(dependencies);
+  assertAdminFeatureFlag(dependencies, adminSyndicationFlag);
   const ports = dependencies.ports ?? createMCardsProviderPorts();
   const authority = await withAuthorizedPlatformRequest(
     database,
@@ -227,12 +358,6 @@ export async function executePlatformAdminSyndicationCommand(
     throw new ProviderCommandInvariantError(
       'The approved version does not contain this syndication intent',
       'provider_feature_syndication_not_approved'
-    );
-  }
-  if (intent.action === 'update' && intent.assignmentMode) {
-    throw new ProviderCommandInvariantError(
-      'Syndication assignment-mode mutation is disabled by D11',
-      'provider_contract_gate_d11'
     );
   }
   const operation =
@@ -290,6 +415,7 @@ export async function executePlatformAdminSyndicationCommand(
     authority,
     operation,
     commandKind,
+    flagKey: adminSyndicationFlag,
     inputHash,
     safeInput: {
       version: authority.version,
@@ -327,7 +453,12 @@ export async function executePlatformAdminSyndicationCommand(
                 feature_uuid: authority.providerFeatureId,
                 syndication_uuid: input.syndicationId,
               },
-              request: { status: intent.status! },
+              request: {
+                ...(intent.status ? { status: intent.status } : {}),
+                ...(intent.assignmentMode
+                  ? { assignment_mode: intent.assignmentMode }
+                  : {}),
+              },
             }
           );
   } catch (error) {
@@ -394,7 +525,7 @@ export async function removePlatformAdminFeatureBanner(
   },
   dependencies: Dependencies = {}
 ) {
-  assertAdminFeatureFlag(dependencies);
+  assertAdminFeatureFlag(dependencies, adminFeatureFlag);
   const ports = dependencies.ports ?? createMCardsProviderPorts();
   const authority = await withAuthorizedPlatformRequest(
     database,
@@ -452,6 +583,7 @@ export async function removePlatformAdminFeatureBanner(
     authority,
     operation: mensaAdminOperations.removeBannerImage,
     commandKind: 'admin_feature_asset_remove',
+    flagKey: adminFeatureFlag,
     inputHash,
     safeInput: {
       version: authority.version,
@@ -645,8 +777,10 @@ async function persistPlatformFeatureCommand(
     commandKind:
       | 'admin_feature_update'
       | 'admin_feature_asset_remove'
+      | 'admin_feature_distribution_update'
       | 'admin_feature_syndication_update'
       | 'admin_feature_syndication_remove';
+    flagKey: ServerFeatureFlag;
     inputHash: string;
     safeInput: Record<string, unknown>;
     noop: boolean;
@@ -691,7 +825,7 @@ async function persistPlatformFeatureCommand(
           providerFeatureVersionId: input.authority.versionId,
           commandKind: input.commandKind,
           operationKey: input.operation.key,
-          flagKey: adminFeatureFlag,
+          flagKey: input.flagKey,
           aggregateType: 'admin_feature',
           aggregateExternalId: input.authority.providerFeatureId,
           idempotencyKey: input.idempotencyKey,
@@ -915,10 +1049,13 @@ async function finalizePlatformFeatureCommand(
   );
 }
 
-function assertAdminFeatureFlag(dependencies: Dependencies) {
+function assertAdminFeatureFlag(
+  dependencies: Dependencies,
+  flag: ServerFeatureFlag
+) {
   const enabled =
-    dependencies.flagEnabled?.(adminFeatureFlag)
-    ?? isServerFeatureEnabled(adminFeatureFlag);
+    dependencies.flagEnabled?.(flag)
+    ?? isServerFeatureEnabled(flag);
   if (!enabled) {
     throw new ProviderCommandInvariantError(
       'Admin feature commands are disabled',

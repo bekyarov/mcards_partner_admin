@@ -21,6 +21,12 @@ import { claimIdempotencyKey, completeIdempotencyKey } from '@/platform/idempote
 import { enqueueOutboxJob } from '@/platform/jobs';
 import { getInvitationTokenService } from '@/platform/security/invitation-token-config';
 import { provisionInitialSite } from '@/modules/sites/application/sites';
+import {
+  applyAgencyFeaturePolicySet,
+  configurationKinds,
+  provisionInitialAppComposition,
+  type AppCompositionV2,
+} from '@/modules/program-config';
 import type { OrganizationStatus, OrganizationType } from '../domain/organization';
 import {
   canTransitionOrganizationStatus,
@@ -556,6 +562,10 @@ export async function createGovernedDistributor(
     brandColor?: string | null;
     timeZone: string;
     defaultCurrency: string;
+    allowedAppFeatureKeys?: readonly string[];
+    initialPreinstalledAppFeatureKeys?: readonly string[];
+    initialAppCompositionModules?: AppCompositionV2['modules'];
+    operationalModuleKeys?: readonly string[];
     idempotencyKey: string;
     requestId: string;
   }
@@ -589,6 +599,13 @@ export async function createGovernedDistributor(
           verticalKey: input.verticalKey,
           timeZone: input.timeZone,
           defaultCurrency: input.defaultCurrency,
+          allowedAppFeatureKeys: [...(input.allowedAppFeatureKeys ?? [])].sort(),
+          initialPreinstalledAppFeatureKeys: [
+            ...(input.initialPreinstalledAppFeatureKeys ?? []),
+          ].sort(),
+          initialAppCompositionModules:
+            input.initialAppCompositionModules ?? null,
+          operationalModuleKeys: [...(input.operationalModuleKeys ?? [])].sort(),
         },
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       });
@@ -644,6 +661,38 @@ export async function createGovernedDistributor(
         createdByUserId: input.userId,
         updatedByUserId: input.userId,
       });
+      const policy = await applyAgencyFeaturePolicySet(transaction, {
+        actorUserId: input.userId,
+        partnerOrganizationId: input.partnerOrganizationId,
+        distributorOrganizationId,
+        allowedFeatureKeys: [
+          ...configurationKinds.map((kind) => `configuration.${kind}`),
+          ...(input.allowedAppFeatureKeys ?? []),
+          ...(input.operationalModuleKeys ?? []),
+        ],
+        surfaces: ['configuration', 'operational_module', 'cardholder_app'],
+        source: 'provisioning',
+        transferBehavior: 'revoke',
+        reason: 'Initial Agency-approved Distributor feature policy',
+        now,
+      });
+      const allowedAppFeatureKeys = policy.allowedFeatureKeys.filter((key) =>
+        key.startsWith('app.')
+      );
+      const initialAppComposition = await provisionInitialAppComposition(
+        transaction,
+        {
+          actorUserId: input.userId,
+          distributorOrganizationId,
+          organizationName: name,
+          allowedFeatureKeys: allowedAppFeatureKeys,
+          preinstalledFeatureKeys:
+            input.initialPreinstalledAppFeatureKeys ?? [],
+          initialModules: input.initialAppCompositionModules,
+          requestId: input.requestId,
+          now,
+        }
+      );
       await transaction.execute(sql`
         select set_config('app.selected_organization_id', ${distributorOrganizationId}, true)
       `);
@@ -695,6 +744,10 @@ export async function createGovernedDistributor(
           verticalVersion: verticalAssignment.version,
           siteId: provisionedSite.site.id,
           sitePresetKey: provisionedSite.site.preset?.key,
+          allowedAppCount: allowedAppFeatureKeys.length,
+          preinstalledAppCount: initialAppComposition.preinstalledCount,
+          operationalModuleCount: (input.operationalModuleKeys ?? []).length,
+          appCompositionVersionId: initialAppComposition.versionId,
         },
       });
       await enqueueOutboxJob(transaction, {
@@ -707,6 +760,8 @@ export async function createGovernedDistributor(
           distributorOrganizationId,
           relationshipId,
           siteId: provisionedSite.site.id,
+          changedFeatureKeys: policy.changedFeatureKeys,
+          appCompositionVersionId: initialAppComposition.versionId,
         },
         idempotencyKey: `distributor:${distributorOrganizationId}:provisioned`,
       });
@@ -714,6 +769,9 @@ export async function createGovernedDistributor(
         distributorOrganizationId,
         initialOwnerInvitationId,
         siteId: provisionedSite.site.id,
+        allowedAppCount: allowedAppFeatureKeys.length,
+        preinstalledAppCount: initialAppComposition.preinstalledCount,
+        featurePolicyStatus: 'provider_mapping_required' as const,
         status: 'active' as const,
       };
       await completeIdempotencyKey(transaction, {

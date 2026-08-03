@@ -38,6 +38,10 @@ import type {
   ValidationRunStatus,
 } from '../../domain/integration';
 import type {
+  ProviderFeatureReconciliationCardStatus,
+  ProviderFeatureReconciliationStatus,
+} from '../../domain/provider-command';
+import type {
   ConfigurationAssetPurpose,
   ConfigurationAssetScanStatus,
   ConfigurationAssetStatus,
@@ -760,6 +764,10 @@ export const providerCommandIntents = internalSchema.table(
       (): AnyPgColumn => providerWebhookVersions.id,
       { onDelete: 'restrict' }
     ),
+    providerGatedIntentId: uuid('provider_gated_intent_id').references(
+      (): AnyPgColumn => providerGatedIntents.id,
+      { onDelete: 'restrict' }
+    ),
     commandKind: varchar('command_kind', { length: 48 })
       .$type<ProviderCommandKind>()
       .notNull(),
@@ -810,7 +818,7 @@ export const providerCommandIntents = internalSchema.table(
     ),
     check(
       'provider_command_intents_kind_check',
-      sql`${table.commandKind} in ('distributor_styling', 'distributor_feature_add', 'distributor_feature_update', 'distributor_feature_remove', 'distributor_feature_order', 'distributor_asset_publish', 'admin_feature_update', 'admin_feature_asset_publish', 'admin_feature_asset_remove', 'admin_feature_syndication_update', 'admin_feature_syndication_remove', 'cardholder_profile_update', 'card_status_update', 'webhook_create', 'webhook_update', 'webhook_delete')`
+      sql`${table.commandKind} in ('distributor_styling', 'distributor_feature_add', 'distributor_feature_update', 'distributor_feature_remove', 'distributor_feature_order', 'distributor_asset_publish', 'admin_feature_create', 'admin_feature_update', 'admin_feature_asset_publish', 'admin_feature_asset_remove', 'admin_feature_distribution_update', 'admin_feature_syndication_update', 'admin_feature_syndication_remove', 'marketer_assignment_create', 'marketer_assignment_update', 'marketer_assignment_remove', 'marketer_syndication_settings_update', 'cardholder_profile_update', 'card_status_update', 'webhook_create', 'webhook_update', 'webhook_delete')`
     ),
     check(
       'provider_command_intents_scope_check',
@@ -822,7 +830,7 @@ export const providerCommandIntents = internalSchema.table(
     ),
     check(
       'provider_command_intents_authority_shape_check',
-      sql`((${table.commandKind} like 'distributor_%' or ${table.commandKind} in ('cardholder_profile_update', 'card_status_update')) and ${table.scopeType} = 'distributor' and ${table.providerFeatureVersionId} is null and ${table.providerWebhookVersionId} is null) or (${table.commandKind} like 'admin_feature_%' and ${table.scopeType} = 'platform' and ${table.providerFeatureVersionId} is not null and ${table.providerWebhookVersionId} is null) or (${table.commandKind} like 'webhook_%' and ${table.scopeType} = 'platform' and ${table.providerFeatureVersionId} is null and ${table.providerWebhookVersionId} is not null)`
+      sql`((${table.commandKind} like 'distributor_%' or ${table.commandKind} in ('cardholder_profile_update', 'card_status_update')) and ${table.scopeType} = 'distributor' and ${table.providerFeatureVersionId} is null and ${table.providerWebhookVersionId} is null and ${table.providerGatedIntentId} is null) or (${table.commandKind} = 'admin_feature_create' and ${table.scopeType} = 'platform' and ${table.providerFeatureVersionId} is null and ${table.providerWebhookVersionId} is null and ${table.providerGatedIntentId} is null) or ((${table.commandKind} like 'admin_feature_%' and ${table.commandKind} <> 'admin_feature_create') and ${table.scopeType} = 'platform' and ${table.providerFeatureVersionId} is not null and ${table.providerWebhookVersionId} is null and ${table.providerGatedIntentId} is null) or (${table.commandKind} like 'marketer_%' and ${table.scopeType} = 'platform' and ${table.providerFeatureVersionId} is null and ${table.providerWebhookVersionId} is null and ${table.providerGatedIntentId} is not null) or (${table.commandKind} like 'webhook_%' and ${table.scopeType} = 'platform' and ${table.providerFeatureVersionId} is null and ${table.providerWebhookVersionId} is not null and ${table.providerGatedIntentId} is null)`
     ),
     check(
       'provider_command_intents_status_check',
@@ -906,6 +914,74 @@ export const providerFeatureCatalogLinks = internalSchema.table(
     index('provider_feature_catalog_links_status_idx').on(
       table.connectionId,
       table.status
+    ),
+  ]
+);
+
+/**
+ * Connection-scoped, provider-authoritative feature catalog mirror. Local
+ * policy keys are generated automatically and remain an implementation detail
+ * used by the entitlement and audit models.
+ */
+export const providerFeatureCatalogItems = internalSchema.table(
+  'provider_feature_catalog_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    providerFeatureExternalId: uuid('provider_feature_external_id').notNull(),
+    localFeatureKey: varchar('local_feature_key', { length: 120 })
+      .notNull()
+      .references(() => featureCatalog.key, { onDelete: 'restrict' }),
+    displayTitle: varchar('display_title', { length: 160 }).notNull(),
+    displaySubtitle: varchar('display_subtitle', { length: 240 }),
+    displayDescription: text('display_description'),
+    category: varchar('category', { length: 160 }),
+    providerType: varchar('provider_type', { length: 100 }),
+    providerSubtype: varchar('provider_subtype', { length: 100 }),
+    providerStatus: varchar('provider_status', { length: 100 }),
+    unrestricted: boolean('unrestricted').notNull().default(false),
+    sortOrder: integer('sort_order'),
+    metadata: jsonb('metadata').$type<SafeJson>().notNull(),
+    metadataHash: varchar('metadata_hash', { length: 64 }).notNull(),
+    present: boolean('present').notNull().default(true),
+    lastSyncId: uuid('last_sync_id').notNull(),
+    lastObservedAt: timestamp('last_observed_at', { withTimezone: true })
+      .notNull(),
+    unavailableAt: timestamp('unavailable_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedByUserId: uuid('updated_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    unique('provider_feature_catalog_items_provider_unique').on(
+      table.connectionId,
+      table.providerFeatureExternalId
+    ),
+    unique('provider_feature_catalog_items_local_unique').on(
+      table.connectionId,
+      table.localFeatureKey
+    ),
+    check(
+      'provider_feature_catalog_items_hash_check',
+      sql`${table.metadataHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    index('provider_feature_catalog_items_browse_idx').on(
+      table.connectionId,
+      table.present,
+      table.category,
+      table.displayTitle
+    ),
+    index('provider_feature_catalog_items_sync_idx').on(
+      table.connectionId,
+      table.lastSyncId
     ),
   ]
 );
@@ -1226,6 +1302,131 @@ export const providerFeatureBundleProjections = internalSchema.table(
       table.distributorOrganizationId,
       table.distributorCardExternalId,
       table.sortOrder
+    ),
+  ]
+);
+
+/**
+ * Durable product-level reconciliation authority. One immutable desired
+ * configuration and reviewed mapping set fans out into one child plan per
+ * mapped Distributor card.
+ */
+export const providerFeatureReconciliations = internalSchema.table(
+  'provider_feature_reconciliations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    distributorOrganizationId: uuid('distributor_organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    mappingSetId: uuid('mapping_set_id')
+      .notNull()
+      .references(() => mCardsMappingSets.id, { onDelete: 'restrict' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => externalConnections.id, { onDelete: 'restrict' }),
+    configurationVersionId: uuid('configuration_version_id')
+      .notNull()
+      .references(() => configurationVersions.id, { onDelete: 'restrict' }),
+    configurationHash: varchar('configuration_hash', { length: 64 }).notNull(),
+    mappingRevision: integer('mapping_revision').notNull(),
+    mappedCardIds: jsonb('mapped_card_ids').$type<string[]>().notNull(),
+    desiredModules: jsonb('desired_modules')
+      .$type<Array<{ key: string; installState: 'available' | 'preinstalled'; order: number }>>()
+      .notNull(),
+    idempotencyKey: varchar('idempotency_key', { length: 200 }).notNull(),
+    inputHash: varchar('input_hash', { length: 64 }).notNull(),
+    status: varchar('status', { length: 24 })
+      .$type<ProviderFeatureReconciliationStatus>()
+      .notNull()
+      .default('planning'),
+    totalCards: integer('total_cards').notNull(),
+    completedCards: integer('completed_cards').notNull().default(0),
+    lastErrorCode: varchar('last_error_code', { length: 100 }),
+    lastErrorDetail: varchar('last_error_detail', { length: 500 }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdByUserId: uuid('created_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique('provider_feature_reconciliations_idempotency_unique').on(
+      table.distributorOrganizationId,
+      table.idempotencyKey
+    ),
+    check(
+      'provider_feature_reconciliations_hash_check',
+      sql`${table.configurationHash} ~ '^[0-9a-f]{64}$' and ${table.inputHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'provider_feature_reconciliations_status_check',
+      sql`${table.status} in ('planning', 'running', 'partial', 'reconciled', 'failed', 'ambiguous')`
+    ),
+    check(
+      'provider_feature_reconciliations_counts_check',
+      sql`${table.totalCards} > 0 and ${table.completedCards} >= 0 and ${table.completedCards} <= ${table.totalCards}`
+    ),
+    index('provider_feature_reconciliations_distributor_idx').on(
+      table.distributorOrganizationId,
+      table.status,
+      table.updatedAt
+    ),
+  ]
+);
+
+export const providerFeatureReconciliationCards = internalSchema.table(
+  'provider_feature_reconciliation_cards',
+  {
+    reconciliationId: uuid('reconciliation_id')
+      .notNull()
+      .references(() => providerFeatureReconciliations.id, {
+        onDelete: 'restrict',
+      }),
+    distributorCardExternalId: uuid('distributor_card_external_id').notNull(),
+    plan: jsonb('plan').$type<Record<string, unknown>[]>().notNull(),
+    planHash: varchar('plan_hash', { length: 64 }).notNull(),
+    status: varchar('status', { length: 24 })
+      .$type<ProviderFeatureReconciliationCardStatus>()
+      .notNull()
+      .default('pending'),
+    commandIds: jsonb('command_ids').$type<string[]>().notNull().default([]),
+    completedSteps: integer('completed_steps').notNull().default(0),
+    lastErrorCode: varchar('last_error_code', { length: 100 }),
+    lastErrorDetail: varchar('last_error_detail', { length: 500 }),
+    safeEvidence: jsonb('safe_evidence').$type<SafeJson>().notNull().default({}),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'provider_feature_reconciliation_cards_pk',
+      columns: [table.reconciliationId, table.distributorCardExternalId],
+    }),
+    check(
+      'provider_feature_reconciliation_cards_hash_check',
+      sql`${table.planHash} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'provider_feature_reconciliation_cards_status_check',
+      sql`${table.status} in ('pending', 'running', 'reconciled', 'action_required', 'failed')`
+    ),
+    check(
+      'provider_feature_reconciliation_cards_steps_check',
+      sql`${table.completedSteps} >= 0`
+    ),
+    index('provider_feature_reconciliation_cards_status_idx').on(
+      table.reconciliationId,
+      table.status,
+      table.updatedAt
     ),
   ]
 );

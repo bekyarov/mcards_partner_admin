@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, DatabaseTransaction } from '@/lib/db';
 import {
   appendAuditEvent,
@@ -14,7 +14,7 @@ import {
   publishedConfigurationProjections,
 } from '@/modules/program-config/infrastructure/db/schema';
 import {
-  parseConfigurationDocument,
+  normalizeAppCompositionDocument,
   recomputeEffectiveEntitlements,
 } from '@/modules/program-config';
 import { canonicalSha256 } from '@/platform/idempotency';
@@ -33,6 +33,8 @@ import {
   providerCommandIntents,
   providerFeatureBundleProjections,
   providerFeatureCatalogLinks,
+  providerFeatureReconciliationCards,
+  providerFeatureReconciliations,
 } from '../infrastructure/db/schema';
 import { lyraHierarchyOperations } from '../infrastructure/http/lyra-operations';
 import { mensaDistributorOperations } from '../infrastructure/http/mensa-operations';
@@ -47,7 +49,8 @@ const featureFlag =
   'mcards.commands.distributor_features' as const satisfies ServerFeatureFlag;
 
 export type DistributorFeatureCommand =
-  | { action: 'add'; featureKey: string }
+  | { action: 'add'; featureKey: string; bundled?: boolean }
+  | { action: 'add_many'; featureKeys: string[]; bundled: boolean }
   | { action: 'set_bundle'; featureKey: string; bundled: boolean }
   | { action: 'remove'; featureKey: string }
   | { action: 'reorder'; featureKeys: string[] };
@@ -77,9 +80,14 @@ type FeatureAuthority = {
   distributorOrganizationId: string;
   mapped: Awaited<ReturnType<typeof resolveMappedProviderContext>>;
   cardId: string;
+  cardIds: string[];
   configurationVersionId: string;
   configurationHash: string;
-  desiredModules: Array<{ key: string; enabled: boolean; order: number }>;
+  desiredModules: Array<{
+    key: string;
+    installState: 'available' | 'preinstalled';
+    order: number;
+  }>;
   linkedFeatures: LinkedFeature[];
 };
 
@@ -258,16 +266,33 @@ export async function loadDistributorFeatureBundle(
     ({ transaction }) =>
       loadFeatureAuthority(transaction, input.distributorOrganizationId)
   );
-  const [catalog, current] = await Promise.all([
-    ports.distributors.read(lyraHierarchyOperations.features, {
-      connection: authority.mapped.connection,
-      correlationId: input.requestId,
-      query: { page: 1, per_page: 100 },
-    }),
-    readCurrentBundle(ports, authority, input.requestId),
+  const [catalog, ...cardResponses] = await Promise.all([
+    readAllProviderFeatures(ports, authority, input.requestId),
+    ...authority.cardIds.map((cardId) =>
+      readCurrentBundle(
+        ports,
+        { ...authority, cardId },
+        `${input.requestId}:card:${cardId}`
+      )
+    ),
   ]);
+  const current = cardResponses[0]!;
   const states = extractFeatureStates(current.data.card_features);
-  await persistFeatureProjections(database, input, authority, states, current.evidence);
+  await Promise.all(
+    cardResponses.map((response, index) => {
+      const cardAuthority = {
+        ...authority,
+        cardId: authority.cardIds[index]!,
+      };
+      return persistFeatureProjections(
+        database,
+        input,
+        cardAuthority,
+        extractFeatureStates(response.data.card_features),
+        response.evidence
+      );
+    })
+  );
   const linkedByProviderId = new Map(
     authority.linkedFeatures.map((feature) => [
       feature.providerFeatureId.toLowerCase(),
@@ -276,6 +301,14 @@ export async function loadDistributorFeatureBundle(
   );
   return {
     cardId: authority.cardId,
+    cardIds: authority.cardIds,
+    cards: cardResponses.map((response, index) => ({
+      cardId: authority.cardIds[index]!,
+      assignedFeatureCount: extractFeatureStates(response.data.card_features)
+        .size,
+      observedAt: response.evidence.succeededAt,
+      evidence: safeEvidence(response.evidence),
+    })),
     configurationVersionId: authority.configurationVersionId,
     desiredModules: authority.desiredModules,
     catalog: catalog.data.features.map((providerFeature) => {
@@ -297,7 +330,9 @@ export async function loadDistributorFeatureBundle(
         supported: Boolean(linked),
         entitled: linked?.entitled ?? false,
         localAvailability: linked?.availability ?? null,
-        desiredEnabled: desired?.enabled ?? null,
+        desiredState: desired?.installState ?? ('hidden' as const),
+        desiredEnabled:
+          desired ? desired.installState === 'preinstalled' : null,
         desiredOrder: desired?.order ?? null,
         assigned: Boolean(state?.bundledFeatureId),
         bundled: state?.bundled ?? false,
@@ -313,6 +348,8 @@ export async function executeDistributorFeatureCommand(
   input: {
     userId: string;
     distributorOrganizationId: string;
+    /** Internal orchestration scope; browser routes never accept this ID. */
+    distributorCardExternalId?: string;
     idempotencyKey: string;
     requestId: string;
     command: DistributorFeatureCommand;
@@ -343,7 +380,8 @@ export async function executeDistributorFeatureCommand(
       );
       return loadFeatureAuthority(
         transaction,
-        input.distributorOrganizationId
+        input.distributorOrganizationId,
+        input.distributorCardExternalId
       );
     }
   );
@@ -420,19 +458,792 @@ export async function executeDistributorFeatureCommand(
   });
 }
 
+/**
+ * Product-level reconciliation for the published Distributor-wide policy.
+ * Each mapped card receives the same deterministic child plan. Bulk adds are
+ * grouped by provider `bundled` state; transitions and cleanup retain the
+ * existing one-attempt command evidence and can be safely resumed.
+ */
+export async function reconcileDistributorFeatureBundle(
+  database: Database,
+  input: {
+    userId: string;
+    distributorOrganizationId: string;
+    idempotencyKey: string;
+    requestId: string;
+  },
+  dependencies: Dependencies = {}
+) {
+  const flagEnabled =
+    dependencies.flagEnabled ?? ((flag) => isServerFeatureEnabled(flag));
+  if (!flagEnabled(featureFlag)) {
+    throw new ProviderCommandInvariantError(
+      'Distributor feature commands are disabled',
+      'provider_command_disabled'
+    );
+  }
+  const ports = dependencies.ports ?? createMCardsProviderPorts();
+  const authority = await withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.distributorOrganizationId,
+      permissionKey: 'distributor.configuration.publish',
+      requestId: input.requestId,
+    },
+    async ({ transaction }) => {
+      await assertProviderWritesAllowed(
+        transaction,
+        input.distributorOrganizationId
+      );
+      return loadFeatureAuthority(
+        transaction,
+        input.distributorOrganizationId
+      );
+    }
+  );
+  const desiredByKey = new Map(
+    authority.desiredModules
+      .map((module) => {
+        const feature = authority.linkedFeatures.find(
+          ({ key }) => key === module.key
+        );
+        return feature?.entitled ? [module.key, module] as const : null;
+      })
+      .filter(
+        (entry): entry is readonly [
+          string,
+          FeatureAuthority['desiredModules'][number],
+        ] => Boolean(entry)
+      )
+  );
+  const mappedCardIds = [...authority.cardIds].sort();
+  const parentInputHash = await canonicalSha256({
+    distributorOrganizationId: input.distributorOrganizationId,
+    mappingSetId: authority.mapped.mappingSetId,
+    mappingRevision: authority.mapped.mappingSetVersion,
+    connectionId: authority.mapped.connection.id,
+    configurationVersionId: authority.configurationVersionId,
+    configurationHash: authority.configurationHash,
+    mappedCardIds,
+    desiredModules: authority.desiredModules,
+  });
+  let persisted = await loadFeatureReconciliation(database, {
+    ...input,
+    inputHash: parentInputHash,
+  });
+  if (!persisted) {
+    const plans = await Promise.all(
+      mappedCardIds.map(async (cardId) => {
+        const current = await readCurrentBundle(
+          ports,
+          { ...authority, cardId },
+          `${input.requestId}:plan:${cardId}`
+        );
+        const commands = buildReconciliationCommands(
+          authority,
+          desiredByKey,
+          extractFeatureStates(current.data.card_features)
+        );
+        return {
+          cardId,
+          commands,
+          planHash: await canonicalSha256(commands),
+          evidence: safeEvidence(current.evidence),
+        };
+      })
+    );
+    persisted = await createFeatureReconciliation(database, {
+      ...input,
+      authority,
+      inputHash: parentInputHash,
+      plans,
+    });
+  }
+  if (persisted.parent.status === 'reconciled') {
+    return featureReconciliationResult(persisted.parent, persisted.cards);
+  }
+
+  const cardResults = [];
+  for (const card of persisted.cards) {
+    if (card.status === 'reconciled') {
+      cardResults.push({
+        cardId: card.distributorCardExternalId,
+        status: card.status,
+        commandIds: card.commandIds,
+        commands: [],
+      });
+      continue;
+    }
+    const commands = card.plan as unknown as DistributorFeatureCommand[];
+    await markFeatureReconciliationCardRunning(database, {
+      ...input,
+      reconciliationId: persisted.parent.id,
+      cardId: card.distributorCardExternalId,
+    });
+    const results = [];
+    let failure: { code: string; detail: string } | null = null;
+    for (const [index, command] of commands.entries()) {
+      const childHash = await canonicalSha256({
+        parentIdempotencyKey: input.idempotencyKey,
+        cardId: card.distributorCardExternalId,
+        index,
+        command,
+      });
+      try {
+        const result = await executeDistributorFeatureCommand(
+          database,
+          {
+            userId: input.userId,
+            distributorOrganizationId: input.distributorOrganizationId,
+            distributorCardExternalId: card.distributorCardExternalId,
+            idempotencyKey: uuidFromSha256(childHash),
+            requestId: `${input.requestId}:card:${card.distributorCardExternalId}:step:${index}`,
+            command,
+          },
+          { ports, flagEnabled }
+        );
+        results.push(result);
+        await recordFeatureReconciliationStep(database, {
+          ...input,
+          reconciliationId: persisted.parent.id,
+          cardId: card.distributorCardExternalId,
+          commandId: result.commandId,
+          completedSteps: index + 1,
+          result,
+        });
+        if (result.reconciliationStatus !== 'matched') {
+          failure = {
+            code: result.status === 'ambiguous'
+              ? 'provider_command_ambiguous'
+              : 'provider_command_divergent',
+            detail: 'Authoritative provider read-back did not match the desired card state.',
+          };
+          break;
+        }
+      } catch (error) {
+        failure = {
+          code: error instanceof Error ? error.name : 'UnknownError',
+          detail: 'A card reconciliation command could not be completed.',
+        };
+        break;
+      }
+    }
+    const status = failure ? 'action_required' as const : 'reconciled' as const;
+    const updated = await completeFeatureReconciliationCard(database, {
+      ...input,
+      reconciliationId: persisted.parent.id,
+      cardId: card.distributorCardExternalId,
+      status,
+      commandIds: results.map(({ commandId }) => commandId),
+      completedSteps: results.length,
+      failure,
+    });
+    cardResults.push({
+      cardId: card.distributorCardExternalId,
+      status,
+      commandIds: updated.commandIds,
+      commands: results,
+    });
+  }
+  const finalized = await finalizeFeatureReconciliation(database, {
+    ...input,
+    reconciliationId: persisted.parent.id,
+  });
+  return {
+    reconciliationId: persisted.parent.id,
+    distributorOrganizationId: input.distributorOrganizationId,
+    configurationVersionId: authority.configurationVersionId,
+    mappedCardCount: authority.cardIds.length,
+    status: finalized.parent.status === 'reconciled'
+      ? ('reconciled' as const)
+      : ('action_required' as const),
+    cards: cardResults,
+  };
+}
+
+function buildReconciliationCommands(
+  authority: FeatureAuthority,
+  desiredByKey: ReadonlyMap<
+    string,
+    FeatureAuthority['desiredModules'][number]
+  >,
+  states: ReadonlyMap<string, FeatureState>
+) {
+  const commands: DistributorFeatureCommand[] = [];
+  for (const installState of ['available', 'preinstalled'] as const) {
+    const featureKeys = [...desiredByKey.values()]
+      .filter((module) => module.installState === installState)
+      .filter((module) => {
+        const feature = requireLinkedFeature(authority, module.key);
+        return !states.get(feature.providerFeatureId.toLowerCase())
+          ?.bundledFeatureId;
+      })
+      .sort(
+        (left, right) =>
+          left.order - right.order || left.key.localeCompare(right.key)
+      )
+      .map(({ key }) => key);
+    if (featureKeys.length > 0) {
+      commands.push({
+        action: 'add_many',
+        featureKeys,
+        bundled: installState === 'preinstalled',
+      });
+    }
+  }
+  const linkedByProviderId = new Map(
+    authority.linkedFeatures.map((feature) => [
+      feature.providerFeatureId.toLowerCase(),
+      feature,
+    ])
+  );
+  const removals: DistributorFeatureCommand[] = [];
+  for (const state of [...states.values()].sort((left, right) =>
+    left.providerFeatureId.localeCompare(right.providerFeatureId)
+  )) {
+    if (!state.bundledFeatureId) continue;
+    const feature = linkedByProviderId.get(state.providerFeatureId);
+    if (!feature) continue;
+    const desired = desiredByKey.get(feature.key);
+    if (!desired) {
+      removals.push({ action: 'remove', featureKey: feature.key });
+    } else if (state.bundled !== (desired.installState === 'preinstalled')) {
+      commands.push({
+        action: 'set_bundle',
+        featureKey: feature.key,
+        bundled: desired.installState === 'preinstalled',
+      });
+    }
+  }
+  commands.push(...removals);
+  commands.push({
+    action: 'reorder',
+    featureKeys: [...desiredByKey.values()]
+      .filter(({ installState }) => installState === 'preinstalled')
+      .sort(
+        (left, right) =>
+          left.order - right.order || left.key.localeCompare(right.key)
+      )
+      .map(({ key }) => key),
+  });
+  return commands;
+}
+
+type ReconciliationPlan = {
+  cardId: string;
+  commands: DistributorFeatureCommand[];
+  planHash: string;
+  evidence: Record<string, unknown>;
+};
+
+async function loadFeatureReconciliation(
+  database: Database,
+  input: {
+    userId: string;
+    distributorOrganizationId: string;
+    idempotencyKey: string;
+    inputHash: string;
+    requestId: string;
+  }
+) {
+  return withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.distributorOrganizationId,
+      permissionKey: 'distributor.configuration.publish',
+      requestId: input.requestId,
+    },
+    async ({ transaction }) => {
+      const parents = await transaction
+        .select()
+        .from(providerFeatureReconciliations)
+        .where(
+          and(
+            eq(
+              providerFeatureReconciliations.distributorOrganizationId,
+              input.distributorOrganizationId
+            ),
+            eq(
+              providerFeatureReconciliations.idempotencyKey,
+              input.idempotencyKey
+            )
+          )
+        )
+        .limit(1);
+      const parent = parents[0];
+      if (!parent) return null;
+      if (parent.inputHash !== input.inputHash) {
+        throw new ProviderCommandInvariantError(
+          'The reconciliation idempotency key is bound to different authority',
+          'provider_command_idempotency_conflict'
+        );
+      }
+      const cards = await transaction
+        .select()
+        .from(providerFeatureReconciliationCards)
+        .where(
+          eq(providerFeatureReconciliationCards.reconciliationId, parent.id)
+        );
+      return { parent, cards };
+    }
+  );
+}
+
+async function createFeatureReconciliation(
+  database: Database,
+  input: {
+    userId: string;
+    distributorOrganizationId: string;
+    idempotencyKey: string;
+    inputHash: string;
+    requestId: string;
+    authority: FeatureAuthority;
+    plans: ReconciliationPlan[];
+  }
+) {
+  return withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.distributorOrganizationId,
+      permissionKey: 'distributor.configuration.publish',
+      requestId: input.requestId,
+    },
+    async ({ transaction, decision }) => {
+      await assertProviderWritesAllowed(
+        transaction,
+        input.distributorOrganizationId
+      );
+      await transaction.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`${input.distributorOrganizationId}:${input.idempotencyKey}`}, 0))`
+      );
+      const existing = await transaction
+        .select()
+        .from(providerFeatureReconciliations)
+        .where(
+          and(
+            eq(
+              providerFeatureReconciliations.distributorOrganizationId,
+              input.distributorOrganizationId
+            ),
+            eq(
+              providerFeatureReconciliations.idempotencyKey,
+              input.idempotencyKey
+            )
+          )
+        )
+        .limit(1);
+      if (existing[0]) {
+        if (existing[0].inputHash !== input.inputHash) {
+          throw new ProviderCommandInvariantError(
+            'The reconciliation idempotency key is bound to different authority',
+            'provider_command_idempotency_conflict'
+          );
+        }
+        const cards = await transaction
+          .select()
+          .from(providerFeatureReconciliationCards)
+          .where(
+            eq(
+              providerFeatureReconciliationCards.reconciliationId,
+              existing[0].id
+            )
+          );
+        return { parent: existing[0], cards };
+      }
+      const now = new Date();
+      const parents = await transaction
+        .insert(providerFeatureReconciliations)
+        .values({
+          distributorOrganizationId: input.distributorOrganizationId,
+          mappingSetId: input.authority.mapped.mappingSetId,
+          connectionId: input.authority.mapped.connection.id,
+          configurationVersionId: input.authority.configurationVersionId,
+          configurationHash: input.authority.configurationHash,
+          mappingRevision: input.authority.mapped.mappingSetVersion,
+          mappedCardIds: input.plans.map(({ cardId }) => cardId),
+          desiredModules: input.authority.desiredModules,
+          idempotencyKey: input.idempotencyKey,
+          inputHash: input.inputHash,
+          status: 'running',
+          totalCards: input.plans.length,
+          completedCards: 0,
+          createdAt: now,
+          createdByUserId: input.userId,
+          startedAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      const parent = parents[0]!;
+      const cards = await transaction
+        .insert(providerFeatureReconciliationCards)
+        .values(
+          input.plans.map((plan) => ({
+            reconciliationId: parent.id,
+            distributorCardExternalId: plan.cardId,
+            plan: plan.commands as unknown as Record<string, unknown>[],
+            planHash: plan.planHash,
+            status: 'pending' as const,
+            safeEvidence: { preflight: plan.evidence },
+            updatedAt: now,
+          }))
+        )
+        .returning();
+      await appendAuditEvent(transaction, {
+        ...auditActorFromAuthorization(input.userId, decision),
+        selectedOrganizationId: input.distributorOrganizationId,
+        targetType: 'provider_feature_reconciliation',
+        targetId: parent.id,
+        action: 'mcards.distributor_feature_reconciliation_started',
+        requestId: input.requestId,
+        afterMetadata: {
+          configurationVersionId: parent.configurationVersionId,
+          mappingSetId: parent.mappingSetId,
+          mappingRevision: parent.mappingRevision,
+          mappedCardCount: parent.totalCards,
+          inputHash: parent.inputHash,
+        },
+      });
+      return { parent, cards };
+    }
+  );
+}
+
+async function markFeatureReconciliationCardRunning(
+  database: Database,
+  input: {
+    userId: string;
+    distributorOrganizationId: string;
+    reconciliationId: string;
+    cardId: string;
+    requestId: string;
+  }
+) {
+  return withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.distributorOrganizationId,
+      permissionKey: 'distributor.configuration.publish',
+      requestId: input.requestId,
+    },
+    ({ transaction }) => transaction
+      .update(providerFeatureReconciliationCards)
+      .set({ status: 'running', startedAt: new Date(), updatedAt: new Date() })
+      .where(
+        and(
+          eq(
+            providerFeatureReconciliationCards.reconciliationId,
+            input.reconciliationId
+          ),
+          eq(
+            providerFeatureReconciliationCards.distributorCardExternalId,
+            input.cardId
+          )
+        )
+      )
+  );
+}
+
+async function recordFeatureReconciliationStep(
+  database: Database,
+  input: {
+    userId: string;
+    distributorOrganizationId: string;
+    reconciliationId: string;
+    cardId: string;
+    commandId: string;
+    completedSteps: number;
+    result: {
+      commandId: string;
+      status: string;
+      reconciliationStatus: string;
+      operationKey: string;
+      providerRequestId: string | null;
+    };
+    requestId: string;
+  }
+) {
+  return withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.distributorOrganizationId,
+      permissionKey: 'distributor.configuration.publish',
+      requestId: input.requestId,
+    },
+    async ({ transaction }) => {
+      const rows = await transaction
+        .select({ commandIds: providerFeatureReconciliationCards.commandIds })
+        .from(providerFeatureReconciliationCards)
+        .where(
+          and(
+            eq(
+              providerFeatureReconciliationCards.reconciliationId,
+              input.reconciliationId
+            ),
+            eq(
+              providerFeatureReconciliationCards.distributorCardExternalId,
+              input.cardId
+            )
+          )
+        )
+        .limit(1)
+        .for('update');
+      const commandIds = [...new Set([...(rows[0]?.commandIds ?? []), input.commandId])];
+      await transaction
+        .update(providerFeatureReconciliationCards)
+        .set({
+          commandIds,
+          completedSteps: input.completedSteps,
+          safeEvidence: { latestCommand: input.result },
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(
+              providerFeatureReconciliationCards.reconciliationId,
+              input.reconciliationId
+            ),
+            eq(
+              providerFeatureReconciliationCards.distributorCardExternalId,
+              input.cardId
+            )
+          )
+        );
+    }
+  );
+}
+
+async function completeFeatureReconciliationCard(
+  database: Database,
+  input: {
+    userId: string;
+    distributorOrganizationId: string;
+    reconciliationId: string;
+    cardId: string;
+    status: 'reconciled' | 'action_required';
+    commandIds: string[];
+    completedSteps: number;
+    failure: { code: string; detail: string } | null;
+    requestId: string;
+  }
+) {
+  return withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.distributorOrganizationId,
+      permissionKey: 'distributor.configuration.publish',
+      requestId: input.requestId,
+    },
+    async ({ transaction }) => {
+      const current = await transaction
+        .select({ commandIds: providerFeatureReconciliationCards.commandIds })
+        .from(providerFeatureReconciliationCards)
+        .where(
+          and(
+            eq(
+              providerFeatureReconciliationCards.reconciliationId,
+              input.reconciliationId
+            ),
+            eq(
+              providerFeatureReconciliationCards.distributorCardExternalId,
+              input.cardId
+            )
+          )
+        )
+        .limit(1)
+        .for('update');
+      const rows = await transaction
+        .update(providerFeatureReconciliationCards)
+        .set({
+          status: input.status,
+          commandIds: [...new Set([...(current[0]?.commandIds ?? []), ...input.commandIds])],
+          completedSteps: input.completedSteps,
+          lastErrorCode: input.failure?.code ?? null,
+          lastErrorDetail: input.failure?.detail ?? null,
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(
+              providerFeatureReconciliationCards.reconciliationId,
+              input.reconciliationId
+            ),
+            eq(
+              providerFeatureReconciliationCards.distributorCardExternalId,
+              input.cardId
+            )
+          )
+        )
+        .returning();
+      if (!rows[0]) throw new ProviderCommandInvariantError(
+        'The reconciliation card plan is unavailable',
+        'provider_feature_reconciliation_not_found'
+      );
+      return rows[0];
+    }
+  );
+}
+
+async function finalizeFeatureReconciliation(
+  database: Database,
+  input: {
+    userId: string;
+    distributorOrganizationId: string;
+    reconciliationId: string;
+    requestId: string;
+  }
+) {
+  return withAuthorizedRequest(
+    database,
+    {
+      userId: input.userId,
+      selectedOrganizationId: input.distributorOrganizationId,
+      permissionKey: 'distributor.configuration.publish',
+      requestId: input.requestId,
+    },
+    async ({ transaction, decision }) => {
+      const parents = await transaction
+        .select()
+        .from(providerFeatureReconciliations)
+        .where(eq(providerFeatureReconciliations.id, input.reconciliationId))
+        .limit(1)
+        .for('update');
+      const parent = parents[0];
+      if (!parent) throw new ProviderCommandInvariantError(
+        'The feature reconciliation is unavailable',
+        'provider_feature_reconciliation_not_found'
+      );
+      const cards = await transaction
+        .select()
+        .from(providerFeatureReconciliationCards)
+        .where(
+          eq(
+            providerFeatureReconciliationCards.reconciliationId,
+            input.reconciliationId
+          )
+        );
+      const completedCards = cards.filter(
+        ({ status }) => status === 'reconciled'
+      ).length;
+      const ambiguous = cards.some(
+        ({ lastErrorCode }) => lastErrorCode === 'provider_command_ambiguous'
+      );
+      const status = completedCards === cards.length
+        ? ('reconciled' as const)
+        : ambiguous
+          ? ('ambiguous' as const)
+          : completedCards > 0
+            ? ('partial' as const)
+            : ('failed' as const);
+      const firstFailure = cards.find(({ status: childStatus }) =>
+        childStatus !== 'reconciled'
+      );
+      const now = new Date();
+      const updated = await transaction
+        .update(providerFeatureReconciliations)
+        .set({
+          status,
+          completedCards,
+          lastErrorCode: firstFailure?.lastErrorCode ?? null,
+          lastErrorDetail: firstFailure?.lastErrorDetail ?? null,
+          completedAt: status === 'reconciled' ? now : null,
+          updatedAt: now,
+        })
+        .where(eq(providerFeatureReconciliations.id, parent.id))
+        .returning();
+      if (status === 'reconciled') {
+        const evidence = JSON.stringify({
+          reconciliationId: parent.id,
+          configurationVersionId: parent.configurationVersionId,
+          mappingSetId: parent.mappingSetId,
+          mappedCardIds: parent.mappedCardIds,
+          completedAt: now.toISOString(),
+        });
+        await transaction.execute(sql`
+          select "internal"."complete_agency_feature_card_reconciliation"(
+            ${input.distributorOrganizationId}::uuid,
+            ${input.userId}::uuid,
+            ${evidence}::jsonb
+          )
+        `);
+      }
+      await appendAuditEvent(transaction, {
+        ...auditActorFromAuthorization(input.userId, decision),
+        selectedOrganizationId: input.distributorOrganizationId,
+        targetType: 'provider_feature_reconciliation',
+        targetId: parent.id,
+        action: `mcards.distributor_feature_reconciliation_${status}`,
+        requestId: input.requestId,
+        afterMetadata: {
+          status,
+          completedCards,
+          totalCards: cards.length,
+          configurationVersionId: parent.configurationVersionId,
+        },
+      });
+      return { parent: updated[0]!, cards };
+    }
+  );
+}
+
+function featureReconciliationResult(
+  parent: typeof providerFeatureReconciliations.$inferSelect,
+  cards: Array<typeof providerFeatureReconciliationCards.$inferSelect>
+) {
+  return {
+    reconciliationId: parent.id,
+    distributorOrganizationId: parent.distributorOrganizationId,
+    configurationVersionId: parent.configurationVersionId,
+    mappedCardCount: parent.totalCards,
+    status: parent.status === 'reconciled'
+      ? ('reconciled' as const)
+      : ('action_required' as const),
+    cards: cards.map((card) => ({
+      cardId: card.distributorCardExternalId,
+      status: card.status,
+      commandIds: card.commandIds,
+      commands: [],
+    })),
+  };
+}
+
+function uuidFromSha256(hash: string) {
+  return [
+    hash.slice(0, 8),
+    hash.slice(8, 12),
+    hash.slice(12, 16),
+    hash.slice(16, 20),
+    hash.slice(20, 32),
+  ].join('-');
+}
+
 async function loadFeatureAuthority(
   transaction: DatabaseTransaction,
-  distributorOrganizationId: string
+  distributorOrganizationId: string,
+  requestedCardId?: string
 ): Promise<FeatureAuthority> {
   const mapped = await resolveMappedProviderContext(transaction, {
     distributorOrganizationId,
     operationKey: lyraHierarchyOperations.programFeatures.key,
     requiredResources: ['distributor_card'],
   });
-  const cardId = mapped.resources.get('distributor_card')?.[0];
-  if (!cardId) {
+  const cardIds = [...(mapped.resources.get('distributor_card') ?? [])];
+  if (cardIds.length === 0) {
     throw new ProviderCommandInvariantError(
       'A mapped Distributor card is required',
+      'provider_command_mapping_required'
+    );
+  }
+  const cardId = requestedCardId ?? cardIds[0]!;
+  if (!cardIds.includes(cardId)) {
+    throw new ProviderCommandInvariantError(
+      'The Distributor card is not part of the active reviewed mapping',
       'provider_command_mapping_required'
     );
   }
@@ -472,13 +1283,10 @@ async function loadFeatureAuthority(
       'provider_command_configuration_required'
     );
   }
-  const document = parseConfigurationDocument(
-    'app_composition',
+  const document = normalizeAppCompositionDocument(
     configuration.schemaVersion,
     configuration.document
-  ) as {
-    modules: Array<{ key: string; enabled: boolean; order: number }>;
-  };
+  );
   const links = await transaction
     .select({
       key: providerFeatureCatalogLinks.featureKey,
@@ -538,11 +1346,15 @@ async function loadFeatureAuthority(
     distributorOrganizationId,
     mapped,
     cardId,
+    cardIds,
     configurationVersionId: configuration.versionId,
     configurationHash: configuration.contentHash,
-    desiredModules: [...document.modules].sort(
-      (left, right) => left.order - right.order || left.key.localeCompare(right.key)
-    ),
+    desiredModules: document.modules
+      .map(({ key, installState, order }) => ({ key, installState, order }))
+      .sort(
+        (left, right) =>
+          left.order - right.order || left.key.localeCompare(right.key)
+      ),
     linkedFeatures: links.map((link) => ({
       ...link,
       entitled:
@@ -557,7 +1369,9 @@ function validateDesiredFeatureCommand(
   command: DistributorFeatureCommand
 ) {
   const requestedKeys =
-    command.action === 'reorder' ? command.featureKeys : [command.featureKey];
+    command.action === 'reorder' || command.action === 'add_many'
+      ? command.featureKeys
+      : [command.featureKey];
   if (new Set(requestedKeys).size !== requestedKeys.length) {
     throw new ProviderCommandInvariantError(
       'Feature command contains duplicate keys',
@@ -572,7 +1386,7 @@ function validateDesiredFeatureCommand(
         'provider_feature_unsupported'
       );
     }
-    if (!linked.entitled) {
+    if (!linked.entitled && command.action !== 'remove') {
       throw new ProviderCommandInvariantError(
         'The feature is not currently entitled',
         'provider_command_not_entitled'
@@ -581,21 +1395,50 @@ function validateDesiredFeatureCommand(
   }
   const moduleFor = (key: string) =>
     authority.desiredModules.find((module) => module.key === key);
-  if (command.action === 'add' && !moduleFor(command.featureKey)?.enabled) {
-    desiredStateMismatch();
-  }
-  if (command.action === 'set_bundle') {
+  if (command.action === 'add') {
     const desiredModule = moduleFor(command.featureKey);
-    if (!desiredModule || desiredModule.enabled !== command.bundled) {
+    const requestedBundled =
+      command.bundled ?? desiredModule?.installState === 'preinstalled';
+    if (
+      !desiredModule ||
+      requestedBundled !== (desiredModule.installState === 'preinstalled')
+    ) {
       desiredStateMismatch();
     }
   }
-  if (command.action === 'remove' && moduleFor(command.featureKey)) {
-    desiredStateMismatch();
+  if (command.action === 'add_many') {
+    for (const key of command.featureKeys) {
+      const desiredModule = moduleFor(key);
+      if (
+        !desiredModule ||
+        (desiredModule.installState === 'preinstalled') !== command.bundled
+      ) {
+        desiredStateMismatch();
+      }
+    }
+  }
+  if (command.action === 'set_bundle') {
+    const desiredModule = moduleFor(command.featureKey);
+    if (
+      !desiredModule ||
+      (desiredModule.installState === 'preinstalled') !== command.bundled
+    ) {
+      desiredStateMismatch();
+    }
+  }
+  if (command.action === 'remove') {
+    const linked = requireLinkedFeature(authority, command.featureKey);
+    if (moduleFor(command.featureKey) && linked.entitled) desiredStateMismatch();
   }
   if (command.action === 'reorder') {
     const desired = authority.desiredModules
-      .filter(({ enabled }) => enabled)
+      .filter(
+        ({ key, installState }) =>
+          installState === 'preinstalled' &&
+          authority.linkedFeatures.some(
+            (feature) => feature.key === key && feature.entitled
+          )
+      )
       .map(({ key }) => key);
     if (
       desired.length !== command.featureKeys.length
@@ -620,7 +1463,9 @@ async function verifyProviderFeatureAvailability(
   requestId: string
 ) {
   const keys =
-    command.action === 'reorder' ? command.featureKeys : [command.featureKey];
+    command.action === 'reorder' || command.action === 'add_many'
+      ? command.featureKeys
+      : [command.featureKey];
   await Promise.all(
     keys.map(async (key) => {
       const linked = requireLinkedFeature(authority, key);
@@ -654,13 +1499,18 @@ function buildCommandPlan(
   if (command.action === 'add') {
     const feature = linked(command.featureKey);
     const state = current.get(feature.providerFeatureId.toLowerCase());
+    const desired = authority.desiredModules.find(
+      ({ key }) => key === command.featureKey
+    )!;
+    const bundled =
+      command.bundled ?? desired.installState === 'preinstalled';
     if (state?.bundledFeatureId) {
-      if (!state.bundled) {
+      if (state.bundled !== bundled) {
         return {
           action: 'set_bundle' as const,
           operation: mensaDistributorOperations.updateFeature,
           commandKind: 'distributor_feature_update' as const,
-          providerRequest: { bundled: true },
+          providerRequest: { bundled },
           bundledFeatureId: state.bundledFeatureId,
           expected: command,
           noop: false,
@@ -672,10 +1522,10 @@ function buildCommandPlan(
         commandKind: 'distributor_feature_add' as const,
         providerRequest: {
           feature_uuids: [feature.providerFeatureId],
-          bundled: true,
+          bundled,
         },
         expected: command,
-        noop: state.bundled,
+        noop: state.bundled === bundled,
       };
     }
     return {
@@ -684,10 +1534,33 @@ function buildCommandPlan(
       commandKind: 'distributor_feature_add' as const,
       providerRequest: {
         feature_uuids: [feature.providerFeatureId],
-        bundled: true,
+        bundled,
       },
       expected: command,
       noop: false,
+    };
+  }
+  if (command.action === 'add_many') {
+    const features = command.featureKeys.map(linked);
+    const assigned = features.filter((feature) =>
+      current.get(feature.providerFeatureId.toLowerCase())?.bundledFeatureId
+    );
+    if (assigned.length > 0) {
+      throw new ProviderCommandInvariantError(
+        'Bulk add accepts only currently unassigned features',
+        'provider_feature_bulk_add_precondition'
+      );
+    }
+    return {
+      action: command.action,
+      operation: mensaDistributorOperations.addFeatures,
+      commandKind: 'distributor_feature_add' as const,
+      providerRequest: {
+        feature_uuids: features.map(({ providerFeatureId }) => providerFeatureId),
+        bundled: command.bundled,
+      },
+      expected: command,
+      noop: features.length === 0,
     };
   }
   if (command.action === 'set_bundle') {
@@ -791,7 +1664,8 @@ async function persistFeatureCommandIntent(
       );
       const currentAuthority = await loadFeatureAuthority(
         transaction,
-        input.distributorOrganizationId
+        input.distributorOrganizationId,
+        input.authority.cardId
       );
       if (
         currentAuthority.configurationVersionId
@@ -908,7 +1782,7 @@ async function dispatchFeatureWrite(
     correlationId: requestId,
     pathParameters: { distributor_card_uuid: authority.cardId },
   };
-  if (plan.action === 'add') {
+  if (plan.action === 'add' || plan.action === 'add_many') {
     return ports.distributors.write(mensaDistributorOperations.addFeatures, {
       ...common,
       request: plan.providerRequest,
@@ -1082,7 +1956,22 @@ function featureCommandMatches(
   };
   if (command.action === 'add') {
     const state = stateFor(command.featureKey);
-    return Boolean(state?.bundledFeatureId && state.bundled);
+    const desired = authority.desiredModules.find(
+      ({ key }) => key === command.featureKey
+    );
+    const bundled =
+      command.bundled ?? desired?.installState === 'preinstalled';
+    return Boolean(
+      state?.bundledFeatureId && state.bundled === bundled
+    );
+  }
+  if (command.action === 'add_many') {
+    return command.featureKeys.every((key) => {
+      const state = stateFor(key);
+      return Boolean(
+        state?.bundledFeatureId && state.bundled === command.bundled
+      );
+    });
   }
   if (command.action === 'set_bundle') {
     const state = stateFor(command.featureKey);
@@ -1119,12 +2008,113 @@ async function readCurrentBundle(
   authority: FeatureAuthority,
   requestId: string
 ) {
-  return ports.distributors.read(lyraHierarchyOperations.programFeatures, {
+  let page = 1;
+  let response = await ports.distributors.read(
+    lyraHierarchyOperations.programFeatures,
+    {
+      connection: authority.mapped.connection,
+      correlationId: `${requestId}:page:${page}`,
+      pathParameters: { distributor_card_uuid: authority.cardId },
+      query: { page, per_page: 100 },
+    }
+  );
+  const cardFeatures = [...response.data.card_features];
+  while (
+    providerPageHasNext(
+      response.data.pagination,
+      cardFeatures.length,
+      response.data.card_features.length
+    )
+  ) {
+    page += 1;
+    if (page > 100) {
+      throw new ProviderCommandInvariantError(
+        'Provider feature pagination exceeded the safety limit',
+        'provider_pagination_limit'
+      );
+    }
+    response = await ports.distributors.read(
+      lyraHierarchyOperations.programFeatures,
+      {
+        connection: authority.mapped.connection,
+        correlationId: `${requestId}:page:${page}`,
+        pathParameters: { distributor_card_uuid: authority.cardId },
+        query: { page, per_page: 100 },
+      }
+    );
+    cardFeatures.push(...response.data.card_features);
+  }
+  return {
+    ...response,
+    data: {
+      card_features: cardFeatures,
+      pagination: {
+        ...response.data.pagination,
+        page,
+        count: cardFeatures.length,
+        total_count:
+          response.data.pagination.total_count ?? cardFeatures.length,
+      },
+    },
+  };
+}
+
+async function readAllProviderFeatures(
+  ports: MCardsProviderPorts,
+  authority: FeatureAuthority,
+  requestId: string
+) {
+  let page = 1;
+  let response = await ports.distributors.read(lyraHierarchyOperations.features, {
     connection: authority.mapped.connection,
-    correlationId: requestId,
-    pathParameters: { distributor_card_uuid: authority.cardId },
-    query: { page: 1, per_page: 100 },
+    correlationId: `${requestId}:catalog:page:${page}`,
+    query: { page, per_page: 100 },
   });
+  const features = [...response.data.features];
+  while (
+    providerPageHasNext(
+      response.data.pagination,
+      features.length,
+      response.data.features.length
+    )
+  ) {
+    page += 1;
+    if (page > 100) {
+      throw new ProviderCommandInvariantError(
+        'Provider catalog pagination exceeded the safety limit',
+        'provider_pagination_limit'
+      );
+    }
+    response = await ports.distributors.read(lyraHierarchyOperations.features, {
+      connection: authority.mapped.connection,
+      correlationId: `${requestId}:catalog:page:${page}`,
+      query: { page, per_page: 100 },
+    });
+    features.push(...response.data.features);
+  }
+  return {
+    ...response,
+    data: {
+      features,
+      pagination: {
+        ...response.data.pagination,
+        page,
+        count: features.length,
+        total_count: response.data.pagination.total_count ?? features.length,
+      },
+    },
+  };
+}
+
+function providerPageHasNext(
+  pagination: { per_page?: number; total_count?: number },
+  accumulatedCount: number,
+  lastPageCount: number
+) {
+  if (pagination.total_count !== undefined) {
+    return accumulatedCount < pagination.total_count;
+  }
+  return lastPageCount === (pagination.per_page ?? 100);
 }
 
 function extractFeatureStates(records: Record<string, unknown>[]) {

@@ -95,7 +95,8 @@ beforeAll(async () => {
       ('configuration.app_composition', 'App composition', 'configuration'),
       ('configuration.benefit_program', 'Benefit program', 'configuration'),
       ('configuration.currency_display', 'Currency display', 'configuration'),
-      ('configuration.operational_settings', 'Operational settings', 'configuration');
+      ('configuration.operational_settings', 'Operational settings', 'configuration')
+    on conflict (key) do nothing;
   `);
 }, 30_000);
 

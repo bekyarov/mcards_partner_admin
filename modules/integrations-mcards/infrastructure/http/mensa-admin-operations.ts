@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { adminFeaturePatchSchema } from '../../domain/provider-feature-control';
+import {
+  adminFeatureCreateSchema,
+  adminFeaturePatchSchema,
+} from '../../domain/provider-feature-control';
 import {
   adminFeatureSchema,
   syndicationSchema,
@@ -16,8 +19,21 @@ const bannerImageSchema = z
     created_at: z.string().datetime({ offset: true }).nullable().optional(),
   })
   .passthrough();
+const opaqueProviderValue = z.string().trim().min(1).max(100);
 
 export const mensaAdminOperations = {
+  createFeature: registerProviderWriteOperation({
+    key: 'admin.post.api.admin.api.v1.features',
+    family: 'admin',
+    method: 'POST',
+    pathTemplate: '/api/admin_api/v1/features',
+    capability: 'admin.features.write',
+    environments,
+    requestEncoding: 'json',
+    successStatuses: [201],
+    requestSchema: adminFeatureCreateSchema,
+    responseSchema: z.object({ feature: adminFeatureSchema }).strict(),
+  }),
   patchFeature: registerProviderWriteOperation({
     key: 'admin.patch.api.admin.api.v1.features.feature.uuid',
     family: 'admin',
@@ -138,6 +154,23 @@ export const mensaAdminOperations = {
       .refine((value) => value.assignment_mode || value.status, {
         message: 'At least one syndication field is required',
       }),
+    responseSchema: z.object({ syndication: syndicationSchema }).strict(),
+  }),
+  createSyndication: registerProviderWriteOperation({
+    key: 'admin.post.api.admin.api.v1.features.feature.uuid.syndications',
+    family: 'admin',
+    method: 'POST',
+    pathTemplate: '/api/admin_api/v1/features/{feature_uuid}/syndications',
+    capability: 'admin.features.write',
+    environments,
+    requestEncoding: 'json',
+    successStatuses: [201],
+    requestSchema: z
+      .object({
+        business_uuid: z.uuid(),
+        assignment_mode: opaqueProviderValue.optional(),
+      })
+      .strict(),
     responseSchema: z.object({ syndication: syndicationSchema }).strict(),
   }),
   removeSyndication: registerProviderWriteOperation({

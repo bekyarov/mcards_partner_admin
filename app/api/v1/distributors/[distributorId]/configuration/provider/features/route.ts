@@ -10,7 +10,13 @@ import {
 
 const featureKey = z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/);
 const commandSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('add'), featureKey }).strict(),
+  z
+    .object({
+      action: z.literal('add'),
+      featureKey,
+      bundled: z.boolean().optional(),
+    })
+    .strict(),
   z.object({
     action: z.literal('set_bundle'),
     featureKey,

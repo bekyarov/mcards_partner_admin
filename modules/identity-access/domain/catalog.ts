@@ -13,6 +13,7 @@ export const permissionCatalog = [
   { key: 'partner.distributors.read', risk: 'low' },
   { key: 'partner.distributors.provision', risk: 'critical' },
   { key: 'partner.distributors.update', risk: 'high' },
+  { key: 'partner.features.manage', risk: 'critical' },
   { key: 'partner.distributors.suspend', risk: 'critical' },
   { key: 'partner.governance.read', risk: 'medium' },
   { key: 'partner.governance.request_transfer', risk: 'critical' },

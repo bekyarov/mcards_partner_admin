@@ -27,7 +27,7 @@ export function distributorAdminNav(slug: string): AdminNavItem[] {
     { label: "Analytics", verticalKey: "analytics", href: routes.distributorAnalytics(slug), icon: "analytics", section: "Operations", requiredPermission: "distributor.analytics.read" },
     { label: "Site Builder", verticalKey: "site", href: routes.distributorLandingEditor(slug), icon: "landing", section: "Tools", requiredPermission: "distributor.sites.read" },
     { label: "Card", verticalKey: "card", href: routes.distributorCard(slug), icon: "card", section: "Tools", requiredPermission: "distributor.configuration.read" },
-    { label: "App Marketplace", verticalKey: "app_marketplace", href: routes.distributorFeatures(slug), icon: "features", section: "Tools", requiredPermission: "distributor.configuration.read", prototypeOnly: true },
+    { label: "App Marketplace", verticalKey: "app_marketplace", href: routes.distributorFeatures(slug), icon: "features", section: "Tools", requiredPermission: "distributor.configuration.read" },
     { label: "Team", verticalKey: "team", href: routes.distributorTeam(slug), icon: "team", section: "Tools", requiredPermission: "distributor.members.read" },
     { label: "Audit", verticalKey: "audit", href: routes.distributorHistory(slug), icon: "history", section: "Tools", requiredPermission: "distributor.audit.read" },
     { label: "Settings", verticalKey: "settings", href: routes.distributorSettings(slug), icon: "settings", section: "Tools", requiredPermission: "distributor.organization.read" },

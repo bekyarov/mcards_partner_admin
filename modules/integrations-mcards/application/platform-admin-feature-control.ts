@@ -452,39 +452,32 @@ export async function loadAdminFeatureImpact(
   requestId: string
 ) {
   const [marketers, syndications] = await Promise.all([
-    ports.admin.read(distributionOperations.adminMarketers, {
-      connection,
-      correlationId: `${requestId}:impact:marketers`,
-      query: { page: 1, per_page: 100 },
-    }),
+    readAllAdminMarketers(ports, connection, `${requestId}:impact:marketers`),
     ports.admin.read(distributionOperations.adminSyndications, {
       connection,
       correlationId: `${requestId}:impact:syndications`,
       pathParameters: { feature_uuid: providerFeatureId },
     }),
   ]);
-  const boundedSyndications = syndications.data.syndications.slice(0, 20);
+  const allSyndications = syndications.data.syndications;
   const assignmentPages = await Promise.all(
-    boundedSyndications.map((syndication) =>
-      ports.marketer.read(distributionOperations.marketerAssignments, {
+    allSyndications.map((syndication) =>
+      readAllImpactAssignments(
+        ports,
         connection,
-        correlationId: `${requestId}:impact:${syndication.syndication_uuid}`,
-        pathParameters: {
-          feature_uuid: providerFeatureId,
-          syndication_uuid: syndication.syndication_uuid,
-        },
-        query: { page: 1, per_page: 100 },
-      })
+        providerFeatureId,
+        syndication.syndication_uuid,
+        `${requestId}:impact:${syndication.syndication_uuid}`
+      )
     )
   );
   const assignmentTargets = assignmentPages
     .flatMap((page, index) =>
-      page.data.assignments.map((assignment) => ({
-        syndication: boundedSyndications[index]!,
+      page.assignments.map((assignment) => ({
+        syndication: allSyndications[index]!,
         assignment,
       }))
-    )
-    .slice(0, 25);
+    );
   const cardPages = await Promise.all(
     assignmentTargets.map(({ syndication, assignment }) =>
       ports.marketer.read(distributionOperations.assignmentCards, {
@@ -499,13 +492,13 @@ export async function loadAdminFeatureImpact(
     )
   );
   const marketerById = new Map(
-    marketers.data.marketers.map((marketer) => [
+    marketers.marketers.map((marketer) => [
       marketer.uuid.toLowerCase(),
       marketer,
     ])
   );
   return {
-    syndications: boundedSyndications.map((syndication, index) => ({
+    syndications: allSyndications.map((syndication, index) => ({
       syndicationId: syndication.syndication_uuid,
       businessId: syndication.business_uuid,
       businessName:
@@ -515,7 +508,7 @@ export async function loadAdminFeatureImpact(
       status: syndication.status ?? null,
       assignmentMode: syndication.assignment_mode ?? null,
       assignmentCount:
-        assignmentPages[index]?.data.assignments.length ?? 0,
+        assignmentPages[index]?.assignments.length ?? 0,
     })),
     assignments: assignmentTargets.map(({ syndication, assignment }, index) => ({
       syndicationId: syndication.syndication_uuid,
@@ -532,24 +525,80 @@ export async function loadAdminFeatureImpact(
         })) ?? [],
     })),
     coverage: {
-      complete:
-        syndications.data.syndications.length <= 20
-        && assignmentPages.reduce(
-          (total, page) => total + page.data.assignments.length,
-          0
-        ) <= 25,
-      syndicationLimit: 20,
-      assignmentCardDetailLimit: 25,
+      complete: true,
+      syndicationCount: allSyndications.length,
+      assignmentCount: assignmentTargets.length,
       explanation:
-        'Impact preflight is bounded. A truncated result blocks automatic claims of complete downstream coverage.',
+        'All contracted Marketer reference and assignment pages were exhausted before impact was calculated.',
     },
     evidence: [
-      safeEvidence(marketers.evidence),
+      ...marketers.evidence,
       safeEvidence(syndications.evidence),
-      ...assignmentPages.map(({ evidence }) => safeEvidence(evidence)),
+      ...assignmentPages.flatMap(({ evidence }) => evidence),
       ...cardPages.map(({ evidence }) => safeEvidence(evidence)),
     ],
   };
+}
+
+async function readAllAdminMarketers(
+  ports: MCardsProviderPorts,
+  connection: ProviderConnection,
+  requestId: string
+) {
+  const marketers = [];
+  const evidence = [];
+  let providerPage = 1;
+  for (;;) {
+    const response = await ports.admin.read(distributionOperations.adminMarketers, {
+      connection,
+      correlationId: `${requestId}:page:${providerPage}`,
+      query: { page: providerPage, per_page: 100 },
+    });
+    marketers.push(...response.data.marketers);
+    evidence.push(safeEvidence(response.evidence));
+    if (marketers.length >= response.data.pagination.total_count) break;
+    providerPage += 1;
+    if (providerPage > 100) throw new ProviderCommandInvariantError(
+      'Admin Marketer pagination exceeded the safety limit',
+      'provider_pagination_limit'
+    );
+  }
+  return { marketers, evidence };
+}
+
+async function readAllImpactAssignments(
+  ports: MCardsProviderPorts,
+  connection: ProviderConnection,
+  featureId: string,
+  syndicationId: string,
+  requestId: string
+) {
+  const assignments = [];
+  const evidence = [];
+  let providerPage = 1;
+  for (;;) {
+    const response = await ports.marketer.read(
+      distributionOperations.marketerAssignments,
+      {
+        connection,
+        correlationId: `${requestId}:page:${providerPage}`,
+        pathParameters: {
+          feature_uuid: featureId,
+          syndication_uuid: syndicationId,
+        },
+        query: { page: providerPage, per_page: 100 },
+      }
+    );
+    assignments.push(...response.data.assignments);
+    evidence.push(safeEvidence(response.evidence));
+    if (assignments.length >= response.data.pagination.total_count) break;
+    providerPage += 1;
+    if (providerPage > 100) throw new ProviderCommandInvariantError(
+      'Marketer assignment pagination exceeded the safety limit',
+      'provider_pagination_limit'
+    );
+  }
+  return { assignments, evidence };
 }
 
 async function loadFeatureLink(

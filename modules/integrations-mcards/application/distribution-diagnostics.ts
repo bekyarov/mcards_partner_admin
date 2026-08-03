@@ -15,6 +15,7 @@ import { organizationRelationships } from '@/modules/organizations/infrastructur
 import type {
   ProviderConnection,
   ProviderRequestEvidence,
+  ProviderResponse,
 } from '../domain/provider-adapter';
 import {
   agencyMarketerMappings,
@@ -49,6 +50,27 @@ function page(page = 1, perPage = 40) {
     throw new Error('invalid_provider_query');
   }
   return { page, perPage };
+}
+
+async function readCompleteProviderCollection<
+  Item,
+  Data extends { pagination: { total_count: number } },
+>(
+  readPage: (providerPage: number) => Promise<ProviderResponse<Data>>,
+  selectItems: (data: Data) => readonly Item[]
+) {
+  const items: Item[] = [];
+  const evidence: ReturnType<typeof safeEvidence>[] = [];
+  let providerPage = 1;
+  for (;;) {
+    const response = await readPage(providerPage);
+    items.push(...selectItems(response.data));
+    evidence.push(safeEvidence(response.evidence));
+    if (items.length >= response.data.pagination.total_count) break;
+    providerPage += 1;
+    if (providerPage > 100) throw new Error('provider_pagination_limit');
+  }
+  return { items, evidence };
 }
 
 export async function loadAgencyDistributionDiagnostics(
@@ -174,39 +196,51 @@ export async function loadAgencyDistributionDiagnostics(
       const { page: pageNumber, perPage } = page(input.page, input.perPage);
       const port =
         (dependencies.ports ?? createMCardsProviderPorts()).marketer;
-      const [marketers, distributors, cards, features] = await Promise.all([
-        port.read(distributionOperations.marketers, {
-          connection,
-          correlationId: input.requestId,
-          query: { page: 1, per_page: 100 },
-        }),
-        port.read(distributionOperations.marketerDistributors, {
-          connection,
-          correlationId: input.requestId,
-          query: { page: 1, per_page: 100 },
-        }),
-        port.read(distributionOperations.marketerCards, {
-          connection,
-          correlationId: input.requestId,
-          query: { page: 1, per_page: 100 },
-        }),
-        port.read(distributionOperations.marketerFeatures, {
-          connection,
-          correlationId: input.requestId,
-          query: { page: pageNumber, per_page: perPage },
-        }),
+      const [marketers, distributors, cards, completeFeatures] = await Promise.all([
+        readCompleteProviderCollection(
+          (providerPage) => port.read(distributionOperations.marketers, {
+            connection,
+            correlationId: `${input.requestId}:marketers:${providerPage}`,
+            query: { page: providerPage, per_page: 100 },
+          }),
+          (data) => data.marketers
+        ),
+        readCompleteProviderCollection(
+          (providerPage) => port.read(distributionOperations.marketerDistributors, {
+            connection,
+            correlationId: `${input.requestId}:distributors:${providerPage}`,
+            query: { page: providerPage, per_page: 100 },
+          }),
+          (data) => data.distributors
+        ),
+        readCompleteProviderCollection(
+          (providerPage) => port.read(distributionOperations.marketerCards, {
+            connection,
+            correlationId: `${input.requestId}:cards:${providerPage}`,
+            query: { page: providerPage, per_page: 100 },
+          }),
+          (data) => data.distributor_cards
+        ),
+        readCompleteProviderCollection(
+          (providerPage) => port.read(distributionOperations.marketerFeatures, {
+            connection,
+            correlationId: `${input.requestId}:features:${providerPage}`,
+            query: { page: providerPage, per_page: 100 },
+          }),
+          (data) => data.features
+        ),
       ]);
       const marketerId = mapping.marketerExternalId.toLowerCase();
-      const marketer = marketers.data.marketers.find(
+      const marketer = marketers.items.find(
         (item) => item.marketer_uuid.toLowerCase() === marketerId
       );
       if (!marketer) throw new Error('agency_marketer_mapping_mismatch');
-      const scopedDistributors = distributors.data.distributors.filter(
+      const scopedDistributors = distributors.items.filter(
         (item) =>
           item.marketer_uuid.toLowerCase() === marketerId &&
           distributorIds.has(item.distributor_uuid.toLowerCase())
       );
-      const scopedCards = cards.data.distributor_cards.filter(
+      const scopedCards = cards.items.filter(
         (item) =>
           distributorIds.has(item.distributor_uuid.toLowerCase()) &&
           programIds.has(item.distributor_card_uuid.toLowerCase())
@@ -221,7 +255,7 @@ export async function loadAgencyDistributionDiagnostics(
       if (input.featureId) {
         const featureId = input.featureId.toLowerCase();
         if (
-          !features.data.features.some(
+          !completeFeatures.items.some(
             (feature) => feature.feature_uuid.toLowerCase() === featureId
           )
         ) {
@@ -233,12 +267,15 @@ export async function loadAgencyDistributionDiagnostics(
             correlationId: input.requestId,
             pathParameters: { feature_uuid: featureId },
           }),
-          port.read(distributionOperations.marketerSyndications, {
-            connection,
-            correlationId: input.requestId,
-            pathParameters: { feature_uuid: featureId },
-            query: { page: pageNumber, per_page: perPage },
-          }),
+          readCompleteProviderCollection(
+            (providerPage) => port.read(distributionOperations.marketerSyndications, {
+              connection,
+              correlationId: `${input.requestId}:syndications:${providerPage}`,
+              pathParameters: { feature_uuid: featureId },
+              query: { page: providerPage, per_page: 100 },
+            }),
+            (data) => data.syndications
+          ),
         ]);
         if (detail.data.feature_uuid.toLowerCase() !== featureId) {
           throw new Error('provider_child_mapping_mismatch');
@@ -247,25 +284,25 @@ export async function loadAgencyDistributionDiagnostics(
         if (input.syndicationId) {
           const syndicationId = input.syndicationId.toLowerCase();
           if (
-            !syndications.data.syndications.some(
+            !syndications.items.some(
               (item) => item.syndication_uuid.toLowerCase() === syndicationId
             )
           ) {
             throw new Error('provider_child_mapping_mismatch');
           }
-          const assignments = await port.read(
-            distributionOperations.marketerAssignments,
-            {
+          const assignments = await readCompleteProviderCollection(
+            (providerPage) => port.read(distributionOperations.marketerAssignments, {
               connection,
-              correlationId: input.requestId,
+              correlationId: `${input.requestId}:assignments:${providerPage}`,
               pathParameters: {
                 feature_uuid: featureId,
                 syndication_uuid: syndicationId,
               },
-              query: { page: pageNumber, per_page: perPage },
-            }
+              query: { page: providerPage, per_page: 100 },
+            }),
+            (data) => data.assignments
           );
-          const scopedAssignments = assignments.data.assignments.filter(
+          const scopedAssignments = assignments.items.filter(
             (item) => distributorIds.has(item.distributor_uuid.toLowerCase())
           );
           let selectedAssignment = null;
@@ -318,16 +355,16 @@ export async function loadAgencyDistributionDiagnostics(
             id: syndicationId,
             assignments: scopedAssignments,
             selectedAssignment,
-            evidence: safeEvidence(assignments.evidence),
+            evidence: assignments.evidence,
           };
         }
         selectedFeature = {
           feature: detail.data,
-          syndications: syndications.data.syndications,
+          syndications: syndications.items,
           selectedSyndication,
           evidence: [
             safeEvidence(detail.evidence),
-            safeEvidence(syndications.evidence),
+            ...syndications.evidence,
           ],
         };
       }
@@ -365,20 +402,24 @@ export async function loadAgencyDistributionDiagnostics(
               .map(({ externalId }) => externalId),
           };
         }),
-        features: features.data.features,
+        features: completeFeatures.items.slice(
+          (pageNumber - 1) * perPage,
+          pageNumber * perPage
+        ),
         selectedFeature,
         coverage: {
           page: pageNumber,
           perPage,
-          complete: false,
+          complete: true,
+          providerTotal: completeFeatures.items.length,
           explanation:
-            'Features are a bounded Marketer page; Distributor and card references are restricted to locally governed mapped resources.',
+            'All provider pages were exhausted before mapped Marketer, Distributor, card, feature, syndication, or assignment absence was evaluated.',
         },
         evidence: [
-          safeEvidence(marketers.evidence),
-          safeEvidence(distributors.evidence),
-          safeEvidence(cards.evidence),
-          safeEvidence(features.evidence),
+          ...marketers.evidence,
+          ...distributors.evidence,
+          ...cards.evidence,
+          ...completeFeatures.evidence,
         ],
       };
     }

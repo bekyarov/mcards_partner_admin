@@ -4,14 +4,12 @@ import {
   AdminContentLoading,
   DistributorAdminPageFrame,
 } from '@/components/admin/admin-page-frame';
-import { ConfigurationLifecycleManager } from '@/components/distributor/configuration-lifecycle-manager';
+import { AppMarketplaceEditor } from '@/components/distributor/app-marketplace-editor';
 import { MensaProviderControls } from '@/components/distributor/mensa-provider-controls';
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
-import { distributorConfigurationDefaults } from '@/lib/network-builder/configuration-defaults';
 import { loadDistributorFeatureBundle } from '@/modules/integrations-mcards';
-import { loadOrganizationSettings } from '@/modules/organizations';
-import { loadConfigurationWorkspace } from '@/modules/program-config';
+import { loadDistributorAppMarketplace } from '@/modules/program-config';
 
 export default function DistributorFeaturesPage({
   params,
@@ -48,19 +46,11 @@ async function DistributorFeaturesContent({
   ) {
     notFound();
   }
-  const [settings, configuration] = await Promise.all([
-    loadOrganizationSettings(db, {
-      userId: session.user.id,
-      organizationId,
-      organizationType: 'distributor',
-      requestId: crypto.randomUUID(),
-    }),
-    loadConfigurationWorkspace(db, {
+  const marketplace = await loadDistributorAppMarketplace(db, {
       userId: session.user.id,
       distributorOrganizationId: organizationId,
       requestId: crypto.randomUUID(),
-    }),
-  ]);
+    });
   const permissions = new Set(selectedWorkspace.permissionKeys);
   let features: Awaited<ReturnType<typeof loadDistributorFeatureBundle>> | null =
     null;
@@ -81,22 +71,28 @@ async function DistributorFeaturesContent({
   }
   return (
     <>
-      <ConfigurationLifecycleManager
-        canPublish={permissions.has('distributor.configuration.publish')}
-        canWrite={permissions.has('distributor.configuration.write')}
-        defaults={distributorConfigurationDefaults(settings)}
-        initialKind="app_composition"
-        kinds={['app_composition']}
-        model={configuration}
+      <AppMarketplaceEditor
+        initialModel={marketplace}
+        provider={{
+          mappedCardCount: features?.cardIds.length ?? 0,
+          error: featureError,
+        }}
       />
-      <MensaProviderControls
-        canPublish={permissions.has('distributor.configuration.publish')}
-        canWrite={permissions.has('distributor.configuration.write')}
-        featureError={featureError}
-        features={features}
-        mode="features"
-        organizationId={organizationId}
-      />
+      <details className="rounded-lg border bg-white p-5">
+        <summary className="cursor-pointer font-medium">
+          Provider diagnostics and individual recovery
+        </summary>
+        <div className="mt-5">
+          <MensaProviderControls
+            canPublish={permissions.has('distributor.configuration.publish')}
+            canWrite={permissions.has('distributor.configuration.write')}
+            featureError={featureError}
+            features={features}
+            mode="features"
+            organizationId={organizationId}
+          />
+        </div>
+      </details>
     </>
   );
 }

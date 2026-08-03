@@ -1,7 +1,14 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { AlertTriangle, CheckCircle2, ImageUp, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ImageUp,
+  Plus,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +20,14 @@ type ProviderFeature = {
   feature_uuid: string;
   display_title: string | null;
   status?: string | null;
+};
+type ProviderCatalogItem = {
+  id: string;
+  providerFeatureId: string;
+  localFeatureKey: string;
+  displayTitle: string;
+  category: string | null;
+  providerStatus: string | null;
 };
 type FeatureControl = {
   connectionId: string;
@@ -117,6 +132,10 @@ export function PlatformAdminFeatureConsole({ model }: { model: Model }) {
   const [providerFeatures, setProviderFeatures] = useState<ProviderFeature[]>(
     []
   );
+  const [catalogItems, setCatalogItems] = useState<ProviderCatalogItem[]>([]);
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [selectedCatalogFeature, setSelectedCatalogFeature] =
+    useState<ProviderCatalogItem | null>(null);
   const [featureKey, setFeatureKey] = useState(
     model.featureLinks.find(
       (link) =>
@@ -126,15 +145,35 @@ export function PlatformAdminFeatureConsole({ model }: { model: Model }) {
       ?? model.localFeatures[0]?.key
       ?? ''
   );
-  const activeLink = model.featureLinks.find(
-    (link) =>
-      link.connectionId === connectionId
-      && link.featureKey === featureKey
-      && link.status === 'active'
-  );
+  const activeLink =
+    model.featureLinks.find(
+      (link) =>
+        link.connectionId === connectionId
+        && link.featureKey === featureKey
+        && link.status === 'active'
+    )
+    ?? (selectedCatalogFeature?.localFeatureKey === featureKey
+      ? {
+          connectionId,
+          featureKey,
+          providerFeatureId: selectedCatalogFeature.providerFeatureId,
+          status: 'active',
+          lastObservedAt: null,
+        }
+      : undefined);
   const [providerFeatureId, setProviderFeatureId] = useState(
     activeLink?.providerFeatureId ?? ''
   );
+  const [createTitle, setCreateTitle] = useState('');
+  const [createSubtitle, setCreateSubtitle] = useState('');
+  const [createDescription, setCreateDescription] = useState('');
+  const [createMarketerId, setCreateMarketerId] = useState('');
+  const [createType, setCreateType] = useState('app');
+  const [createSubtype, setCreateSubtype] = useState('standard');
+  const [createOfferType, setCreateOfferType] = useState('standard');
+  const [createCategory, setCreateCategory] = useState('Apps');
+  const [createStatus, setCreateStatus] = useState('active');
+  const [createUnrestricted, setCreateUnrestricted] = useState(false);
   const [control, setControl] = useState<FeatureControl | null>(null);
   const [draftText, setDraftText] = useState('');
   const [approvalReason, setApprovalReason] = useState('');
@@ -185,6 +224,81 @@ export function PlatformAdminFeatureConsole({ model }: { model: Model }) {
       features: ProviderFeature[];
     };
     setProviderFeatures(topology.features);
+  }
+
+  async function searchMirroredCatalog() {
+    const parameters = new URLSearchParams({
+      page: '1',
+      perPage: '100',
+      ...(catalogQuery.trim() ? { query: catalogQuery.trim() } : {}),
+    });
+    const response = await fetch(
+      `/api/v1/platform/mcards/connections/${connectionId}/provider-features?${parameters}`,
+      {
+        cache: 'no-store',
+        headers: { 'X-Request-ID': crypto.randomUUID() },
+      }
+    );
+    const result = (await responseJson(response)) as {
+      items: ProviderCatalogItem[];
+    };
+    setCatalogItems(result.items);
+  }
+
+  function synchronizeCatalog() {
+    run('mCards feature catalog synchronized', async () => {
+      const response = await fetch(
+        `/api/v1/platform/mcards/connections/${connectionId}/provider-features`,
+        {
+          method: 'POST',
+          headers: { 'X-Request-ID': crypto.randomUUID() },
+        }
+      );
+      await responseJson(response);
+      await searchMirroredCatalog();
+    });
+  }
+
+  function createFeature(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    run('mCards feature created and cataloged', async () => {
+      const response = await fetch(
+        `/api/v1/platform/mcards/connections/${connectionId}/admin-features`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': crypto.randomUUID(),
+            'X-Request-ID': crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            marketer_uuid: createMarketerId,
+            type: createType,
+            subtype: createSubtype,
+            offer_type: createOfferType,
+            display_title: createTitle,
+            display_subtitle: createSubtitle,
+            display_description: createDescription,
+            status: createStatus,
+            category: createCategory,
+            unrestricted: createUnrestricted,
+          }),
+        }
+      );
+      const result = (await responseJson(response)) as {
+        status: string;
+        commandId: string;
+      };
+      if (result.status !== 'succeeded') {
+        throw new Error(
+          `Creation needs reconciliation before retrying (command ${result.commandId.slice(0, 8)}).`
+        );
+      }
+      setCreateTitle('');
+      setCreateSubtitle('');
+      setCreateDescription('');
+      await searchMirroredCatalog();
+    });
   }
 
   function mapFeature() {
@@ -414,7 +528,7 @@ export function PlatformAdminFeatureConsole({ model }: { model: Model }) {
           </h2>
           <p className="mt-1 max-w-3xl text-sm text-zinc-600">
             Platform-approved local intent, one-attempt provider writes, and
-            authoritative read-back. Provider feature creation remains absent.
+            authoritative mCards catalog synchronization and read-back.
           </p>
         </div>
         <Button
@@ -427,6 +541,175 @@ export function PlatformAdminFeatureConsole({ model }: { model: Model }) {
         </Button>
       </div>
 
+      <form
+        className="mt-6 rounded-lg border border-teal-200 bg-teal-50/40 p-4"
+        onSubmit={createFeature}
+      >
+        <div className="flex items-start gap-3">
+          <Plus className="mt-0.5 size-5 text-teal-700" />
+          <div>
+            <h3 className="font-medium text-zinc-950">Create mCards feature</h3>
+            <p className="mt-1 text-xs leading-5 text-zinc-600">
+              Creation is dispatched once to mCards Admin, verified by
+              read-back, and inserted into the synchronized app-store catalog.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <Field label="Display title">
+            <Input
+              maxLength={160}
+              onChange={(event) => setCreateTitle(event.target.value)}
+              required
+              value={createTitle}
+            />
+          </Field>
+          <Field label="Marketer UUID">
+            <Input
+              onChange={(event) => setCreateMarketerId(event.target.value)}
+              placeholder="00000000-0000-4000-8000-000000000000"
+              required
+              value={createMarketerId}
+            />
+          </Field>
+          <Field label="Category">
+            <Input
+              maxLength={100}
+              onChange={(event) => setCreateCategory(event.target.value)}
+              required
+              value={createCategory}
+            />
+          </Field>
+          <Field label="Type">
+            <Input
+              maxLength={100}
+              onChange={(event) => setCreateType(event.target.value)}
+              required
+              value={createType}
+            />
+          </Field>
+          <Field label="Subtype">
+            <Input
+              maxLength={100}
+              onChange={(event) => setCreateSubtype(event.target.value)}
+              required
+              value={createSubtype}
+            />
+          </Field>
+          <Field label="Offer type">
+            <Input
+              maxLength={100}
+              onChange={(event) => setCreateOfferType(event.target.value)}
+              required
+              value={createOfferType}
+            />
+          </Field>
+          <Field label="Status">
+            <Input
+              maxLength={100}
+              onChange={(event) => setCreateStatus(event.target.value)}
+              required
+              value={createStatus}
+            />
+          </Field>
+          <Field label="Subtitle">
+            <Input
+              maxLength={240}
+              onChange={(event) => setCreateSubtitle(event.target.value)}
+              value={createSubtitle}
+            />
+          </Field>
+          <label className="flex h-9 items-center gap-2 self-end text-sm text-zinc-700">
+            <input
+              checked={createUnrestricted}
+              onChange={(event) => setCreateUnrestricted(event.target.checked)}
+              type="checkbox"
+            />
+            Unrestricted provider feature
+          </label>
+          <label className="grid gap-2 md:col-span-3">
+            <span className="text-sm font-medium">Description</span>
+            <textarea
+              className="min-h-20 rounded-md border bg-white px-3 py-2 text-sm"
+              maxLength={4_000}
+              onChange={(event) => setCreateDescription(event.target.value)}
+              value={createDescription}
+            />
+          </label>
+        </div>
+        <Button
+          className="mt-4"
+          disabled={
+            pending
+            || !connectionId
+            || !createTitle.trim()
+            || !createMarketerId.trim()
+            || !createType.trim()
+            || !createSubtype.trim()
+            || !createOfferType.trim()
+            || !createCategory.trim()
+            || !createStatus.trim()
+          }
+          type="submit"
+        >
+          <Plus className="size-4" />
+          Create in mCards
+        </Button>
+      </form>
+
+      <div className="mt-6 rounded-lg border p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Provider catalog search">
+            <Input
+              onChange={(event) => setCatalogQuery(event.target.value)}
+              placeholder="Title, category, type, or subtype"
+              value={catalogQuery}
+            />
+          </Field>
+          <Button
+            disabled={pending || !connectionId}
+            onClick={() => run('Catalog search completed', searchMirroredCatalog)}
+            type="button"
+            variant="outline"
+          >
+            <Search className="size-4" /> Search mirror
+          </Button>
+          <Button
+            disabled={pending || !connectionId}
+            onClick={synchronizeCatalog}
+            type="button"
+            variant="outline"
+          >
+            <RefreshCw className="size-4" /> Sync all pages
+          </Button>
+        </div>
+        {catalogItems.length ? (
+          <select
+            className="mt-3 h-10 w-full rounded-md border bg-white px-3 text-sm"
+            onChange={(event) => {
+              const item = catalogItems.find(({ id }) => id === event.target.value);
+              if (!item) return;
+              setSelectedCatalogFeature(item);
+              setFeatureKey(item.localFeatureKey);
+              setProviderFeatureId(item.providerFeatureId);
+              setControl(null);
+            }}
+            value={selectedCatalogFeature?.id ?? ''}
+          >
+            <option value="">Select a synchronized provider feature</option>
+            {catalogItems.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.displayTitle} · {item.category ?? 'Uncategorized'} · {item.providerStatus ?? 'unknown'}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <p className="mt-3 text-xs text-zinc-500">
+            Search the mirror or synchronize the complete mCards catalog.
+          </p>
+        )}
+      </div>
+
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <Field label="Active connection">
           <select
@@ -435,6 +718,8 @@ export function PlatformAdminFeatureConsole({ model }: { model: Model }) {
               const next = event.target.value;
               setConnectionId(next);
               setControl(null);
+              setSelectedCatalogFeature(null);
+              setCatalogItems([]);
               const link = model.featureLinks.find(
                 (item) => item.connectionId === next && item.status === 'active'
               );
@@ -459,6 +744,7 @@ export function PlatformAdminFeatureConsole({ model }: { model: Model }) {
               const next = event.target.value;
               setFeatureKey(next);
               setControl(null);
+              setSelectedCatalogFeature(null);
               setProviderFeatureId(
                 linksForConnection.find((link) => link.featureKey === next)
                   ?.providerFeatureId ?? ''

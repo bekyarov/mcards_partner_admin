@@ -39,11 +39,13 @@ export async function resolveMappedProviderContext(
 ): Promise<{
   connection: ProviderConnection;
   mappingSetId: string;
+  mappingSetVersion: number;
   resources: ReadonlyMap<MCardsResourceType, readonly string[]>;
 }> {
   const [row] = await database
     .select({
       mappingSetId: mCardsMappingSets.id,
+      mappingSetVersion: mCardsMappingSets.version,
       connectionId: externalConnections.id,
       environment: externalConnections.environment,
       apiBaseUrl: externalConnections.apiBaseUrl,
@@ -132,6 +134,7 @@ export async function resolveMappedProviderContext(
       capabilities: row.capabilities,
     },
     mappingSetId: row.mappingSetId,
+    mappingSetVersion: row.mappingSetVersion,
     resources,
   };
 }

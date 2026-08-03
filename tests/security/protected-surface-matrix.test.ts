@@ -33,7 +33,7 @@ describe('protected surface matrix', () => {
       expect(
         source(route),
         `${routeName} must obtain the locally validated session`
-      ).toMatch(/getSession|requireSession/);
+      ).toMatch(/getSession|requireSession|requirePortalWorkspace/);
     }
   });
 

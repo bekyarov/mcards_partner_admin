@@ -223,6 +223,8 @@ function mapApiError(error: unknown): ApiError {
     if (
       error.name === 'ConfigurationInvariantError'
       || error.name === 'EntitlementInvariantError'
+      || error.name === 'AgencyFeaturePolicyInvariantError'
+      || error.name === 'FeatureCatalogInvariantError'
     ) {
       const code =
         'code' in error && typeof error.code === 'string'

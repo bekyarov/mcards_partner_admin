@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   configurationKindsForAudience,
   ConfigurationValidationError,
+  normalizeAppCompositionDocument,
   parseConfigurationDocument,
   resolveEntitlement,
 } from '../../modules/program-config';
@@ -61,6 +62,71 @@ describe('typed configuration contracts', () => {
       'currency_display',
       'operational_settings',
     ]);
+  });
+
+  it('normalizes legacy app composition into canonical three-state intent', () => {
+    expect(
+      normalizeAppCompositionDocument(1, {
+        homeTitle: 'Nova apps',
+        modules: [
+          {
+            key: 'app.rewards',
+            label: 'Rewards',
+            enabled: true,
+            order: 0,
+          },
+          {
+            key: 'app.partners',
+            label: 'Partners',
+            enabled: false,
+            order: 1,
+          },
+        ],
+      })
+    ).toEqual({
+      homeTitle: 'Nova apps',
+      modules: [
+        {
+          key: 'app.rewards',
+          installState: 'preinstalled',
+          order: 0,
+        },
+        {
+          key: 'app.partners',
+          installState: 'available',
+          order: 1,
+        },
+      ],
+    });
+
+    expect(
+      normalizeAppCompositionDocument(2, {
+        homeTitle: 'Nova apps',
+        modules: [
+          {
+            key: 'app.wallet',
+            installState: 'available',
+            order: 0,
+          },
+        ],
+      })
+    ).toMatchObject({
+      modules: [{ key: 'app.wallet', installState: 'available' }],
+    });
+
+    expect(() =>
+      normalizeAppCompositionDocument(2, {
+        homeTitle: 'Nova apps',
+        modules: [
+          {
+            key: 'app.wallet',
+            label: 'Copied provider metadata',
+            installState: 'available',
+            order: 0,
+          },
+        ],
+      })
+    ).toThrow(ConfigurationValidationError);
   });
 
   it('validates persisted card-designer presentation fields', () => {

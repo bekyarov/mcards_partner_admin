@@ -3,23 +3,26 @@
 ## Scope and ownership
 
 This runbook covers Mensa M03 platform operations for existing mCards Admin
-features: scalar feature patches, display/secondary/campaign/banner asset
-publication, banner removal, and existing-syndication status update or removal.
+features: scalar feature patches, distribution settings,
+display/secondary/campaign/banner asset publication, banner removal, and
+syndication create/update/status/removal.
 Platform Integrations owns provider mappings, approved desired state, command
 rollout, and recovery. Security owns the private asset bucket and scanner.
 
-Feature creation and syndication creation are Tier C and unavailable.
-Distribution and assignment-mode writes are unavailable under D11. Local drafts
-may retain those intents, but no route or command dispatcher may publish them.
+Feature and syndication creation remain Tier C and default off behind their own
+flags. Distribution and assignment-mode writes accept only the confirmed local
+allowlist captured by an immutable approved version.
 
-Disable `mcards.commands.admin_feature_update` immediately for an unexplained
-provider mutation, cross-feature result, unexpected duplicate, secret exposure,
-or persistent read-back divergence.
+Disable the affected `mcards.commands.admin_feature_update`,
+`mcards.commands.admin_distribution`, `mcards.commands.admin_syndications`, or
+create flag immediately for an unexplained provider mutation, cross-feature
+result, unexpected duplicate, secret exposure, or persistent read-back
+divergence.
 
 ## Runtime prerequisites
 
-- `mcards.commands.admin_feature_update` is enabled only for the approved
-  platform-operator cohort.
+- Only the exact operation flag is enabled for the approved platform-operator
+  cohort.
 - The actor has `platform.integrations.manage`.
 - The connection is active, healthy, environment-safe, and has `admin.read`,
   `admin.features.write`, and the reads required for bounded Marketer impact.
@@ -96,21 +99,22 @@ approved version or prior command.
 
 ## Stop, compensation, and gated operations
 
-Remove `mcards.commands.admin_feature_update` from
-`PARTNER_ADMIN_ENABLED_FLAGS` and redeploy. Reads, drafts, approval history,
-impact inspection, and command history remain available.
+Remove the affected Admin operation flag from `PARTNER_ADMIN_ENABLED_FLAGS`
+and redeploy. Reads, drafts, approval history, impact inspection, and command
+history remain available.
 
 Compensation is always a new draft, explicit approval, and guarded command.
 Do not delete provider-command, approved-version, asset, publication,
 projection, or audit history.
 
-Do not bypass these locked capabilities:
+Do not bypass these contract-gated capabilities:
 
 - Admin feature create: Tier C and D06/lifecycle evidence required.
-- Distribution update: D11 mode vocabulary and selected-card behavior required.
+- Distribution update: only approved, provider-confirmed modes are accepted.
 - Syndication create: Tier C duplicate/lifecycle/reconciliation evidence
   required.
-- Syndication assignment-mode update: D11 vocabulary required.
+- Syndication assignment-mode update: only approved, provider-confirmed modes
+  are accepted.
 
 ## Communication and closure evidence
 
@@ -126,7 +130,6 @@ Close the incident only with:
 - command ID with zero-or-one dispatch evidence;
 - authoritative read-back or audited manual evidence reference;
 - final command, projection/publication, and asset state;
-- confirmation that gated create/distribution/assignment-mode paths were not
-  reached;
+- confirmation that no disabled operation-specific path was reached;
 - confirmation that no unrelated feature, Marketer, assignment, Distributor,
   or card was affected.

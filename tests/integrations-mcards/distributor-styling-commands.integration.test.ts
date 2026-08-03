@@ -3,7 +3,9 @@ import type { Database } from '../../lib/db';
 import { syncSystemAuthorizationCatalog } from '../../db/seeds/authorization-catalog';
 import {
   createMCardsProviderPorts,
+  createAgencyFeaturePolicyChangedHandler,
   executeDistributorFeatureCommand,
+  reconcileDistributorFeatureBundle,
   loadConfigurationAssets,
   loadDistributorFeatureBundle,
   mapProviderFeatureCatalogLink,
@@ -16,6 +18,7 @@ import {
   type ConfigurationAssetStoragePort,
   type DistributorsV1Port,
   type MCardsProviderPorts,
+  MCardsProviderError,
   type ProviderOperation,
   type ProviderRequestEvidence,
   type ProviderResponse,
@@ -43,8 +46,10 @@ const id = {
   platformAdmin: 'c8200000-0000-4000-8000-000000000003',
   connection: '68200000-0000-4000-8000-000000000001',
   mappingSet: '68200000-0000-4000-8000-000000000002',
+  mappingSetTwo: '68200000-0000-4000-8000-000000000009',
   distributorExternal: '68200000-0000-4000-8000-000000000003',
   cardExternal: '68200000-0000-4000-8000-000000000004',
+  cardExternalTwo: '68200000-0000-4000-8000-000000000007',
   rewardsFeature: '68200000-0000-4000-8000-000000000011',
   walletFeature: '68200000-0000-4000-8000-000000000012',
   unentitledFeature: '68200000-0000-4000-8000-000000000013',
@@ -160,7 +165,8 @@ beforeAll(async () => {
       ),
       ('app.rewards', 'Rewards', 'app_feature'),
       ('app.wallet', 'Wallet', 'app_feature'),
-      ('app.unentitled', 'Unentitled feature', 'app_feature');
+      ('app.unentitled', 'Unentitled feature', 'app_feature')
+    on conflict (key) do nothing;
 
     insert into internal.external_connections (
       id, environment, name, status, api_base_url, credential_reference,
@@ -270,12 +276,6 @@ beforeAll(async () => {
     modules: [
       { key: 'app.wallet', label: 'Wallet', enabled: true, order: 0 },
       { key: 'app.rewards', label: 'Rewards', enabled: true, order: 1 },
-      {
-        key: 'app.unentitled',
-        label: 'Unavailable',
-        enabled: false,
-        order: 2,
-      },
     ],
   });
 }, 30_000);
@@ -522,12 +522,6 @@ describe('M02 Distributor feature-bundle commands', () => {
         modules: [
           { key: 'app.wallet', label: 'Wallet', enabled: false, order: 0 },
           { key: 'app.rewards', label: 'Rewards', enabled: true, order: 1 },
-          {
-            key: 'app.unentitled',
-            label: 'Unavailable',
-            enabled: false,
-            order: 2,
-          },
         ],
       },
       1
@@ -559,12 +553,6 @@ describe('M02 Distributor feature-bundle commands', () => {
         homeTitle: 'Mensa member app',
         modules: [
           { key: 'app.rewards', label: 'Rewards', enabled: true, order: 0 },
-          {
-            key: 'app.unentitled',
-            label: 'Unavailable',
-            enabled: false,
-            order: 1,
-          },
         ],
       },
       2
@@ -592,6 +580,270 @@ describe('M02 Distributor feature-bundle commands', () => {
       mensaDistributorOperations.updateFeature.key,
       mensaDistributorOperations.removeFeature.key,
     ]);
+  }, 30_000);
+
+  it('durably reconciles every mapped card and replays the parent safely', async () => {
+    await client.exec(`
+      insert into internal.mcards_mapping_sets (
+        id, distributor_organization_id, connection_id, version, status,
+        association_confirmed, confirmed_by_user_id, confirmed_at,
+        last_validated_at, last_validation_attempt_at, last_validation_success_at,
+        created_by_user_id, updated_by_user_id
+      ) values (
+        '${id.mappingSetTwo}', '${id.distributor}', '${id.connection}', 2, 'draft',
+        true, '${id.owner}', now(), now(), now(), now(),
+        '${id.owner}', '${id.owner}'
+      );
+      insert into internal.external_mappings (
+        id, mapping_set_id, resource_type, external_id, is_primary,
+        created_by_user_id, updated_by_user_id
+      ) values
+        (
+          '68200000-0000-4000-8000-000000000040',
+          '${id.mappingSetTwo}', 'distributor', '${id.distributorExternal}', false,
+          '${id.owner}', '${id.owner}'
+        ),
+        (
+          '68200000-0000-4000-8000-000000000041',
+          '${id.mappingSetTwo}', 'distributor_card', '${id.cardExternal}', true,
+          '${id.owner}', '${id.owner}'
+        ),
+        (
+          '68200000-0000-4000-8000-000000000042',
+          '${id.mappingSetTwo}', 'distributor_card', '${id.cardExternalTwo}', false,
+          '${id.owner}', '${id.owner}'
+        );
+      update internal.mcards_mapping_sets
+         set status = 'retired', retired_by_user_id = '${id.owner}',
+             retired_at = now(), updated_at = now(),
+             updated_by_user_id = '${id.owner}'
+       where id = '${id.mappingSet}';
+      update internal.mcards_mapping_sets
+         set status = 'active', activated_by_user_id = '${id.owner}',
+             activated_at = now(), updated_at = now(),
+             updated_by_user_id = '${id.owner}'
+       where id = '${id.mappingSetTwo}'
+    `);
+    const provider = fakeFeatureProvider({ cardScoped: true });
+    const input = {
+      userId: id.owner,
+      distributorOrganizationId: id.distributor,
+      idempotencyKey: '98200000-0000-4000-8000-000000000018',
+      requestId: 'mensa-feature-reconcile-two-cards',
+    };
+    const result = await reconcileDistributorFeatureBundle(
+      database,
+      input,
+      { ports: provider.ports, flagEnabled: () => true }
+    );
+    expect(result).toMatchObject({
+      mappedCardCount: 2,
+      status: 'reconciled',
+      cards: [
+        { status: 'reconciled' },
+        { status: 'reconciled' },
+      ],
+    });
+    expect(
+      provider.writes.filter(
+        ({ operationKey }) =>
+          operationKey === mensaDistributorOperations.addFeatures.key
+      )
+    ).toHaveLength(2);
+    expect(new Set(provider.writes.map(({ cardId }) => cardId))).toEqual(
+      new Set([id.cardExternal, id.cardExternalTwo])
+    );
+    const writeCount = provider.writes.length;
+    const replay = await reconcileDistributorFeatureBundle(
+      database,
+      { ...input, requestId: 'mensa-feature-reconcile-two-cards-replay' },
+      { ports: provider.ports, flagEnabled: () => true }
+    );
+    expect(replay).toMatchObject({
+      reconciliationId: result.reconciliationId,
+      status: 'reconciled',
+    });
+    expect(provider.writes).toHaveLength(writeCount);
+    const persisted = await client.query<{
+      status: string;
+      completed_cards: number;
+      child_count: number;
+    }>(`
+      select parent.status, parent.completed_cards,
+             count(child.distributor_card_external_id)::int as child_count
+      from internal.provider_feature_reconciliations parent
+      inner join internal.provider_feature_reconciliation_cards child
+        on child.reconciliation_id = parent.id
+      where parent.id = '${result.reconciliationId}'
+      group by parent.id
+    `);
+    expect(persisted.rows[0]).toEqual({
+      status: 'reconciled',
+      completed_cards: 2,
+      child_count: 2,
+    });
+  }, 30_000);
+
+  it('retains partial and ambiguous child evidence without retrying a mutation', async () => {
+    const divergentProvider = fakeFeatureProvider({
+      cardScoped: true,
+      divergentCardId: id.cardExternalTwo,
+    });
+    const partial = await reconcileDistributorFeatureBundle(
+      database,
+      {
+        userId: id.owner,
+        distributorOrganizationId: id.distributor,
+        idempotencyKey: '98200000-0000-4000-8000-000000000019',
+        requestId: 'mensa-feature-reconcile-partial',
+      },
+      { ports: divergentProvider.ports, flagEnabled: () => true }
+    );
+    expect(partial).toMatchObject({
+      status: 'action_required',
+      cards: [
+        { cardId: id.cardExternal, status: 'reconciled' },
+        { cardId: id.cardExternalTwo, status: 'action_required' },
+      ],
+    });
+    const partialParent = await client.query<{
+      status: string;
+      completed_cards: number;
+      total_cards: number;
+    }>(`
+      select status, completed_cards, total_cards
+      from internal.provider_feature_reconciliations
+      where id = '${partial.reconciliationId}'
+    `);
+    expect(partialParent.rows[0]).toEqual({
+      status: 'partial',
+      completed_cards: 1,
+      total_cards: 2,
+    });
+
+    const ambiguousProvider = fakeFeatureProvider({
+      cardScoped: true,
+      ambiguousCardId: id.cardExternalTwo,
+    });
+    const ambiguous = await reconcileDistributorFeatureBundle(
+      database,
+      {
+        userId: id.owner,
+        distributorOrganizationId: id.distributor,
+        idempotencyKey: '98200000-0000-4000-8000-000000000020',
+        requestId: 'mensa-feature-reconcile-ambiguous',
+      },
+      { ports: ambiguousProvider.ports, flagEnabled: () => true }
+    );
+    expect(ambiguous).toMatchObject({
+      status: 'action_required',
+      cards: [
+        { status: 'reconciled' },
+        { status: 'action_required' },
+      ],
+    });
+    const ambiguousWrites = ambiguousProvider.writes.filter(
+      ({ cardId }) => cardId === id.cardExternalTwo
+    );
+    expect(ambiguousWrites).toHaveLength(1);
+    const ambiguousCommands = await client.query<{ status: string }>(`
+      select status from internal.provider_command_intents
+      where distributor_organization_id = '${id.distributor}'
+        and id = any(
+          select jsonb_array_elements_text(command_ids)::uuid
+          from internal.provider_feature_reconciliation_cards
+          where reconciliation_id = '${ambiguous.reconciliationId}'
+            and distributor_card_external_id = '${id.cardExternalTwo}'
+        )
+    `);
+    expect(ambiguousCommands.rows).toEqual([{ status: 'ambiguous' }]);
+  }, 30_000);
+
+  it('automatically removes revoked features from every card and blocks safely before an unmapped assignment cleanup', async () => {
+    await client.exec(`
+      insert into app.entitlement_grants (
+        id, subject_organization_id, feature_key, source_kind,
+        source_organization_id, source_reference, effect, priority, status,
+        transfer_behavior, valid_from, constraint_schema_version,
+        constraint_hash, constraints, created_by_user_id, updated_by_user_id
+      ) values (
+        '68200000-0000-4000-8000-000000000060', '${id.distributor}',
+        'app.rewards', 'partner', '${id.partner}', 'revocation-test:r1',
+        'deny', 1000, 'active', 'revoke', now(), 1,
+        '${'a'.repeat(64)}', '{}', '${id.partnerOwner}', '${id.partnerOwner}'
+      );
+      insert into app.agency_feature_provider_projections (
+        partner_organization_id, distributor_organization_id, feature_key,
+        desired_allowed, desired_revision, desired_content_hash, source,
+        effective_grant_ids, transfer_behavior, expected_operation,
+        reconciliation_status, updated_by_user_id
+      ) values (
+        '${id.partner}', '${id.distributor}', 'app.rewards', false, 1,
+        '${'b'.repeat(64)}', 'agency_management',
+        '["68200000-0000-4000-8000-000000000060"]', 'revoke',
+        'distributor_card_cleanup', 'cleanup_pending', '${id.partnerOwner}'
+      )
+      on conflict (partner_organization_id, distributor_organization_id, feature_key)
+      do update set desired_allowed = false, desired_revision = 1,
+        desired_content_hash = '${'b'.repeat(64)}',
+        expected_operation = 'distributor_card_cleanup',
+        reconciliation_status = 'cleanup_pending',
+        updated_by_user_id = '${id.partnerOwner}'
+    `);
+    const provider = fakeFeatureProvider({
+      cardScoped: true,
+      initialFeatureIds: [id.rewardsFeature],
+    });
+    const handler = createAgencyFeaturePolicyChangedHandler(database, {
+      ports: provider.ports,
+      flagEnabled: () => true,
+    });
+    const result = await handler({
+      id: '68200000-0000-4000-8000-000000000061',
+      type: 'agency.feature_policy.changed',
+      schemaVersion: 1,
+      aggregateType: 'organization',
+      aggregateId: id.distributor,
+      organizationId: id.partner,
+      payload: {
+        actorUserId: id.partnerOwner,
+        partnerOrganizationId: id.partner,
+        distributorOrganizationId: id.distributor,
+        changedFeatureKeys: ['app.rewards'],
+        revisions: { 'app.rewards': 1 },
+      },
+      idempotencyKey: 'revocation-test:r1',
+      attemptCount: 1,
+      maxAttempts: 8,
+      workerId: 'test-worker',
+    });
+    expect(result).toMatchObject({
+      outcome: 'failed',
+      errorCode: 'agency_feature_revocation_blocked',
+      retryable: false,
+    });
+    expect(
+      provider.writes.filter(
+        ({ operationKey }) =>
+          operationKey === mensaDistributorOperations.removeFeature.key
+      )
+    ).toHaveLength(2);
+    const projection = await client.query<{
+      reconciliation_status: string;
+      expected_operation: string;
+      safe_error_code: string;
+    }>(`
+      select reconciliation_status, expected_operation, safe_error_code
+      from app.agency_feature_provider_projections
+      where partner_organization_id = '${id.partner}'
+        and distributor_organization_id = '${id.distributor}'
+        and feature_key = 'app.rewards'
+    `);
+    expect(projection.rows[0]).toEqual({
+      reconciliation_status: 'blocked',
+      expected_operation: 'marketer_assignment_reconcile',
+      safe_error_code: 'provider_assignment_mapping_required',
+    });
   }, 30_000);
 });
 
@@ -853,9 +1105,14 @@ async function publishConfiguration(
   });
 }
 
-function fakeFeatureProvider(): {
+function fakeFeatureProvider(options: {
+  cardScoped?: boolean;
+  divergentCardId?: string;
+  ambiguousCardId?: string;
+  initialFeatureIds?: string[];
+} = {}): {
   ports: MCardsProviderPorts;
-  writes: Array<{ operationKey: string; request: unknown }>;
+  writes: Array<{ operationKey: string; request: unknown; cardId: string | undefined }>;
 } {
   const catalog = [
     {
@@ -879,15 +1136,30 @@ function fakeFeatureProvider(): {
     bundled: boolean;
     sortOrder: number;
   }>();
-  const bundleIds = new Map([
-    [id.rewardsFeature, '68200000-0000-4000-8000-000000000021'],
-    [id.walletFeature, '68200000-0000-4000-8000-000000000022'],
-    [id.unentitledFeature, '68200000-0000-4000-8000-000000000023'],
-  ]);
-  const writes: Array<{ operationKey: string; request: unknown }> = [];
-  const cardFeatures = () =>
+  const bundleId = (cardId: string | undefined, featureId: string) => {
+    const suffix = featureId === id.rewardsFeature ? '1' : featureId === id.walletFeature ? '2' : '3';
+    const cardSuffix = options.cardScoped
+      ? cardId === id.cardExternalTwo ? '5' : '4'
+      : '2';
+    return `68200000-0000-4000-8000-0000000000${cardSuffix}${suffix}`;
+  };
+  const assignmentKey = (cardId: string | undefined, featureId: string) =>
+    options.cardScoped ? `${cardId}:${featureId}` : featureId;
+  for (const cardId of options.cardScoped
+    ? [id.cardExternal, id.cardExternalTwo]
+    : [undefined]) {
+    for (const [index, featureId] of (options.initialFeatureIds ?? []).entries()) {
+      assignments.set(assignmentKey(cardId, featureId), {
+        bundledFeatureId: bundleId(cardId, featureId),
+        bundled: true,
+        sortOrder: index,
+      });
+    }
+  }
+  const writes: Array<{ operationKey: string; request: unknown; cardId: string | undefined }> = [];
+  const cardFeatures = (cardId: string | undefined) =>
     catalog.map((feature) => {
-      const assignment = assignments.get(feature.feature_uuid);
+      const assignment = assignments.get(assignmentKey(cardId, feature.feature_uuid));
       return {
         feature,
         bundled_feature: assignment
@@ -925,7 +1197,7 @@ function fakeFeatureProvider(): {
         };
       } else if (operation.key === lyraFeatureOperationKey('bundle')) {
         data = {
-          card_features: cardFeatures(),
+          card_features: cardFeatures(input.pathParameters?.distributor_card_uuid),
           pagination: {
             page: 1,
             per_page: 100,
@@ -945,7 +1217,19 @@ function fakeFeatureProvider(): {
       operation: ProviderWriteOperation<TRequest, TResponse>,
       input: ProviderWriteInput<TRequest>
     ): Promise<ProviderResponse<TResponse>> {
-      writes.push({ operationKey: operation.key, request: input.request });
+      const cardId = input.pathParameters?.distributor_card_uuid;
+      writes.push({ operationKey: operation.key, request: input.request, cardId });
+      if (
+        cardId === options.ambiguousCardId
+        && operation.key === mensaDistributorOperations.addFeatures.key
+      ) {
+        throw new MCardsProviderError({
+          code: 'request_timeout',
+          message: 'The provider outcome is unknown',
+          retryable: false,
+          evidence: evidence(operation.key, input, `feature-write-${writes.length}`),
+        });
+      }
       let data: unknown;
       if (operation.key === mensaDistributorOperations.addFeatures.key) {
         const request = input.request as {
@@ -954,11 +1238,15 @@ function fakeFeatureProvider(): {
         };
         const results = request.feature_uuids.map((providerFeatureId) => {
           const assignment = {
-            bundledFeatureId: bundleIds.get(providerFeatureId)!,
+            bundledFeatureId: bundleId(cardId, providerFeatureId),
             bundled: request.bundled,
-            sortOrder: assignments.size,
+            sortOrder: [...assignments.keys()].filter((key) =>
+              !options.cardScoped || key.startsWith(`${cardId}:`)
+            ).length,
           };
-          assignments.set(providerFeatureId, assignment);
+          if (cardId !== options.divergentCardId) {
+            assignments.set(assignmentKey(cardId, providerFeatureId), assignment);
+          }
           return {
             feature: { feature_uuid: providerFeatureId },
             bundled_feature: {

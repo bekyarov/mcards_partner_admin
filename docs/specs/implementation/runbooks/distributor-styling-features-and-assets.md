@@ -47,14 +47,18 @@ reconciliation status, and audit events remain durable.
 1. Disable the affected command flag if outcomes are unexplained.
 2. Confirm local membership/permission and current Distributor governance.
 3. Confirm the approved published configuration and effective entitlement.
-4. Confirm the active connection, mapping set, mapped card, and capability.
+4. Confirm the active connection, mapping set, complete mapped-card set, mapping
+   revision, and capability.
 5. For a feature, confirm its active local/provider link and inspect the
    authoritative provider catalog and card-feature list.
 6. For an asset, confirm purpose, hash, dimensions, scan status/evidence,
    private object availability, and that the published configuration references
    the exact asset ID.
-7. Read provider styling or card features through the registered read adapter.
-8. Compare the read with the immutable command intent; do not infer success
+7. For product-level feature publication, inspect the durable parent
+   reconciliation and every card child plan. A parent is complete only when
+   every child has authoritative matched read-back.
+8. Read provider styling or card features through the registered read adapter.
+9. Compare the read with the immutable command intent; do not infer success
    from an HTTP timeout or a local UI message.
 
 ## Retry classification
@@ -69,6 +73,9 @@ reconciliation status, and audit events remain durable.
 - A rejected asset is never retried. Upload a new object.
 - A pending scan may use the scan-recovery endpoint after the scanner is
   healthy; it does not publish the asset.
+- An `action_required` or ambiguous card child is not automatically
+  redispatched. Resume reuses its durable child evidence and requires an
+  operator to resolve the existing command outcome first.
 
 ## Ambiguous and divergent outcomes
 
@@ -86,6 +93,12 @@ URL.
 For feature or text-styling divergence, refresh the authoritative workspace.
 Submit a new command only when the current provider state and approved desired
 state make the next effect duplicate-safe.
+
+Agency revocation compensation is removal-only: local entitlement is denied
+immediately, every mapped card is cleaned and read back, and only then is a
+Marketer assignment-removal intent queued. If the provider assignment chain is
+unmapped or ambiguous, the projection remains blocked. Never enable or bundle
+a feature from the revocation worker.
 
 ## Stop and compensation
 

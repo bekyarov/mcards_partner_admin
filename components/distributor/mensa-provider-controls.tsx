@@ -18,13 +18,18 @@ type Asset = {
 };
 
 type FeatureModel = {
-  desiredModules: Array<{ key: string; enabled: boolean; order: number }>;
+  desiredModules: Array<{
+    key: string;
+    installState: 'available' | 'preinstalled';
+    order: number;
+  }>;
   catalog: Array<{
     featureKey: string | null;
     providerFeatureId: string;
     title: string;
     supported: boolean;
     entitled: boolean;
+    desiredState: 'hidden' | 'available' | 'preinstalled';
     desiredEnabled: boolean | null;
     desiredOrder: number | null;
     assigned: boolean;
@@ -98,18 +103,22 @@ export function MensaProviderControls({
   async function applyFeature(feature: FeatureModel['catalog'][number]) {
     if (!feature.featureKey) return;
     let body:
-      | { action: 'add'; featureKey: string }
+      | { action: 'add'; featureKey: string; bundled: boolean }
       | { action: 'set_bundle'; featureKey: string; bundled: boolean }
       | { action: 'remove'; featureKey: string };
-    if (feature.desiredEnabled === null) {
+    if (feature.desiredState === 'hidden') {
       body = { action: 'remove', featureKey: feature.featureKey };
-    } else if (!feature.assigned && feature.desiredEnabled) {
-      body = { action: 'add', featureKey: feature.featureKey };
+    } else if (!feature.assigned) {
+      body = {
+        action: 'add',
+        featureKey: feature.featureKey,
+        bundled: feature.desiredState === 'preinstalled',
+      };
     } else {
       body = {
         action: 'set_bundle',
         featureKey: feature.featureKey,
-        bundled: feature.desiredEnabled,
+        bundled: feature.desiredState === 'preinstalled',
       };
     }
     await command(
@@ -121,7 +130,7 @@ export function MensaProviderControls({
 
   async function applyOrder() {
     const featureKeys = (features?.desiredModules ?? [])
-      .filter(({ enabled }) => enabled)
+      .filter(({ installState }) => installState === 'preinstalled')
       .sort((left, right) => left.order - right.order)
       .map(({ key }) => key);
     await command(

@@ -61,26 +61,53 @@ export const mensaCommandInventory: readonly MensaCommandAuditEntry[] = [
     runbook:
       'docs/specs/implementation/runbooks/admin-feature-assets-distribution-and-syndication.md',
   }).map((entry) =>
-    entry.operationKey.endsWith('.distribution')
+    entry.operationKey === 'admin.post.api.admin.api.v1.features'
       ? {
           ...entry,
-          execution: 'contract_gated' as const,
-          dispatcherAvailable: false,
-          gate: 'D11' as const,
+          execution: 'guarded' as const,
+          flag: 'mcards.commands.admin_feature_create' as const,
+          dispatcherAvailable: true as const,
         }
-      : entry
+      : entry.operationKey ===
+          'admin.post.api.admin.api.v1.features.feature.uuid.syndications'
+        ? {
+            ...entry,
+            execution: 'contract_gated' as const,
+            flag: 'mcards.commands.admin_syndication_create' as const,
+            dispatcherAvailable: false as const,
+            gate: 'D11' as const,
+          }
+        : entry.operationKey.endsWith('.distribution')
+      ? {
+          ...entry,
+          flag: 'mcards.commands.admin_distribution' as const,
+        }
+      : entry.operationKey.includes('.syndications.')
+        ? {
+            ...entry,
+            flag: 'mcards.commands.admin_syndications' as const,
+          }
+        : entry
   ),
   ...entries(mensaMarketerOperations, {
     phase: 'M04',
-    execution: 'contract_gated',
-    flag: 'mcards.commands.marketer_assignments',
+    execution: 'guarded',
+    flag: 'mcards.commands.marketer_assignment_update',
     authoritativeReadback: true,
     ambiguityRecovery: true,
-    dispatcherAvailable: false,
+    dispatcherAvailable: true,
     runbook:
       'docs/specs/implementation/runbooks/marketer-assignment-chain.md',
-    gate: 'D04_D05_D11',
-  }),
+  }).map((entry) => ({
+    ...entry,
+    flag: entry.operationKey.includes('.post.')
+      ? 'mcards.commands.marketer_assignment_create' as const
+      : entry.operationKey.includes('.delete.')
+        ? 'mcards.commands.marketer_assignment_remove' as const
+        : entry.operationKey.endsWith('.settings')
+          ? 'mcards.commands.marketer_syndication_settings' as const
+          : 'mcards.commands.marketer_assignment_update' as const,
+  })),
   ...entries(mensaOperationalOperations, {
     phase: 'M05',
     execution: 'guarded',

@@ -22,8 +22,14 @@
 | `mcards.commands.distributor_styling` | Off | M02 | Selected UAT Distributors | Versioned intent, moderation, read-back, runbook | Ambiguous or divergent publication | Mensa stable |
 | `mcards.commands.distributor_features` | Off | M02 | Selected UAT Distributors | Entitlement and bundle reconciliation | Unauthorized/unentitled bundle state | Mensa stable |
 | `mcards.commands.admin_feature_update` | Off | M03 | Platform operators | Preflight, audit, read-back, recovery | Distribution drift or ambiguous command | Mensa stable |
+| `mcards.commands.admin_distribution` | Off | M03 | Platform operators | Immutable approved mode and complete impact preflight | Unconfirmed mode or downstream drift | Mensa stable |
+| `mcards.commands.admin_syndications` | Off | M03 | Platform operators | Existing mapped syndication, immutable intent, read-back | Shared-consumer impact or ambiguous command | Mensa stable |
 | `mcards.commands.admin_feature_create` | Off, gated | M03 | None | D06 and provider lifecycle/duplicate contract | Any duplicate or unrecoverable creation | Explicit product decision |
-| `mcards.commands.marketer_assignments` | Off, gated | M04 | None | D04, D05, D11 and chain recovery | Mapping or downstream-card inconsistency | Explicit product decision |
+| `mcards.commands.admin_syndication_create` | Off, gated | M03 | None | D06 and syndication duplicate/lifecycle contract | Any duplicate or shared-chain inconsistency | Explicit product decision |
+| `mcards.commands.marketer_assignment_create` | Off, gated | M04 | Platform-approved intents | D04, D05, D11 and complete chain preflight | Mapping or assignment-card inconsistency | Explicit product decision |
+| `mcards.commands.marketer_assignment_update` | Off, gated | M04 | Platform-approved intents | Confirmed card-assignment mode and complete read-back | Mode or assignment-card inconsistency | Explicit product decision |
+| `mcards.commands.marketer_assignment_remove` | Off, gated | M04 | Revocation cohort | Agency deny, all-card cleanup proof, Platform approval | Stale policy, incomplete cleanup, or ambiguous removal | Explicit product decision |
+| `mcards.commands.marketer_syndication_settings` | Off, gated | M04 | Platform-approved intents | Confirmed assignment mode and immutable intent | Mode or syndication drift | Explicit product decision |
 | `mcards.commands.cardholder_profile` | Off | M05 | Platform/support | PII policy, ownership, read-back | PII leak or unexplained divergence | Stable support rollout |
 | `mcards.commands.card_status` | Off | M05 | Platform/support | Status policy, confirmation, read-back | Wrong-card or ambiguous status | Stable support rollout |
 | `mcards.commands.currency_restrictions` | Off, gated | M05 | None | D13 | Precedence conflict or divergent state | Explicit product decision |

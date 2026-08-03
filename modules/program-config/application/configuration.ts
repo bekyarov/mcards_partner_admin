@@ -8,6 +8,7 @@ import {
   isNull,
   lte,
   max,
+  ne,
   or,
 } from 'drizzle-orm';
 import type { Database, DatabaseExecutor, DatabaseTransaction } from '@/lib/db';
@@ -26,7 +27,9 @@ import {
   configurationKindsForAudience,
   configurationRegistry,
   ConfigurationInvariantError,
+  normalizeAppCompositionDocument,
   parseConfigurationDocument,
+  type AppCompositionV2,
   type ConfigurationAudience,
   type ConfigurationDocument,
   type ConfigurationKind,
@@ -37,6 +40,7 @@ import {
   configurationPublications,
   configurationRoots,
   configurationVersions,
+  agencyFeaturePolicies,
   effectiveEntitlements,
   featureCatalog,
   moderationPolicies,
@@ -47,10 +51,165 @@ import {
 import { recomputeEffectiveEntitlements } from './entitlements';
 
 type ConfigurationProvenance = {
-  source: 'partner_admin';
+  source: 'partner_admin' | 'agency_provisioning';
   requestId: string;
   actorUserId: string;
 };
+
+/**
+ * Seeds the initial app intent inside the Distributor provisioning
+ * transaction. The baseline is immediately published because it is part of
+ * the Agency-approved handoff; later edits use the normal moderation flow.
+ */
+export async function provisionInitialAppComposition(
+  transaction: DatabaseTransaction,
+  input: {
+    actorUserId: string;
+    distributorOrganizationId: string;
+    organizationName: string;
+    allowedFeatureKeys: readonly string[];
+    preinstalledFeatureKeys: readonly string[];
+    initialModules?: AppCompositionV2['modules'];
+    requestId: string;
+    now?: Date;
+  }
+) {
+  const allowed = new Set(input.allowedFeatureKeys);
+  const preinstalled = new Set(input.preinstalledFeatureKeys);
+  if (
+    allowed.size !== input.allowedFeatureKeys.length ||
+    preinstalled.size !== input.preinstalledFeatureKeys.length
+  ) {
+    throw new ConfigurationInvariantError(
+      'Initial app feature keys must be unique'
+    );
+  }
+  for (const key of preinstalled) {
+    if (!allowed.has(key)) {
+      throw new ConfigurationInvariantError(
+        'Only Agency-allowed apps can be pre-installed'
+      );
+    }
+  }
+  const catalog = await transaction
+    .select({ key: featureCatalog.key, required: featureCatalog.required })
+    .from(featureCatalog)
+    .where(
+      and(
+        eq(featureCatalog.surface, 'cardholder_app'),
+        inArray(featureCatalog.key, [...allowed]),
+        ne(featureCatalog.availability, 'retired'),
+        isNull(featureCatalog.archivedAt)
+      )
+    )
+    .orderBy(asc(featureCatalog.key));
+  if (catalog.length !== allowed.size) {
+    throw new ConfigurationInvariantError(
+      'Initial app composition contains an unavailable feature'
+    );
+  }
+  const suppliedModules = input.initialModules
+    ? [...input.initialModules].sort(
+        (left, right) => left.order - right.order || left.key.localeCompare(right.key)
+      )
+    : null;
+  if (suppliedModules) {
+    const suppliedKeys = new Set(suppliedModules.map(({ key }) => key));
+    if (
+      suppliedKeys.size !== suppliedModules.length
+      || suppliedModules.some(({ key }) => !allowed.has(key))
+      || catalog.some(({ key, required }) => required && !suppliedKeys.has(key))
+    ) {
+      throw new ConfigurationInvariantError(
+        'Initial app composition must use unique Agency-allowed keys and include required apps'
+      );
+    }
+  }
+  const ordered = suppliedModules ?? [
+    ...catalog
+      .filter(({ key, required }) => required || preinstalled.has(key))
+      .map(({ key }) => ({ key, installState: 'preinstalled' as const, order: 0 })),
+    ...catalog
+      .filter(({ key, required }) => !required && !preinstalled.has(key))
+      .map(({ key }) => ({ key, installState: 'available' as const, order: 0 })),
+  ];
+  const document = parseConfigurationDocument('app_composition', 2, {
+    homeTitle: `Welcome to ${input.organizationName}`.slice(0, 120),
+    modules: ordered.map(({ key, installState }, order) => ({
+      key,
+      installState,
+      order,
+    })),
+  });
+  const contentHash = await canonicalSha256(document);
+  const now = input.now ?? new Date();
+  const rootId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
+  const publicationId = crypto.randomUUID();
+  const provenance: ConfigurationProvenance = {
+    source: 'agency_provisioning',
+    requestId: input.requestId,
+    actorUserId: input.actorUserId,
+  };
+  await transaction.insert(configurationRoots).values({
+    id: rootId,
+    distributorOrganizationId: input.distributorOrganizationId,
+    kind: 'app_composition',
+    createdAt: now,
+    createdByUserId: input.actorUserId,
+  });
+  await transaction.insert(configurationDrafts).values({
+    rootId,
+    revision: 1,
+    schemaVersion: 2,
+    contentHash,
+    document: document as Record<string, unknown>,
+    provenance,
+    createdAt: now,
+    createdByUserId: input.actorUserId,
+    updatedAt: now,
+    updatedByUserId: input.actorUserId,
+  });
+  await transaction.insert(configurationVersions).values({
+    id: versionId,
+    rootId,
+    version: 1,
+    sourceDraftRevision: 1,
+    schemaVersion: 2,
+    contentHash,
+    document: document as Record<string, unknown>,
+    provenance,
+    status: 'published',
+    createdAt: now,
+    createdByUserId: input.actorUserId,
+  });
+  await transaction.insert(configurationPublications).values({
+    id: publicationId,
+    rootId,
+    versionId,
+    publicationNumber: 1,
+    reason: 'Initial Agency-approved Distributor handoff',
+    providerPublicationStatus: 'pending',
+    publishedAt: now,
+    publishedByUserId: input.actorUserId,
+  });
+  await transaction.insert(publishedConfigurationProjections).values({
+    rootId,
+    publicationId,
+    versionId,
+    publishedAt: now,
+  });
+  return {
+    rootId,
+    versionId,
+    publicationId,
+    contentHash,
+    allowedCount: allowed.size,
+    preinstalledCount: ordered.filter(
+      ({ installState }) => installState === 'preinstalled'
+    ).length,
+  };
+}
 
 export async function saveConfigurationDraft(
   database: Database,
@@ -80,6 +239,13 @@ export async function saveConfigurationDraft(
     },
     async ({ transaction, context, decision }) => {
       assertDistributorContext(context);
+      if (input.kind === 'app_composition') {
+        await assertAppCompositionWithinAgencyPolicy(transaction, {
+          distributorOrganizationId: input.distributorOrganizationId,
+          schemaVersion: input.schemaVersion,
+          document,
+        });
+      }
       const now = new Date();
       const root = await loadRootForUpdate(
         transaction,
@@ -344,6 +510,13 @@ export async function submitConfigurationForModeration(
         draft.schemaVersion,
         draft.document
       );
+      if (input.kind === 'app_composition') {
+        await assertAppCompositionWithinAgencyPolicy(transaction, {
+          distributorOrganizationId: input.distributorOrganizationId,
+          schemaVersion: draft.schemaVersion,
+          document,
+        });
+      }
       const existingSubmissions = await transaction
         .select({
           submissionId: moderationSubmissions.id,
@@ -705,6 +878,13 @@ export async function publishConfigurationVersion(
         version.schemaVersion,
         version.document
       );
+      if (input.kind === 'app_composition') {
+        await assertAppCompositionWithinAgencyPolicy(transaction, {
+          distributorOrganizationId: input.distributorOrganizationId,
+          schemaVersion: version.schemaVersion,
+          document: version.document,
+        });
+      }
       await assertConfigurationEntitled(transaction, {
         distributorOrganizationId: input.distributorOrganizationId,
         kind: input.kind,
@@ -785,6 +965,75 @@ export async function publishConfigurationVersion(
       };
     }
   );
+}
+
+export async function assertAppCompositionWithinAgencyPolicy(
+  transaction: DatabaseTransaction,
+  input: {
+    distributorOrganizationId: string;
+    schemaVersion: number;
+    document: unknown;
+  }
+) {
+  const composition = normalizeAppCompositionDocument(
+    input.schemaVersion,
+    input.document
+  );
+  const featureKeys = composition.modules.map(({ key }) => key);
+  if (featureKeys.length === 0) return;
+  const rows = await transaction
+    .select({
+      key: featureCatalog.key,
+      required: featureCatalog.required,
+      availability: featureCatalog.availability,
+      policyAllowed: agencyFeaturePolicies.allowed,
+      effectiveStatus: effectiveEntitlements.status,
+    })
+    .from(featureCatalog)
+    .leftJoin(
+      agencyFeaturePolicies,
+      and(
+        eq(agencyFeaturePolicies.featureKey, featureCatalog.key),
+        eq(
+          agencyFeaturePolicies.distributorOrganizationId,
+          input.distributorOrganizationId
+        )
+      )
+    )
+    .leftJoin(
+      effectiveEntitlements,
+      and(
+        eq(effectiveEntitlements.featureKey, featureCatalog.key),
+        eq(
+          effectiveEntitlements.subjectOrganizationId,
+          input.distributorOrganizationId
+        )
+      )
+    )
+    .where(
+      and(
+        inArray(featureCatalog.key, featureKeys),
+        eq(featureCatalog.surface, 'cardholder_app'),
+        isNull(featureCatalog.archivedAt)
+      )
+    );
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const invalid = featureKeys.find((key) => {
+    const row = byKey.get(key);
+    return (
+      !row ||
+      row.availability === 'retired' ||
+      (!row.required &&
+        row.policyAllowed !== true &&
+        (row.policyAllowed !== null || row.effectiveStatus !== 'entitled'))
+    );
+  });
+  if (invalid) {
+    throw new ConfigurationInvariantError(
+      `App composition exceeds Agency policy: ${invalid}`,
+      'configuration_not_entitled'
+    );
+  }
 }
 
 export async function loadConfigurationWorkspace(
@@ -921,7 +1170,9 @@ export async function loadConfigurationWorkspace(
           const row = roots.find((candidate) => candidate.kind === kind);
           return {
             kind,
-            schemaVersion: configurationRegistry[kind].schemaVersion,
+            schemaVersion:
+              row?.schemaVersion ?? configurationRegistry[kind].schemaVersion,
+            currentSchemaVersion: configurationRegistry[kind].schemaVersion,
             publishOrder: configurationRegistry[kind].publishOrder,
             entitlementKey: configurationRegistry[kind].entitlementKey,
             entitlement:

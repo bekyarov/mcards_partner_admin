@@ -18,6 +18,7 @@ import {
 } from "@/components/admin/admin-page-frame";
 import { AdminFrame, AdminSection } from "@/components/admin/admin-frame";
 import { DistributorDetailTabs } from "@/components/admin/distributor-detail-tabs";
+import { AgencyFeatureManager } from "@/components/admin/agency-feature-manager";
 import { LyraReadConsole } from "@/components/admin/lyra-read-console";
 import {
   DistributorProgramCardPreview,
@@ -45,14 +46,19 @@ import {
   type GovernedDistributor,
 } from "@/modules/organizations";
 import {
+  loadAgencyFeaturePolicies,
   loadConfigurationWorkspace,
+  loadDistributorAppMarketplace,
   type ConfigurationKind,
 } from "@/modules/program-config";
+import { loadDistributorFeatureBundle } from "@/modules/integrations-mcards";
 
 export default function DistributorDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ distributor: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   return (
     <Suspense
@@ -68,17 +74,29 @@ export default function DistributorDetailPage({
         </PartnerAdminPageFrame>
       }
     >
-      <DistributorDetailContent params={params} />
+      <DistributorDetailContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function DistributorDetailContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ distributor: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const { distributor: distributorId } = await params;
+  const requestedTab = (await searchParams).tab;
+  const activeTab = [
+    "transactions",
+    "cardholders",
+    "benefits",
+    "features",
+    "configuration",
+  ].includes(requestedTab ?? "")
+    ? requestedTab as "transactions" | "cardholders" | "benefits" | "features" | "configuration"
+    : "transactions";
   const { session, selectedWorkspace } =
     await requirePortalWorkspace("partner");
   if (!selectedWorkspace) notFound();
@@ -106,6 +124,39 @@ async function DistributorDetailContent({
       requestId: crypto.randomUUID(),
     }),
   ]);
+  const [featurePolicy, marketplace] = activeTab === "features"
+    ? await Promise.all([
+        loadAgencyFeaturePolicies(db, {
+          userId: session.user.id,
+          partnerOrganizationId: selectedWorkspace.organizationId,
+          distributorOrganizationId: distributorId,
+          requestId: crypto.randomUUID(),
+        }),
+        loadDistributorAppMarketplace(db, {
+          userId: session.user.id,
+          distributorOrganizationId: distributorId,
+          requestId: crypto.randomUUID(),
+        }),
+      ])
+    : [null, null];
+  let providerFeatures: Array<{ assigned: boolean; bundled: boolean; featureKey: string }> = [];
+  let mappedCardCount = 0;
+  let providerError: string | null = null;
+  if (activeTab === "features") try {
+    const bundle = await loadDistributorFeatureBundle(db, {
+      userId: session.user.id,
+      distributorOrganizationId: distributorId,
+      requestId: crypto.randomUUID(),
+    });
+    mappedCardCount = bundle.cardIds.length;
+    providerFeatures = bundle.catalog.flatMap((feature) =>
+      feature.featureKey
+        ? [{ assigned: feature.assigned, bundled: feature.bundled, featureKey: feature.featureKey }]
+        : []
+    );
+  } catch {
+    providerError = "mCards state is unavailable until the provider connection, reviewed hierarchy mapping, cards, and feature links are ready.";
+  }
   const defaults = distributorConfigurationDefaults(organization);
   const brand = configurationDocument(
     configuration,
@@ -221,6 +272,7 @@ async function DistributorDetailContent({
 
       <div className="mt-8">
         <DistributorDetailTabs
+          initialTab={activeTab}
           panels={{
             transactions: (
               <LyraReadConsole
@@ -243,6 +295,21 @@ async function DistributorDetailContent({
                 configuration={configuration}
                 published={cardPublished}
               />
+            ),
+            features: (
+              featurePolicy && marketplace ? (
+                <AgencyFeatureManager
+                  initialPolicy={featurePolicy}
+                  marketplace={marketplace}
+                  provider={{
+                    error: providerError,
+                    features: providerFeatures,
+                    mappedCardCount,
+                  }}
+                />
+              ) : (
+                <div className="rounded-lg border bg-white p-6 text-sm text-zinc-500">Loading Agency feature policy…</div>
+              )
             ),
             configuration: (
               <ConfigurationPanel

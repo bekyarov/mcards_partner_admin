@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, notLike, sql } from 'drizzle-orm';
 import type { Database } from '@/lib/db';
 import { appendAuditEvent } from '@/modules/governance-audit';
 import { withAuthorizedPlatformRequest } from '@/modules/identity-access/application/platform-authorization';
@@ -240,6 +240,7 @@ export async function loadPlatformMCardsManagement(
             availability: featureCatalog.availability,
           })
           .from(featureCatalog)
+          .where(notLike(featureCatalog.key, 'mcards.feature_%'))
           .orderBy(featureCatalog.key),
         transaction
           .select({
@@ -251,6 +252,12 @@ export async function loadPlatformMCardsManagement(
             lastObservedAt: providerFeatureCatalogLinks.lastObservedAt,
           })
           .from(providerFeatureCatalogLinks)
+          .where(
+            notLike(
+              providerFeatureCatalogLinks.featureKey,
+              'mcards.feature_%'
+            )
+          )
           .orderBy(
             providerFeatureCatalogLinks.connectionId,
             providerFeatureCatalogLinks.featureKey

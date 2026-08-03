@@ -8,6 +8,11 @@ import {
   updateGovernedDistributorStatus,
 } from '../../modules/organizations';
 import type { SiteDocument } from '../../modules/sites';
+import {
+  loadAgencyFeaturePolicies,
+  loadDistributorAppMarketplace,
+  setAgencyFeatureAllowSet,
+} from '../../modules/program-config';
 import { createMigratedTestDatabase } from '../helpers/pglite-database';
 
 const id = {
@@ -73,6 +78,118 @@ afterAll(async () => {
 });
 
 describe('Distributor provisioning', () => {
+  it('atomically provisions and revises the Agency feature ceiling and app composition', async () => {
+    const result = await createGovernedDistributor(database, {
+      userId: id.partnerOwner,
+      partnerOrganizationId: id.partner,
+      name: 'Feature Network',
+      ownerEmail: 'owner@features.example.test',
+      verticalKey: 'membership',
+      timeZone: 'Europe/Bucharest',
+      defaultCurrency: 'USD',
+      allowedAppFeatureKeys: ['app.home', 'app.rewards', 'app.partners'],
+      initialPreinstalledAppFeatureKeys: ['app.home', 'app.rewards'],
+      operationalModuleKeys: ['module.reports'],
+      idempotencyKey: 'e9800000-0000-4000-8000-000000000006',
+      requestId: 'provision-feature-network',
+    });
+    expect(result).toMatchObject({
+      allowedAppCount: 3,
+      preinstalledAppCount: 2,
+      featurePolicyStatus: 'provider_mapping_required',
+    });
+
+    const initialPolicy = await loadAgencyFeaturePolicies(database, {
+      userId: id.partnerOwner,
+      partnerOrganizationId: id.partner,
+      distributorOrganizationId: result.distributorOrganizationId,
+      requestId: 'load-initial-feature-policy',
+    });
+    expect(
+      initialPolicy.items.find(({ key }) => key === 'app.rewards')
+    ).toMatchObject({
+      allowed: true,
+      revision: 1,
+      providerReconciliationStatus: 'mapping_required',
+      providerExpectedOperation: 'marketer_assignment_reconcile',
+    });
+    expect(
+      initialPolicy.items.find(({ key }) => key === 'module.reports')
+    ).toMatchObject({ allowed: true, revision: 1 });
+    const initialMarketplace = await loadDistributorAppMarketplace(database, {
+      userId: id.partnerOwner,
+      distributorOrganizationId: result.distributorOrganizationId,
+      requestId: 'load-initial-marketplace',
+    });
+    expect(
+      initialMarketplace.apps.find(({ key }) => key === 'app.rewards')
+    ).toMatchObject({ agencyAllowed: true, state: 'preinstalled', order: 1 });
+    expect(
+      initialMarketplace.apps.find(({ key }) => key === 'app.partners')
+    ).toMatchObject({ agencyAllowed: true, state: 'available', order: 2 });
+
+    const policyUpdate = {
+      userId: id.partnerOwner,
+      partnerOrganizationId: id.partner,
+      distributorOrganizationId: result.distributorOrganizationId,
+      allowedFeatureKeys: ['app.home', 'app.partners', 'module.reports'],
+      surfaces: ['operational_module', 'cardholder_app'],
+      transferBehavior: 'revoke',
+      reason: 'Remove Rewards from this Distributor ceiling',
+      confirmedRevokedFeatureKeys: ['app.rewards'],
+      expectedRevisions: Object.fromEntries(
+        initialPolicy.items.map(({ key, revision }) => [key, revision])
+      ),
+    } as const;
+    await expect(
+      setAgencyFeatureAllowSet(database, {
+        ...policyUpdate,
+        confirmedRevokedFeatureKeys: [],
+        idempotencyKey: 'e9800000-0000-4000-8000-000000000006',
+        requestId: 'revoke-feature-rewards-without-confirmation',
+      })
+    ).rejects.toThrow('Revocation impact confirmation');
+
+    const update = await setAgencyFeatureAllowSet(database, {
+      ...policyUpdate,
+      idempotencyKey: 'e9800000-0000-4000-8000-000000000007',
+      requestId: 'revoke-feature-rewards',
+    });
+    expect(update.changedFeatureKeys).toContain('app.rewards');
+
+    const revisedMarketplace = await loadDistributorAppMarketplace(database, {
+      userId: id.partnerOwner,
+      distributorOrganizationId: result.distributorOrganizationId,
+      requestId: 'load-revised-marketplace',
+    });
+    expect(
+      revisedMarketplace.apps.find(({ key }) => key === 'app.rewards')
+    ).toMatchObject({ agencyAllowed: false, state: 'locked' });
+    const revisedPolicy = await loadAgencyFeaturePolicies(database, {
+      userId: id.partnerOwner,
+      partnerOrganizationId: id.partner,
+      distributorOrganizationId: result.distributorOrganizationId,
+      requestId: 'load-revised-feature-policy',
+    });
+    expect(
+      revisedPolicy.items.find(({ key }) => key === 'app.rewards')
+    ).toMatchObject({
+      allowed: false,
+      providerReconciliationStatus: 'cleanup_pending',
+      providerExpectedOperation: 'distributor_card_cleanup',
+    });
+    expect(
+      revisedPolicy.history.filter(({ featureKey }) => featureKey === 'app.rewards')
+    ).toHaveLength(2);
+    const versions = await client.query<{ count: string }>(`
+      select count(*)::text as count
+      from app.agency_feature_policy_versions
+      where distributor_organization_id = '${result.distributorOrganizationId}'
+        and feature_key = 'app.rewards'
+    `);
+    expect(versions.rows[0]?.count).toBe('2');
+  });
+
   it('atomically creates a site from the assigned vertical preset', async () => {
     const result = await createGovernedDistributor(database, {
       userId: id.partnerOwner,

@@ -11,6 +11,7 @@ import type { Database } from '../../lib/db';
 import { syncSystemAuthorizationCatalog } from '../../db/seeds/authorization-catalog';
 import {
   createAgencyMarketerMapping,
+  executeApprovedMarketerAssignmentIntent,
   loadAgencyDistributionDiagnostics,
   listPartnerMarketerAssignmentIntents,
   requestMarketerAssignmentIntent,
@@ -91,7 +92,7 @@ beforeAll(async () => {
     ) values (
       '${id.connection}', 'uat', 'Distribution UAT', 'active',
       'https://staging-us.mcards.com', 'env:MCARDS_DISTRIBUTION_TEST_TOKEN',
-      '["admin.read","marketer.read","webhooks.read"]'::jsonb, 'healthy'
+      '["admin.read","marketer.read","marketer.features.write","webhooks.read"]'::jsonb, 'healthy'
     );
     insert into internal.mcards_mapping_sets (
       id, distributor_organization_id, connection_id, version, status,
@@ -110,6 +111,23 @@ beforeAll(async () => {
     set status = 'active', activated_by_user_id = '${id.platformAdmin}',
         activated_at = now()
     where id = '${id.mappingSet}';
+    insert into internal.provider_feature_catalog_links (
+      connection_id, feature_key, provider_feature_external_id, status,
+      created_by_user_id, updated_by_user_id
+    ) values (
+      '${id.connection}', 'app.rewards', '${id.feature}', 'active',
+      '${id.platformAdmin}', '${id.platformAdmin}'
+    );
+    insert into app.agency_feature_provider_projections (
+      partner_organization_id, distributor_organization_id, feature_key,
+      desired_allowed, desired_revision, desired_content_hash, source,
+      effective_grant_ids, transfer_behavior, expected_operation,
+      reconciliation_status, updated_by_user_id
+    ) values (
+      '${id.partner}', '${id.distributor}', 'app.rewards', true, 1,
+      repeat('a', 64), 'agency_management', '[]'::jsonb, 'revoke',
+      'marketer_assignment_reconcile', 'mapping_required', '${id.partnerOwner}'
+    );
   `);
 });
 
@@ -123,8 +141,14 @@ afterEach(() => {
 });
 
 function providerFetch() {
-  return vi.fn(async (request: RequestInfo | URL) => {
-    const path = new URL(String(request)).pathname;
+  let assignmentMode = 'unconfirmed_selected_cards';
+  let assignmentPresent = true;
+  return vi.fn(async (request: RequestInfo | URL, init?: RequestInit) => {
+    const providerRequest =
+      request instanceof Request && !init
+        ? request
+        : new Request(request, init);
+    const path = new URL(providerRequest.url).pathname;
     const pagination = {
       count: 1,
       page: 1,
@@ -207,24 +231,52 @@ function providerFetch() {
         assignment_uuid: id.assignment,
         distributor_uuid: id.distributorExternal,
         distributor_name: 'Mapped Distributor',
-        card_assignment_mode: 'unconfirmed_selected_cards',
+        card_assignment_mode: assignmentMode,
         total_cards: 1,
         bundled_cards: 1,
       });
     }
+    if (
+      path.endsWith(`/assignments/${id.assignment}`) &&
+      providerRequest.method === 'PATCH'
+    ) {
+      const body = (await providerRequest.json()) as {
+        card_assignment_mode: string;
+      };
+      assignmentMode = body.card_assignment_mode;
+      return Response.json({
+        assignment: {
+          assignment_uuid: id.assignment,
+          syndication_uuid: id.syndication,
+          distributor_uuid: id.distributorExternal,
+          distributor_name: 'Mapped Distributor',
+          card_assignment_mode: assignmentMode,
+          status: 'active',
+        },
+      });
+    }
+    if (
+      path.endsWith(`/assignments/${id.assignment}`) &&
+      providerRequest.method === 'DELETE'
+    ) {
+      assignmentPresent = false;
+      return new Response(null, { status: 204 });
+    }
     if (path.endsWith('/assignments')) {
       return Response.json({
-        assignments: [
+        assignments: assignmentPresent ? [
           {
             assignment_uuid: id.assignment,
             syndication_uuid: id.syndication,
             distributor_uuid: id.distributorExternal,
             distributor_name: 'Mapped Distributor',
-            card_assignment_mode: 'unconfirmed_selected_cards',
+            card_assignment_mode: assignmentMode,
             status: 'active',
           },
-        ],
-        pagination,
+        ] : [],
+        pagination: assignmentPresent
+          ? pagination
+          : { ...pagination, count: 0, total_count: 0 },
       });
     }
     if (path.endsWith('/features')) {
@@ -280,7 +332,7 @@ describe('L05 locally governed distribution diagnostics', () => {
       marketer: { id: id.marketer },
       distributors: [{ distributor_uuid: id.distributorExternal }],
       programs: [{ distributor_card_uuid: id.program }],
-      coverage: { complete: false },
+      coverage: { complete: true },
     });
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
@@ -298,7 +350,7 @@ describe('L05 locally governed distribution diagnostics', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('records a fully validated assignment request without a write dispatcher', async () => {
+  it('records a fully validated assignment request for Platform-approved dispatch', async () => {
     process.env.MCARDS_DISTRIBUTION_TEST_TOKEN = 'Bearer test-only';
     const fetchMock = providerFetch();
     vi.stubGlobal('fetch', fetchMock);
@@ -314,7 +366,7 @@ describe('L05 locally governed distribution diagnostics', () => {
         operation: {
           action: 'update',
           assignmentId: id.assignment,
-          cardAssignmentMode: 'unconfirmed_selected_cards',
+          cardAssignmentMode: 'all_cards',
         },
         selectedCardIds: [id.program],
       },
@@ -344,7 +396,7 @@ describe('L05 locally governed distribution diagnostics', () => {
       executionPolicy: {
         agencyRole: 'request_or_moderate',
         providerExecutor: 'platform_only',
-        providerDispatchAvailable: false,
+        providerDispatchAvailable: true,
       },
       intents: [{ intentId: intent.intentId }],
     });
@@ -359,7 +411,120 @@ describe('L05 locally governed distribution diagnostics', () => {
     expect(reviewed).toMatchObject({
       status: 'approved',
       gateCode: 'D04_D05_D11',
-      providerDispatchAvailable: false,
+      providerDispatchAvailable: true,
+    });
+    const executed = await executeApprovedMarketerAssignmentIntent(
+      database,
+      {
+        userId: id.platformAdmin,
+        intentId: intent.intentId,
+        idempotencyKey: '87500000-0000-4000-8000-000000000001',
+        requestId: 'mensa-marketer-intent-execute',
+      },
+      { flagEnabled: () => true }
+    );
+    expect(executed).toMatchObject({
+      status: 'succeeded',
+      reconciliationStatus: 'matched',
+    });
+    const projections = await client.query<{
+      provider_assignment_id: string | null;
+      reconciliation_status: string;
+      expected_operation: string;
+    }>(`
+      select provider_assignment_id, reconciliation_status, expected_operation
+      from app.agency_feature_provider_projections
+      where distributor_organization_id = '${id.distributor}'
+        and feature_key = 'app.rewards'
+    `);
+    expect(projections.rows[0]).toEqual({
+      provider_assignment_id: id.assignment,
+      reconciliation_status: 'card_reconciliation_required',
+      expected_operation: 'distributor_card_reconcile',
+    });
+    expect(
+      fetchMock.mock.calls.some(
+        ([request, init]) =>
+          (request instanceof Request ? request.method : init?.method) ===
+          'PATCH'
+      )
+    ).toBe(true);
+  });
+
+  it('executes assignment removal only after the card-cleanup projection is safe', async () => {
+    process.env.MCARDS_DISTRIBUTION_TEST_TOKEN = 'Bearer test-only';
+    const fetchMock = providerFetch();
+    vi.stubGlobal('fetch', fetchMock);
+    await client.exec(`
+      update app.agency_feature_provider_projections
+      set desired_allowed = false,
+          desired_revision = desired_revision + 1,
+          desired_content_hash = '${'c'.repeat(64)}',
+          expected_operation = 'marketer_assignment_reconcile',
+          reconciliation_status = 'assignment_required',
+          provider_assignment_id = '${id.assignment}',
+          updated_by_user_id = '${id.partnerOwner}',
+          updated_at = now()
+      where distributor_organization_id = '${id.distributor}'
+        and feature_key = 'app.rewards'
+    `);
+    const intent = await requestMarketerAssignmentIntent(database, {
+      userId: id.partnerOwner,
+      partnerOrganizationId: id.partner,
+      distributorOrganizationId: id.distributor,
+      connectionId: id.connection,
+      document: {
+        featureId: id.feature,
+        syndicationId: id.syndication,
+        marketerId: id.marketer,
+        operation: { action: 'remove', assignmentId: id.assignment },
+        selectedCardIds: [],
+      },
+      requestNote:
+        'Remove the assignment after complete card cleanup was verified.',
+      requestId: 'mensa-marketer-remove-intent',
+    });
+    await reviewGatedProviderIntent(database, {
+      userId: id.platformAdmin,
+      intentId: intent.intentId,
+      decision: 'approved',
+      reviewNote: 'Approved removal after checking the local deny projection.',
+      requestId: 'mensa-marketer-remove-review',
+    });
+    const executed = await executeApprovedMarketerAssignmentIntent(
+      database,
+      {
+        userId: id.platformAdmin,
+        intentId: intent.intentId,
+        idempotencyKey: '87500000-0000-4000-8000-000000000002',
+        requestId: 'mensa-marketer-remove-execute',
+      },
+      { flagEnabled: () => true }
+    );
+    expect(executed).toMatchObject({
+      status: 'succeeded',
+      reconciliationStatus: 'matched',
+    });
+    const projections = await client.query<{
+      provider_assignment_id: string | null;
+      reconciliation_status: string;
+      expected_operation: string;
+      last_evidence: Record<string, unknown>;
+    }>(`
+      select provider_assignment_id, reconciliation_status,
+             expected_operation, last_evidence
+      from app.agency_feature_provider_projections
+      where distributor_organization_id = '${id.distributor}'
+        and feature_key = 'app.rewards'
+    `);
+    expect(projections.rows[0]).toMatchObject({
+      provider_assignment_id: null,
+      reconciliation_status: 'reconciled',
+      expected_operation: 'read_only_observation',
+      last_evidence: {
+        cardCleanupVerifiedBeforeAssignmentRemoval: true,
+        adminSyndicationTreatment: 'retained_shared_by_default',
+      },
     });
   });
 });

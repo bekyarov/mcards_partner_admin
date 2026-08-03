@@ -4,6 +4,9 @@ import { getSession } from '@/lib/auth/get-session';
 import { db } from '@/lib/db';
 import { listAccessibleWorkspaces } from '@/modules/identity-access/application/accessible-workspaces';
 import {
+  AgencyFeaturePolicyInvariantError,
+} from '@/modules/program-config';
+import {
   createGovernedDistributor,
   OrganizationInvariantError,
   VerticalInvariantError,
@@ -23,6 +26,44 @@ const createSchema = z.object({
   brandColor: z.union([z.string().regex(/^#[0-9A-Fa-f]{6}$/), z.literal(''), z.null()]).optional(),
   timeZone: z.string().trim().min(1).max(64).default('UTC'),
   defaultCurrency: z.string().regex(/^[A-Z]{3}$/).default('USD'),
+  allowedFeatureKeys: z
+    .array(
+      z.string().regex(/^(?:app|module)\.[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/)
+    )
+    .max(200)
+    .optional(),
+  initialAppComposition: z
+    .object({
+      modules: z
+        .array(
+          z.object({
+            key: z.string().regex(/^app\.[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/),
+            installState: z.enum(['available', 'preinstalled']),
+            order: z.number().int().nonnegative(),
+          }).strict()
+        )
+        .max(100),
+    })
+    .strict()
+    .optional(),
+  allowedAppFeatureKeys: z
+    .array(
+      z.string().regex(/^app\.[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/)
+    )
+    .max(100)
+    .optional(),
+  initialPreinstalledAppFeatureKeys: z
+    .array(
+      z.string().regex(/^app\.[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/)
+    )
+    .max(100)
+    .optional(),
+  operationalModuleKeys: z
+    .array(
+      z.string().regex(/^module\.[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/)
+    )
+    .max(100)
+    .optional(),
 });
 
 export async function POST(
@@ -57,10 +98,31 @@ export async function POST(
   if (!partner) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
   try {
+    const canonicalAllowed = parsed.data.allowedFeatureKeys;
+    const initialModules = parsed.data.initialAppComposition?.modules;
+    const {
+      allowedFeatureKeys: _allowedFeatureKeys,
+      initialAppComposition: _initialAppComposition,
+      ...organizationInput
+    } = parsed.data;
+    void _allowedFeatureKeys;
+    void _initialAppComposition;
     const result = await createGovernedDistributor(db, {
       userId: session.user.id,
       partnerOrganizationId: organizationId,
-      ...parsed.data,
+      ...organizationInput,
+      allowedAppFeatureKeys: canonicalAllowed
+        ? canonicalAllowed.filter((key) => key.startsWith('app.'))
+        : parsed.data.allowedAppFeatureKeys ?? [],
+      operationalModuleKeys: canonicalAllowed
+        ? canonicalAllowed.filter((key) => key.startsWith('module.'))
+        : parsed.data.operationalModuleKeys ?? [],
+      initialPreinstalledAppFeatureKeys: initialModules
+        ? initialModules
+            .filter(({ installState }) => installState === 'preinstalled')
+            .map(({ key }) => key)
+        : parsed.data.initialPreinstalledAppFeatureKeys ?? [],
+      initialAppCompositionModules: initialModules,
       idempotencyKey: idempotencyKey!,
       requestId: request.headers.get('x-request-id') ?? crypto.randomUUID(),
     });
@@ -70,6 +132,7 @@ export async function POST(
     const conflict =
       error instanceof OrganizationInvariantError ||
       error instanceof VerticalInvariantError ||
+      error instanceof AgencyFeaturePolicyInvariantError ||
       (error instanceof Error && error.name.startsWith('Idempotency'));
     return NextResponse.json(
       { error: forbidden ? 'request_access_denied' : conflict ? 'organization_conflict' : 'internal_error' },

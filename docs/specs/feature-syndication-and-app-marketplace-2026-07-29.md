@@ -4,6 +4,8 @@
 
 - Status: Proposed implementation specification
 - Date: July 29, 2026
+- Revision: August 3, 2026 — expanded to use the complete contracted feature
+  distribution chain across the Admin, Marketer, and Distributors APIs
 - Product: Partner Admin
 - Scope: Agency feature assignment, Distributor app composition, mCards feature syndication, and production replacement of the hardcoded marketplace prototype
 - API snapshot: [mCards API Contract Reference — July 23, 2026](../mcards-api-reference-2026-07-23.md)
@@ -104,6 +106,34 @@ apps in the Features step. They must remain separate concepts:
 
 ## 3. mCards API behavior
 
+### 3.0 Contract-utilization policy
+
+Partner Admin should use every contracted capability that contributes to the
+feature distribution chain, but it must use each capability at the authority
+level where mCards exposes it:
+
+- Admin operations discover and maintain the upstream catalog, distribution
+  settings, Marketer references, and feature syndications.
+- Marketer operations discover the mapped Marketer's visible catalog,
+  Distributors, cards, syndications, assignments, assignment-card coverage,
+  and assignment summaries, and maintain assignment-level state.
+- Distributors operations provide card-facing catalog detail and maintain the
+  final assigned/bundled feature state and order for each Distributor card.
+- List operations are fully paginated. A first page of 100 is never treated as
+  complete provider state.
+- Bulk operations are used where contracted. Adds with the same `bundled`
+  target may be grouped per card, while patch and delete operations remain
+  keyed by `bundled_feature_uuid`.
+- Provider reads enrich evidence and presentation but never create local
+  authorization. Provider writes require local authority, immutable desired
+  state, preflight, operation-specific flags, and authoritative read-back.
+
+"Use every capability" does not mean inventing enum values or claiming
+unsupported mutations. Operations whose vocabularies, lifecycle semantics, or
+actor authority remain undocumented are implemented behind a hard gate and
+become dispatchable only after the corresponding contract decision is
+approved.
+
 ### 3.1 Admin feature and syndication
 
 The Admin API owns feature metadata, distribution policy, and syndication.
@@ -113,6 +143,9 @@ Relevant operations:
 | Operation | Purpose |
 |---|---|
 | `GET /api/admin_api/v1/features` | Discover Admin-visible features. |
+| `GET /api/admin_api/v1/features/{feature_uuid}` | Read authoritative feature detail and distribution metadata. |
+| `GET /api/admin_api/v1/marketers` | Resolve provider Businesses/Marketers for reviewed local mappings. |
+| `POST /api/admin_api/v1/features` and feature metadata/image operations | Create or maintain upstream catalog features through Platform Admin authority, not through Agency or Distributor self-service. |
 | `PUT /api/admin_api/v1/features/{feature_uuid}/distribution` | Set `distribution_mode` and `marketer_assignment_mode`. |
 | `GET /api/admin_api/v1/features/{feature_uuid}/syndications` | Read current syndications. |
 | `POST /api/admin_api/v1/features/{feature_uuid}/syndications` | Syndicate a feature to `business_uuid`. |
@@ -123,10 +156,18 @@ The `business_uuid` is a provider identifier and must come from an approved,
 connection-scoped Agency-to-Marketer mapping. A local Agency UUID, name, or
 email is never substituted for it.
 
+Upstream feature authoring and assets remain Platform Admin capabilities. An
+Agency consumes the reviewed catalog and cannot create or rewrite provider
+features merely to grant itself or a Distributor access.
+
 The Admin contract does not enumerate distribution modes, assignment modes, or
 syndication lifecycle rules. Partner Admin must not publish invented values.
-Until those values are confirmed, Admin distribution/syndication mutations
-remain guarded or disabled while reads and local desired state remain usable.
+Reads, status-only operations whose lifecycle is confirmed, and local desired
+state remain usable. Distribution, assignment-mode, feature creation, and
+syndication creation dispatch remain behind operation-specific gates until the
+required vocabulary, duplicate behavior, lifecycle, and actor authority are
+confirmed. Once confirmed, the adapter uses the exact Admin request shape and
+reads back the feature and complete syndication collection.
 
 ### 3.2 Marketer assignment
 
@@ -137,13 +178,18 @@ Relevant operations:
 | Operation | Purpose |
 |---|---|
 | `GET /api/marketer_api/v1/features` | Read features visible to the mapped Marketer. |
+| `GET /api/marketer_api/v1/features/{feature_uuid}` | Read the Marketer-visible feature detail. |
 | `GET /api/marketer_api/v1/features/{feature_uuid}/syndications` | Read Marketer-visible syndications. |
+| `GET /api/marketer_api/v1/marketers` | Confirm the authenticated Marketer reference. |
+| `GET /api/marketer_api/v1/distributors` | Verify the provider Distributor belongs to the mapped Marketer. |
+| `GET /api/marketer_api/v1/distributor_cards` | Discover Marketer-visible card programs for mapping and coverage checks. |
 | `GET /api/marketer_api/v1/features/{feature_uuid}/syndications/{syndication_uuid}/assignments` | Read Distributor assignments. |
 | `POST .../assignments` | Create an assignment with `distributor_uuid` and optional `card_assignment_mode`. |
 | `PATCH .../assignments/{assignment_uuid}` | Change `card_assignment_mode`. |
 | `DELETE .../assignments/{assignment_uuid}` | Remove the Distributor assignment. |
 | `GET .../assignments/{assignment_uuid}/cards` | Read cards currently associated with the assignment. |
 | `GET .../assignments/{assignment_uuid}/summary` | Read total and bundled card counts. |
+| `PUT .../syndications/{syndication_uuid}/settings` | Change the syndication `assignment_mode` when the confirmed mode vocabulary and actor policy allow it. |
 
 The schema example shows `card_assignment_mode: selected_cards`, but mode
 values are not enumerated. Assignment-card endpoints are read-only: the
@@ -153,8 +199,16 @@ from an assignment.
 Therefore:
 
 - Agency selection can safely express Distributor-level desired assignment.
+- Reference reads are used to prove the Marketer, Distributor, and card chain;
+  names or browser-supplied UUIDs never substitute for reviewed mappings.
 - Any provider workflow that claims explicit selected-card mutation is blocked
   until mCards supplies or confirms the missing contract.
+- `selectedCardIds` may be stored as local desired-state or coverage evidence,
+  but it is never serialized into a Marketer write that does not contract that
+  field.
+- Assignment-card and summary reads are reconciliation evidence. They do not
+  authorize local access and do not imply that Partner Admin can mutate the
+  returned card collection.
 - Every assignment write must verify that the provider Distributor belongs to
   the mapped Marketer and maps to the locally governed Distributor.
 
@@ -165,6 +219,7 @@ The Distributors API supplies the final program-level feature controls.
 | Operation | Meaning |
 |---|---|
 | `GET /api/distributors/v1/features` | Read the caller-visible feature catalog. |
+| `GET /api/distributors/v1/features/{feature_uuid}` | Read extended title, description, category, icon, color, and banner detail for one visible feature. |
 | `GET /api/distributors/v1/distributor_cards/{distributor_card_uuid}/features` | Read feature and card-entry state for one program. |
 | `POST .../features` with `feature_uuids[]` and `bundled` | Add feature entries to the card. |
 | `PATCH .../features/{bundled_feature_uuid}` with `bundled` | Toggle an existing entry between assigned and bundled. |
@@ -185,6 +240,27 @@ The cardholder installation endpoint and per-cardholder installed-feature
 state are outside this API snapshot. Partner Admin configures the program-wide
 catalog and defaults; it does not claim to own cardholder installation state.
 
+The list catalog is used for bounded marketplace discovery and filtering. The
+feature-detail operation is fetched on demand for descriptions and richer
+presentation rather than issuing one detail request for every list row. Local
+DTOs may cache safe observed presentation metadata with evidence and expiry,
+but provider visibility still does not create an Agency entitlement.
+
+For publication, the reconciler uses the bulk-add capability efficiently:
+
+- group currently unassigned `available` features into one or more
+  `bundled: false` requests per card;
+- group currently unassigned `preinstalled` features into one or more
+  `bundled: true` requests per card;
+- patch existing entries whose bundled state changes;
+- delete existing entries whose effective state becomes hidden;
+- finally send the complete ordered pre-installed
+  `bundled_feature_uuids[]` collection when order differs.
+
+Provider request-size and pagination limits are treated as adapter-owned
+limits. Batches are deterministic and every batch receives its own durable
+one-attempt child command.
+
 ### 3.4 Identifier chain
 
 One UI app must retain the complete provider identity chain without exposing it
@@ -201,6 +277,21 @@ local featureKey
 
 `feature_uuid` and `bundled_feature_uuid` are not interchangeable. All provider
 IDs are scoped by connection and environment.
+
+### 3.5 End-to-end capability coverage
+
+| Chain stage | Contracted capability used | Local role |
+|---|---|---|
+| Catalog discovery | Admin, Marketer, and Distributors feature list/detail reads | Normalize provider identity and presentation into reviewed local feature keys. |
+| Business mapping | Admin Marketer references and Marketer self/reference reads | Prove the connection-scoped Agency-to-Marketer mapping. |
+| Syndication | Admin syndication list/create/update/delete and distribution settings | Maintain or observe upstream availability under Platform-controlled command gates. |
+| Distributor assignment | Marketer assignment list/create/update/delete and syndication settings | Reconcile Agency desired allow state to the mapped provider Distributor. |
+| Assignment coverage | Marketer Distributor/card references, assignment cards, and summary | Detect coverage, divergence, and newly visible programs without claiming card mutation. |
+| Card catalog and defaults | Distributors catalog/detail and card feature add/patch/delete/order | Reconcile hidden, available, pre-installed, and ordered program defaults. |
+
+The chain is intentionally not one distributed transaction. Each stage records
+its own desired hash, command/evidence, read-back, and reconciliation state so
+partial completion can be resumed without replaying an ambiguous mutation.
 
 ## 4. Authority and trickle-down rules
 
@@ -513,6 +604,12 @@ observed provider state. It must retain:
 - reconciliation status, last attempt, safe error, and evidence;
 - transfer treatment.
 
+The provider projection also records the exact operation capability expected
+to converge the row: Admin syndication create/update/remove, Marketer
+assignment create/update/remove, Distributor card cleanup/publication, or
+read-only observation. This prevents one generic "pending" state from hiding
+which authority or external decision is actually required.
+
 An Agency selection creates or transitions local entitlement history and
 upserts provider desired state in one local transaction. It does not claim the
 Marketer assignment succeeded until read-back proves it.
@@ -525,9 +622,13 @@ published app composition applies to all cardholders in the Distributor.
 Therefore the reconciler must:
 
 - resolve every active mapped `distributor_card_uuid`;
+- compare reviewed local mappings with the fully paginated Marketer
+  Distributor-card reference list and assignment-card coverage;
 - compare each card's current feature state with the same published intent;
 - create one durable child plan per card;
-- reconcile newly mapped cards automatically;
+- surface newly provider-visible but unmapped cards for mapping review rather
+  than adopting them from provider visibility alone;
+- reconcile newly approved/mapped cards automatically;
 - never silently select `mappedCards[0]`.
 
 If future product requirements allow per-program catalogs, configuration roots
@@ -674,6 +775,28 @@ For each Agency-allowed feature and mapped card, the desired transition is:
 After state convergence, send the complete ordered list of pre-installed
 `bundled_feature_uuid` values when order differs.
 
+The planner consumes all pages of catalog, card-feature, syndication, and
+assignment collections before declaring absence or convergence. It uses
+on-demand feature detail for rich marketplace presentation and uses Marketer
+assignment-card and summary reads to compare reported coverage with the mapped
+card set.
+
+For each mapped card, commands are planned in dependency order:
+
+1. bulk-add all currently unassigned available features with `bundled: false`;
+2. bulk-add all currently unassigned pre-installed features with
+   `bundled: true`;
+3. patch existing card entries that must move between available and
+   pre-installed;
+4. delete card entries that are no longer effectively allowed or are hidden;
+5. read back the complete card-feature collection;
+6. send the complete bundled-feature order if it differs;
+7. read back again and finalize the card child plan.
+
+Bulk requests are split deterministically at the adapter's confirmed maximum.
+A partial bulk response is reconciled by feature identity and never assumed to
+have applied to every requested feature.
+
 One publish may require multiple provider commands and can partially complete.
 The orchestration record must retain:
 
@@ -693,20 +816,41 @@ No provider mutation is automatically retried after transport ambiguity.
 For each allowed feature:
 
 1. Verify local governance, permission, and approved Agency-Marketer mapping.
-2. Resolve the active provider feature and syndication.
-3. Resolve the mapped provider Distributor.
-4. Read existing assignments.
-5. Create the assignment only when absent and approved by the command gate.
-6. Read back assignment identity, status, and summary.
-7. Mark the local provider assignment projection reconciled.
+2. Read the fully paginated Admin feature catalog and authoritative feature
+   detail through the connection-scoped local feature mapping.
+3. Confirm the mapped `business_uuid` against Admin Marketer references.
+4. Read the complete Admin syndication collection for the feature.
+5. When the reviewed syndication is absent, create it only through Platform
+   Admin authority and only after the syndication-create gate is approved.
+6. When distribution or syndication assignment modes differ, update them only
+   from a provider-confirmed allowlist and approved immutable intent.
+7. Read back the Admin feature and complete syndication collection.
+8. Through the Marketer API, confirm the visible feature, syndication,
+   Marketer, Distributor, and Distributor-card reference chain.
+9. Read the complete assignment collection for the syndication.
+10. Create the assignment only when absent and approved by the Marketer
+    command gate; update `card_assignment_mode` only when a confirmed mode is
+    required and differs.
+11. Read back assignment identity/status, assignment cards, and summary.
+12. Mark the local provider assignment projection reconciled only when the
+    exact feature → business → syndication → Distributor chain matches.
 
 For removal:
 
 1. Apply the local Agency deny/lock immediately.
 2. Queue card-bundle downgrade/removal for every mapped card.
-3. Verify card cleanup.
+3. Verify card cleanup through complete Distributors card-feature read-back
+   and compare Marketer assignment-card/summary coverage.
 4. Delete the Marketer assignment when safe and approved.
-5. Read back absence and complete reconciliation.
+5. Read back the complete assignment collection and verify absence.
+6. Remove or deactivate the Admin syndication only when no other locally
+   approved Distributor or downstream consumer requires it and Platform policy
+   explicitly authorizes that operation.
+7. Read back the Admin syndication collection and complete reconciliation.
+
+Marketer syndication settings are used when the confirmed assignment policy
+requires them. They are not used as a substitute for Admin syndication or for
+missing assignment-card mutation.
 
 A removal-only system compensation path may act after local entitlement
 revocation. It is constrained to downgrade/delete, requires the revocation
@@ -802,20 +946,34 @@ Accessibility requirements:
 ### Phase 4 — Distributor bundle reconciliation
 
 1. Extend add commands to accept `bundled: false`.
-2. Reconcile hidden/available/pre-installed transitions for every mapped card.
-3. Add parent orchestration, order convergence, partial resume, and
+2. Add fully paginated catalog/detail and per-card state reads.
+3. Use deterministic bulk adds for available and pre-installed groups, then
+   reconcile patch/delete/order transitions for every mapped card.
+4. Add assignment-card/summary coverage comparison for mapped cards and flag
+   newly visible unmapped programs for review.
+5. Add parent orchestration, order convergence, partial resume, and
    removal-only compensation.
-4. Replace row-by-row raw provider actions with one product-level
+6. Replace row-by-row raw provider actions with one product-level
    publish/reconcile workflow.
 
 ### Phase 5 — Admin/Marketer chain
 
-1. Confirm mode vocabularies and Agency command authority.
-2. Implement guarded Admin syndication operations required for mapped
-   features.
-3. Implement guarded Marketer assignment create/update/delete.
-4. Reconcile feature → syndication → Distributor assignment → cards → bundle.
-5. Add command flags, diagnostics, runbook, and cohort rollout.
+1. Complete paginated Admin/Marketer catalog, feature-detail, Marketer,
+   Distributor, Distributor-card, syndication, assignment, assignment-card,
+   and summary reads.
+2. Confirm mode vocabularies, create/duplicate/lifecycle behavior, and Agency
+   command authority.
+3. Implement guarded Admin distribution settings and syndication
+   create/update/status/remove operations required for mapped features.
+4. Implement guarded Marketer syndication-settings and assignment
+   create/update/delete operations.
+5. Reconcile feature → business → syndication → Distributor assignment →
+   assignment coverage → mapped cards → card bundle.
+6. Keep upstream provider feature authoring in the existing Platform Admin
+   feature lifecycle while Agency and Distributor surfaces consume its mapped
+   results.
+7. Add operation-specific command flags, diagnostics, runbooks, and cohort
+   rollout rather than one flag that enables the entire chain.
 
 ### Phase 6 — production closure
 
@@ -858,6 +1016,48 @@ Accessibility requirements:
     policy on every card in this release.
 14. No endpoint or UI claims per-cardholder feature administration or exposes
     an uncontracted cardholder installation operation.
+15. All paginated provider collections are exhausted before absence,
+    assignment coverage, cleanup, or synchronization is reported as complete.
+16. Unassigned available and pre-installed features use deterministic bulk
+    adds with `bundled: false` and `bundled: true` respectively; partial
+    responses are reconciled by feature identity.
+17. Admin distribution/syndication and Marketer assignment/settings operations
+    use exact approved provider values and remain independently gated.
+18. Marketer assignment-card and summary operations are used as observation
+    and reconciliation evidence and are never presented as card-mutation
+    authority.
+19. Provider-visible Distributor cards do not become locally governed or
+    mapped without an explicit reviewed local mapping.
+20. Upstream feature creation and metadata/assets remain Platform Admin
+    operations; Agency and Distributor actors consume mapped catalog entries
+    without gaining upstream authoring authority.
+
+### 14.1 Implementation status — 2026-08-03
+
+The application implementation now covers phases 1–5 behind fail-closed
+server flags:
+
+- migrations `0042`–`0047` add catalog, Agency policy/history, provider desired
+  projections, operation-specific gates, and durable parent/card
+  reconciliation;
+- Agency provisioning and Distributor details use the production feature
+  picker, impact confirmation, transfer treatment, immutable policy history,
+  and the critical `partner.features.manage` permission;
+- Distributor App Marketplace stores v2 hidden/available/pre-installed intent,
+  publishes through moderation, and reconciles every mapped card;
+- Admin distribution/syndication and Marketer assignment/settings adapters use
+  immutable intents, exact operation flags, complete pagination, one-attempt
+  dispatch, and authoritative read-back;
+- Agency deny events run removal-only outbox compensation: all-card cleanup,
+  then a Platform-reviewed Marketer removal intent. Admin syndication is
+  retained by default because it may be shared;
+- integration coverage includes multi-card replay, partial divergence,
+  transport ambiguity, impact-confirmation conflicts, projection ordering, and
+  stale assignment-removal rejection.
+
+Production enablement is still a rollout action, not a code default. The
+operation flags remain off until the provider contract decisions below and the
+selected UAT cohort are approved.
 
 ## 15. Contract and product decisions still required
 
@@ -865,8 +1065,9 @@ Accessibility requirements:
 |---|---|---|
 | Confirm that assigned/inactive is the provider state surfaced as cardholder-installable. | Production use of `available`. | Persist local intent; keep provider publication off or limited to verified UAT cohort. |
 | Enumerate Admin `distribution_mode`, `marketer_assignment_mode`, syndication `assignment_mode`, and Marketer `card_assignment_mode`. | Admin/Marketer writes. | Reads and local desired state only. |
-| Confirm whether Agency actors execute Marketer commands directly, request them, or require platform moderation. | Agency assignment mutation. | No Agency provider write. |
+| Confirm Admin feature and syndication creation duplicate/idempotency, lifecycle, and partial-failure behavior. | Provider feature or syndication creation. | Consume existing linked features/syndications; do not dispatch create. |
+| Confirm whether Agency actors execute Marketer commands directly, request them, or require platform moderation. | Resolved for this release. | Agency requests immutable intent; Platform reviews and executes. |
 | Confirm how newly created Distributor cards join an assignment when assignment-card mutation is absent. | Automatic multi-card rollout. | Block with a clear mapping/contract state; do not claim selected-card control. |
 | Decide whether Home is a local core app, an mCards feature, or both. | Catalog seeding and required-state logic. | Keep Home locally required and do not invent a provider UUID. |
-| Approve the dedicated Agency permission for feature entitlement management. | Agency Features save. | Read-only tab. |
+| Approve the dedicated Agency permission for feature entitlement management. | Resolved for this release. | `partner.features.manage` is critical and excluded from Partner Operator. |
 | Confirm cardholder install/uninstall ownership and API, if Partner Admin must display installed-per-person state later. | Any per-cardholder feature claim. | Program-wide catalog/defaults only. |

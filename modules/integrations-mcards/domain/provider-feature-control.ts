@@ -3,6 +3,7 @@ import { ProviderCommandInvariantError } from './provider-command';
 
 const safeText = (maximum: number) => z.string().trim().min(1).max(maximum);
 const optionalText = (maximum: number) => z.string().trim().max(maximum);
+const opaqueProviderValue = z.string().trim().min(1).max(100);
 const secureUrl = z
   .url()
   .max(2_048)
@@ -37,6 +38,16 @@ export const adminFeaturePatchSchema = z
     free_money_enabled: z.boolean().optional(),
   })
   .strict();
+
+export const adminFeatureCreateSchema = adminFeaturePatchSchema.extend({
+  marketer_uuid: z.uuid(),
+  type: opaqueProviderValue,
+  subtype: opaqueProviderValue,
+  offer_type: opaqueProviderValue,
+  display_title: safeText(160),
+  status: opaqueProviderValue,
+  category: opaqueProviderValue,
+});
 
 const distributionIntentSchema = z
   .object({
@@ -122,6 +133,7 @@ export const providerFeatureControlDocumentSchema = z
   );
 
 export type AdminFeaturePatch = z.infer<typeof adminFeaturePatchSchema>;
+export type AdminFeatureCreate = z.infer<typeof adminFeatureCreateSchema>;
 export type ProviderFeatureControlDocument = z.infer<
   typeof providerFeatureControlDocumentSchema
 >;

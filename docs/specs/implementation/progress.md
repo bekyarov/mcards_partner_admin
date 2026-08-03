@@ -926,3 +926,25 @@ For each completed phase, append:
   accessibility, and deployment-environment exercises plus executing the
   fail-closed rollout/canary configuration. No supported compiled-site route reads a draft, fixture,
   browser storage, or unverified hostname.
+
+## FS01 — Feature syndication and App Marketplace
+
+Status: Implemented, production rollout gated.
+
+- Added migrations `0042`–`0047` for the purpose-specific catalog, Agency
+  policy versions, provider desired projections, operation-specific gates, and
+  durable all-card reconciliation.
+- Replaced the prototype two-state marketplace with Agency-controlled
+  entitlement ceilings and Distributor hidden/available/pre-installed intent.
+- Added server-validated revocation impact confirmation, immutable history,
+  transfer treatment, and the critical `partner.features.manage` permission.
+- Completed paginated Admin/Marketer observations and independently flagged
+  distribution, syndication, assignment, and settings commands with one-attempt
+  read-back reconciliation.
+- Added removal-only outbox compensation: local deny, complete mapped-card
+  cleanup, then a Platform-reviewed Marketer removal. Shared Admin syndication
+  remains retained unless separate Platform policy authorizes cleanup.
+- Added coverage for multi-card replay, partial failure, ambiguity, projection
+  ordering, stale removals, route boundaries, and accessible controls.
+- Production flags remain off pending provider-mode/duplicate-contract approval
+  and a selected UAT cohort.

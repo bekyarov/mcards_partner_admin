@@ -7,6 +7,7 @@ import { CreateDistributorForm } from '@/components/admin/create-distributor-for
 import { requirePortalWorkspace } from '@/lib/auth/workspaces';
 import { db } from '@/lib/db';
 import { listAvailableVerticals } from '@/modules/organizations';
+import { loadFeatureCatalog } from '@/modules/program-config';
 
 export default function NewDistributorPage() {
   return (
@@ -25,12 +26,20 @@ async function NewDistributorContent() {
   const { session, selectedWorkspace } =
     await requirePortalWorkspace('partner');
   if (!selectedWorkspace) return null;
-  const verticals = await listAvailableVerticals(db, {
-    userId: session.user.id,
-    selectedOrganizationId: selectedWorkspace.organizationId,
-    selectedOrganizationType: 'partner',
-    requestId: crypto.randomUUID(),
-  });
+  const [verticals, catalog] = await Promise.all([
+    listAvailableVerticals(db, {
+      userId: session.user.id,
+      selectedOrganizationId: selectedWorkspace.organizationId,
+      selectedOrganizationType: 'partner',
+      requestId: crypto.randomUUID(),
+    }),
+    loadFeatureCatalog(db, {
+      userId: session.user.id,
+      selectedOrganizationId: selectedWorkspace.organizationId,
+      purpose: 'agency_provisioning',
+      requestId: crypto.randomUUID(),
+    }),
+  ]);
   const canProvision = selectedWorkspace.permissionKeys.includes(
     'partner.distributors.provision'
   );
@@ -38,6 +47,7 @@ async function NewDistributorContent() {
     <>
       {canProvision ? (
         <CreateDistributorForm
+          featureCatalog={catalog.items}
           partnerOrganizationId={selectedWorkspace.organizationId}
           verticals={verticals}
         />
