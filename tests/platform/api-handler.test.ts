@@ -98,6 +98,23 @@ describe('API handler contract', () => {
     });
   });
 
+  it.each(['40001', '40P01'])(
+    'maps retryable database concurrency error %s to a conflict',
+    async (code) => {
+      const error = Object.assign(new Error('database detail'), { code });
+      const response = apiErrorResponse(error, 'request-concurrent-save');
+      expect(response.status).toBe(409);
+      await expect(response.json()).resolves.toEqual({
+        error: {
+          code: 'concurrent_update',
+          message:
+            'The resource changed while it was being saved. Retry the request.',
+          requestId: 'request-concurrent-save',
+        },
+      });
+    }
+  );
+
   it.each([
     [ApiError.unauthorized(), 401, 'unauthorized'],
     [ApiError.forbidden(), 403, 'forbidden'],

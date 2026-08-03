@@ -310,7 +310,7 @@ export function SiteBuilderWorkspace({
           )}
         </Button>
         <Button
-          disabled={!canPreview || state !== "saved"}
+          disabled={!canPreview}
           onClick={onOpenPreview}
           variant="outline"
         >
@@ -660,7 +660,7 @@ export function SiteBuilderToolWorkspace({
           )}
         </Button>
         <Button
-          disabled={!canPreview || state !== "saved"}
+          disabled={!canPreview}
           onClick={onOpenPreview}
           variant="outline"
         >

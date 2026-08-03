@@ -57,6 +57,11 @@ import {
 } from './site-builder-resource-panels';
 import type { SiteVersionItem } from './site-builder-resource-panels';
 import {
+  siteBuilderPreviewChannelName,
+  type SiteBuilderPreviewMessage,
+  type SiteBuilderPreviewSnapshot,
+} from './site-builder-preview-channel';
+import {
   SiteBuilderWorkspace,
   SiteBuilderToolWorkspace,
   type SiteBuilderTool,
@@ -77,14 +82,6 @@ type SiteModel = {
 };
 
 type BuilderView = 'editor' | SiteBuilderTool;
-
-type PreviewGrant = {
-  id: string;
-  token: string;
-  draftRevision: number;
-  expiresAt: string;
-  previewUrl: string;
-};
 
 type PublicationActionState = 'idle' | 'validating' | 'submitting';
 
@@ -143,7 +140,7 @@ function renderPreviewWindowStatus(
     'margin:10px 0 0;color:#64748b;font-size:14px;line-height:1.55;';
   copy.textContent =
     detail ??
-    'Loading the exact saved revision. This tab will update automatically.';
+    'Opening the live draft. This tab will update automatically.';
 
   const style = previewDocument.createElement('style');
   style.textContent =
@@ -262,6 +259,14 @@ export function SiteBuilderConsole({
   const [publicationAction, setPublicationAction] =
     useState<PublicationActionState>('idle');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveInFlight = useRef(false);
+  const editSequence = useRef(0);
+  const detachedPreview = useRef<{
+    channel: BroadcastChannel;
+    id: string;
+  } | null>(null);
+  const latestPreviewSnapshot =
+    useRef<SiteBuilderPreviewSnapshot | null>(null);
 
   const applySite = useCallback((model: SiteModel) => {
     setSite(model);
@@ -313,10 +318,13 @@ export function SiteBuilderConsole({
       !capabilities.write ||
       !site ||
       !document ||
-      state === 'saving'
+      saveInFlight.current
     ) {
       return;
     }
+    const savingDocument = document;
+    const savingEditSequence = editSequence.current;
+    saveInFlight.current = true;
     setState('saving');
     try {
       const draft = await responseJson(
@@ -327,7 +335,7 @@ export function SiteBuilderConsole({
             organizationId,
             siteType,
             expectedRevision: site.draft.revision,
-            document,
+            document: savingDocument,
           }),
         })
       );
@@ -336,9 +344,14 @@ export function SiteBuilderConsole({
         adminQueryKeys.site(organizationId, siteType),
         (current) => (current ? { ...current, draft } : current)
       );
-      setDocument(structuredClone(draft.document));
-      setState('saved');
-      setMessage('All changes saved');
+      if (editSequence.current === savingEditSequence) {
+        setDocument(structuredClone(draft.document));
+        setState('saved');
+        setMessage('All changes saved');
+      } else {
+        setState('dirty_immediate');
+        setMessage('Saving latest changes…');
+      }
     } catch (error) {
       const status =
         typeof error === 'object' && error !== null && 'status' in error
@@ -352,6 +365,8 @@ export function SiteBuilderConsole({
             ? error.message
             : 'Save failed'
       );
+    } finally {
+      saveInFlight.current = false;
     }
   }, [
     capabilities.write,
@@ -360,7 +375,6 @@ export function SiteBuilderConsole({
     queryClient,
     site,
     siteType,
-    state,
   ]);
 
   useEffect(() => {
@@ -368,7 +382,7 @@ export function SiteBuilderConsole({
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(
       () => void save(),
-      state === 'dirty_immediate' ? 0 : 1_000
+      state === 'dirty_immediate' ? 0 : 400
     );
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -386,6 +400,7 @@ export function SiteBuilderConsole({
       change(next);
       return next;
     });
+    editSequence.current += 1;
     setState(immediate ? 'dirty_immediate' : 'dirty');
     setMessage('Saving changes…');
   };
@@ -393,6 +408,44 @@ export function SiteBuilderConsole({
   const selectedPage = useMemo(
     () => document?.pages.find(({ id }) => id === selectedPageId) ?? null,
     [document, selectedPageId]
+  );
+  const previewSnapshot = useMemo<SiteBuilderPreviewSnapshot | null>(
+    () =>
+      site && document
+        ? {
+            document,
+            organizationId,
+            programPresentation,
+            revision: site.draft.revision,
+            selectedPageId:
+              selectedPageId ?? document.pages[0]?.id ?? '',
+            siteId: site.id,
+            siteType,
+          }
+        : null,
+    [
+      document,
+      organizationId,
+      programPresentation,
+      selectedPageId,
+      site,
+      siteType,
+    ]
+  );
+  useEffect(() => {
+    latestPreviewSnapshot.current = previewSnapshot;
+    if (!previewSnapshot || !detachedPreview.current) return;
+    detachedPreview.current.channel.postMessage({
+      type: 'snapshot',
+      snapshot: previewSnapshot,
+    } satisfies SiteBuilderPreviewMessage);
+  }, [previewSnapshot]);
+  useEffect(
+    () => () => {
+      detachedPreview.current?.channel.close();
+      detachedPreview.current = null;
+    },
+    []
   );
   const presetDocument = useMemo(
     () => {
@@ -668,47 +721,51 @@ export function SiteBuilderConsole({
     }
   };
 
-  const openPreview = async () => {
-    if (!capabilities.preview || !site || state !== 'saved') return;
+  const openPreview = () => {
+    if (!capabilities.preview || !site || !document) return;
     const previewWindow = window.open('about:blank', '_blank');
     if (!previewWindow) {
       const detail =
-        'Allow pop-ups for this workspace to open the exact revision preview.';
+        'Allow pop-ups for this workspace to open the live preview.';
       setMessage(detail);
       toast.error('Preview window was blocked', { description: detail });
       return;
     }
     previewWindow.opener = null;
     renderPreviewWindowStatus(previewWindow, 'loading');
-    setMessage('Creating exact-revision preview…');
-    try {
-      const grant = (await responseJson(
-        await fetch(`/api/v1/sites/${site.id}/preview-grants`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            organizationId,
-            siteType,
-            expectedDraftRevision: site.draft.revision,
-            lifetimeMinutes: 30,
-          }),
-          cache: 'no-store',
-          credentials: 'same-origin',
-        })
-      )) as PreviewGrant;
-      previewWindow.location.replace(grant.previewUrl);
-      const detail = `Exact revision ${grant.draftRevision} opened in a new tab.`;
-      setMessage(detail);
-      toast.success('Preview opened', { description: detail });
-    } catch (error) {
-      const detail =
-        error instanceof Error ? error.message : 'Preview could not be created';
-      if (!previewWindow.closed) {
-        renderPreviewWindowStatus(previewWindow, 'error', detail);
-      }
-      setMessage(detail);
-      toast.error('Preview could not be opened', { description: detail });
+    if (!detachedPreview.current) {
+      const id = crypto.randomUUID();
+      const channel = new BroadcastChannel(
+        siteBuilderPreviewChannelName(id)
+      );
+      channel.addEventListener(
+        'message',
+        (event: MessageEvent<SiteBuilderPreviewMessage>) => {
+          if (
+            event.data?.type !== 'ready' ||
+            !latestPreviewSnapshot.current
+          ) {
+            return;
+          }
+          channel.postMessage({
+            type: 'snapshot',
+            snapshot: latestPreviewSnapshot.current,
+          } satisfies SiteBuilderPreviewMessage);
+        }
+      );
+      detachedPreview.current = { channel, id };
     }
+    const { channel, id } = detachedPreview.current;
+    if (latestPreviewSnapshot.current) {
+      channel.postMessage({
+        type: 'snapshot',
+        snapshot: latestPreviewSnapshot.current,
+      } satisfies SiteBuilderPreviewMessage);
+    }
+    previewWindow.location.replace(`/sites/editor-preview#${id}`);
+    const detail = 'Live draft preview opened and will update automatically.';
+    setMessage(detail);
+    toast.success('Preview opened', { description: detail });
   };
 
   const changeAvailability = async (action: 'suspend' | 'restore') => {
@@ -898,7 +955,7 @@ export function SiteBuilderConsole({
           </Button>
           <Button
             variant="outline"
-            disabled={!capabilities.preview || state !== 'saved'}
+            disabled={!capabilities.preview}
             onClick={() => void openPreview()}
           >
             <Eye className="size-4" />

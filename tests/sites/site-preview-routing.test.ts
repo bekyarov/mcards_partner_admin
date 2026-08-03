@@ -4,6 +4,7 @@ import {
   sitePreviewDocumentPath,
   sitePreviewPageCookieNames,
 } from '../../modules/sites/application/preview-cookie';
+import { siteBuilderPreviewChannelName } from '../../components/sites/site-builder-preview-channel';
 
 describe('site preview routing', () => {
   it('scopes preview cookies to a single immutable grant', () => {
@@ -37,6 +38,16 @@ describe('site preview routing', () => {
     expect(sitePreviewDocumentPath(['benefits'])).toBe('/benefits');
     expect(sitePreviewDocumentPath(['legal', 'privacy'])).toBe(
       '/legal/privacy'
+    );
+  });
+
+  it('isolates each live builder preview on its own browser channel', () => {
+    expect(
+      siteBuilderPreviewChannelName(
+        '11111111-1111-4111-8111-111111111111'
+      )
+    ).toBe(
+      'site-builder-preview:11111111-1111-4111-8111-111111111111'
     );
   });
 });

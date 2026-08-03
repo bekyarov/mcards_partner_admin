@@ -130,6 +130,17 @@ export function apiErrorResponse(
 function mapApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error.code === '40001' || error.code === '40P01')
+  ) {
+    return ApiError.conflict(
+      'concurrent_update',
+      'The resource changed while it was being saved. Retry the request.'
+    );
+  }
+  if (
     error instanceof Error &&
     error.name === 'MCardsProviderError' &&
     'code' in error &&
